@@ -66,6 +66,10 @@ const COMPARE_COLOR = '#1c7ed6';
 /** מידות המקרא: גופן, סמל ורווחים (פיקסלים). */
 const LEGEND = { fontSize: 11, itemWidth: 14, itemHeight: 10, iconGap: 5, itemGap: 10, rowHeight: 18, sidePad: 8 };
 
+/** Legend icons for lines: a solid bar and three dashes, as filled paths 14px wide (= LEGEND.itemWidth). */
+const LEGEND_SOLID_LINE = 'path://M0,0h14v2h-14z';
+const LEGEND_DASHED_LINE = 'path://M0,0h4v2h-4zM5,0h4v2h-4zM10,0h4v2h-4z';
+
 /** רוחב הגרף מעוגל לצעדים, כדי ששינוי גודל לא יבנה את הגרף מחדש בכל פיקסל. */
 const WIDTH_STEP = 8;
 
@@ -257,6 +261,18 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
     // ── מקרא: שתי שורות; טקסט ארוך מדי מקוצר (השם המלא בריחוף) ───────────────
     const names = series.map((x) => (x as { name: string }).name).filter((n) => !n.startsWith('__'));
     const widths = new Map(names.map((n) => [n, legendTextWidth(n)]));
+    // Legend symbol per series: solid rectangle (area), hatched rectangle (reduction band), dashed / solid line.
+    const iconOf = new Map<string, object>();
+    for (const s of stacked) iconOf.set(s.name, { icon: 'rect', itemStyle: { color: s.color, opacity: 0.85 } });
+    for (const l of reduction?.layers ?? []) {
+      const fill = reduction?.faint ? pattern(l.color, l.color, 0, 0.3) : pattern(l.color, l.color, 0.22);
+      iconOf.set(l.name, { icon: 'rect', itemStyle: { color: fill, borderColor: l.color, borderWidth: 1 } });
+    }
+    if (line) iconOf.set(line.name, { icon: lineSolid ? LEGEND_SOLID_LINE : LEGEND_DASHED_LINE, itemStyle: { color: text } });
+    for (const b of bounds ?? []) {
+      iconOf.set(b.name, { icon: LEGEND_DASHED_LINE, itemStyle: { color: b.color ?? text } });
+    }
+    for (const c of compare ?? []) iconOf.set(c.name, { icon: LEGEND_DASHED_LINE, itemStyle: { color: COMPARE_COLOR } });
     const legend = splitLegend(names).map((row, i) => {
       const cap =
         width > 0
@@ -277,9 +293,11 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
         padding: [0, LEGEND.sidePad],
         textStyle: { color: text, fontSize: LEGEND.fontSize, fontFamily: pageFont() },
         tooltip: { show: cap !== null },
-        data: row.map((name) =>
-          cap !== null && widths.get(name)! > cap ? { name, textStyle: { width: cap, overflow: 'truncate' } } : { name },
-        ),
+        data: row.map((name) => ({
+          name,
+          ...iconOf.get(name),
+          ...(cap !== null && widths.get(name)! > cap ? { textStyle: { width: cap, overflow: 'truncate' } } : {}),
+        })),
       };
     });
 
