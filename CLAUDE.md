@@ -270,9 +270,9 @@ are persisted and shared by every tab (plan and scenario-planning), so picking a
 matching chart elsewhere too; there is no separate "תצוגה" control in the top bar.
 
 **Units** (`uiStore.units`, default `toe`, top-bar `UnitsControl`, plan and scenario-planning tabs; charts only, CSV/sliders/KPIs stay TWh/GW): a radio group in one
-light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, blue), **גז**
+light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
 (BCM, teal), **פליטות** (tCO₂eq, grape); captions and button text use the category colour (`--unit-*` in `UnitsControl.module.css`).
-`twh` energy, `gw` firm GW vs. peak, `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
+`twh` energy, `gw` installed GW vs. peak, `gweff` effective (firm) GW = installed × capacity credit vs. peak (`isPowerUnits` in `uiStore` covers both), `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
 lifecycle emissions in million tCO₂eq (`EMISSION_FACTOR` in `model/fuel.ts`, Mt per TWh, IPCC AR5 medians as sample values;
 storage and electricity import 0, unknown keys 0).
 `model/fuel.ts`: `Mtoe = TWh / eff × 0.086`, `BCM = TWh / eff / 10.3` for `gas`/`lng` only; `PRIMARY_EFFICIENCY` per

@@ -10,6 +10,7 @@ const BUTTONS: { value: Units; group: Group }[] = [
   { value: 'toe', group: 'energy' },
   { value: 'twh', group: 'electricity' },
   { value: 'gw', group: 'electricity' },
+  { value: 'gweff', group: 'electricity' },
   { value: 'bcm', group: 'gas' },
   { value: 'co2', group: 'emissions' },
 ];
@@ -23,8 +24,8 @@ export function UnitsControl({ className }: { className?: string }) {
   const energyUnit = useUiStore((s) => s.energyUnit);
   const t = he.topBar;
   // The energy button names the total-energy unit picked on the charts' Y-axis menu.
-  const label: Record<Units, string> = { toe: t.energyUnitShort[energyUnit], twh: t.twh, gw: t.gw, bcm: t.bcm, co2: t.co2 };
-  const title: Partial<Record<Units, string>> = { toe: t.toeTitle, bcm: t.bcmTitle, co2: t.co2Title };
+  const label: Record<Units, string> = { toe: t.energyUnitShort[energyUnit], twh: t.twh, gw: t.gw, gweff: t.gweff, bcm: t.bcm, co2: t.co2 };
+  const title: Partial<Record<Units, string>> = { toe: t.toeTitle, gw: t.gwTitle, gweff: t.gweffTitle, bcm: t.bcmTitle, co2: t.co2Title };
 
   // חיצים: ב-RTL שמאלה = הכפתור הבא.
   const onKeyDown = (e: KeyboardEvent) => {

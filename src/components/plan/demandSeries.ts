@@ -10,7 +10,7 @@ import { useCompareStore } from '../../store/compareStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useNonElectric } from '../../store/usePlanSeries';
 import { useSeries } from '../../store/useSeries';
-import { useUiStore, type PlanView, type Units } from '../../store/uiStore';
+import { isPowerUnits, useUiStore, type PlanView, type Units } from '../../store/uiStore';
 import { toGW } from '../../model/units';
 import { energyDisplayFactor } from './unitSeries';
 import { EFFICIENCY_COLOR, SAVING_COLOR, shadesOf } from '../charts/palette';
@@ -40,7 +40,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
   const nePoints = useNonElectric();
   const compareScenario = useCompareStore((s) => s.demand);
   const t = he.plan;
-  const gw = units === 'gw';
+  const gw = isPowerUnits(units);
   // אנרגיה סופית: כל J (חשמל, דלק או גז) מומר ל-TWh או לשעט"ן באותו מקדם, בלי תלות בתמהיל ההיצע, כך ששינוי
   // באספקה לא מזיז את גרף הביקוש.
   const ff = energyDisplayFactor(units, energyUnit);
