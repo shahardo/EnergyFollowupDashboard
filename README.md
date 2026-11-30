@@ -37,12 +37,22 @@ npm run dev      # http://localhost:5173
 ```bash
 npm install   # אם עדיין לא הותקנו תלויות ה-Node (יוצר את node_modules)
 cd backend
-python3.12 -m venv .venv
+python3.12 -m venv .venv            # ב-Windows: py -3.12 -m venv .venv
 .venv/bin/pip install -e ".[dev]"   # ב-Windows: .venv\Scripts\pip install -e ".[dev]"
 cd ..
 ```
 
 <div dir="rtl">
+
+> **חשוב: דרושה גרסת Python 3.11 או 3.12 (מומלץ 3.12).** `backend/pyproject.toml` מגביל ל-`>=3.11,<3.13`, ועם גרסה
+> אחרת ההתקנה נכשלת בשגיאה `Package 'energy-model' requires a different Python: 3.15.2 not in '<3.13,>=3.11'`.
+> הסיבה: ספריות מקומפלות שהפרויקט מקבע (`highspy==1.14.0`, `pandas<3`, ובעקיפין `h5py`) אין להן חבילות מוכנות
+> (wheels) לגרסאות Python החדשות, ובונה אותן מהמקור ב-Windows בדרך כלל נכשל. גם ה-CI וה-Dockerfile משתמשים ב-3.12.
+>
+> אם ברירת המחדל במחשב היא גרסה חדשה יותר (למשל 3.14 או 3.15), מתקינים 3.12 לצידה, והיא לא מחליפה אותה
+> (ב-Windows: `winget install Python.Python.3.12 --scope user`), בודקים מה מותקן עם `py -0p`, ויוצרים את ה-venv
+> עם `py -3.12 -m venv .venv`. אם כבר נוצר `.venv` עם גרסה לא מתאימה, מוחקים את התיקייה `backend/.venv` ויוצרים מחדש.
+> `python --version` בתוך ה-venv (`.venv\Scripts\python --version`) צריך להציג 3.12.
 
 ואז בכל הרצה, בשני טרמינלים נפרדים:
 
@@ -80,8 +90,30 @@ docker run -p 7860:7860 energy-dashboard   # http://localhost:7860
 
 <div dir="rtl">
 
-פקודות נוספות: `npm test` (בדיקות יחידה), `npm run lint`, `npm run test:py` (בדיקות ה-Python, כולל השוואה למנוע
-ה-TypeScript והרצות OSeMOSYS). רשימה מלאה ב-[CLAUDE.md](CLAUDE.md#commands).
+### בדיקות
+
+הבדיקות רצות משורש הפרויקט, בשני חלקים נפרדים:
+
+</div>
+
+```bash
+npm test          # צד הלקוח: בדיקות Vitest ל-src/**/*.test.ts (מנוע החישוב, הסכמות, התרחישים המוכנים)
+npm run lint      # ESLint
+npm run build     # בדיקת טיפוסים (tsc) ובנייה
+npm run test:py   # צד השרת: pytest ב-backend/ (דורש את ה-venv של Python 3.12, ראו למעלה)
+```
+
+<div dir="rtl">
+
+- **צד הלקוח** (`npm test`) לא דורש Python ורץ מהר. אחרי שינוי בחישוב ב-`src/model/` מריצים גם `npm run goldens`,
+  שמעדכן את קבצי ההשוואה (`backend/tests/goldens/`); `npm test` נכשל אם הם לא עדכניים.
+- **צד השרת** (`npm run test:py`) כולל השוואה למנוע ה-TypeScript (בדיוק של 1e-9), בדיקות סכמה ו-API, והרצות
+  OSeMOSYS אמיתיות שפותרות כל זוג תרחישים בשלושת המצבים. **זה איטי: ב-Windows הרצה מלאה לוקחת עשרות דקות (כ-34 דקות במדידה אחת).**
+  להרצה חלקית, מתוך `backend/`: `.venv\Scripts\python -m pytest tests/test_engine.py -q` (ב-Linux/macOS: `.venv/bin/python -m pytest ...`),
+  או `-k שם_בדיקה` לבדיקה אחת. בדיקת סגנון: `.venv\Scripts\ruff check .` ו-`.venv\Scripts\ruff format --check .`.
+- אם `npm run test:py` נכשל עם שגיאת גרסת Python, ה-venv נוצר עם גרסה לא מתאימה: ראו את ההערה על Python 3.12 למעלה.
+
+רשימת כל הפקודות ב-[CLAUDE.md](CLAUDE.md#commands).
 
 הנתונים בתרחישי הבסיס הם **ערכי דוגמה** בלבד, וצריך לאמת אותם מול מקורות רשמיים.
 
