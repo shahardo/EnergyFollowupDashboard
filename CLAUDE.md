@@ -63,12 +63,14 @@ src/
   data/                  catalog.json + catalog.ts: the shared sector / sub-sector / source catalogue (dashboard key ↔ OSeMOSYS
                          demand commodity + end-use `kind`, or technology id + `output`; split sectors with their parent and shares;
                          also read by the Python backend; each source has a display `category`, ordered by `sourceCategories`;
-                         catalog.ts: sourceCategories, categoryOf, topSectorOf, sectorOfCommodity); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
+                         each source also carries the channel's static data: `defaults` (label, renewable, CF, credit, economics, earliest / realistic start year: every
+                         scenario source starts from them), sample `trilemma` scores and `potentialGW`; catalog.ts: sourceCategories, categoryOf, topSectorOf, sectorOfCommodity,
+                         withChannelDefaults); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
-                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (sample trilemma scores + feasibility per
-                         source key, scoreFor falls back to `other`; defaultMaxPower (fallback caps), weightPresets, defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy
-                         templates they are fitted from; baseline.ts (demandPresets, supplyPresets[demand][policy],
+                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
+                         policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
                          upgradeSupply.ts / upgradeDemand.ts (bring older saved scenarios up to a preset's lists; both use
                          mergeByBaseline.ts: add missing items, stable sort into baseline order)
@@ -252,7 +254,7 @@ carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
 `planParams = planPresets[policy]` and runs `applyPlanRules` against each demand's net totals: the six rule sources (solar,
 solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves (yearly points, capped at `maxPower`), the
 other sources keep the template curves, and gas fills the rest (`refillGas`, energy and peak). `src/data/presets.test.ts` checks every preset covers its demand every year and
-stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` and re-run.
+stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` (what a policy varies) or the catalogue's `defaults` (what a channel is) and re-run.
 
 **Legends** (`StackedAreaChart`): two plain ECharts legends under the plot (first `ceil(n/2)` names, then the rest).
 The chart width is tracked with a ResizeObserver (rounded down to 8px steps, so resizing doesn't rebuild the chart every pixel); text is measured in the legend's font and labels that would make a
@@ -761,9 +763,11 @@ export of demand workbooks (.xlsx) from the ⚙ modal or by drag-and-drop.
 
 **Parameter unification, step 1 (caps and start years): done.** A channel's cap and start year are now one field each on the
 supply source (`maxPower`; `earliestYear` + new `realisticYear`), shared by the plan tab's gear, the priority table (which no
-longer keeps its own copies in `priorityStore`) and OSeMOSYS. Planned next: the `cleanFuels` / `hydrogen` plan-rule keys
-renamed to their source keys, a static channel registry (scenarios keep only overrides), rules as a trajectory kind, one
-demand carrier shape.
+longer keeps its own copies in `priorityStore`) and OSeMOSYS. **Step 2 (channel registry): done.** The static per-channel data (label, renewable,
+CF, credit, economics, start years, trilemma scores, sample potential) moved into `catalog.json`; the policy templates keep only what a
+policy varies, and both fit scripts merge the catalogue in (`withChannelDefaults` / `with_channel_defaults`), so the nine presets and the
+goldens are unchanged. Planned next: rules as a trajectory kind on the channel (with the `cleanFuels` / `hydrogen` key rename), one demand
+carrier shape, scenario overrides written by the gear.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
