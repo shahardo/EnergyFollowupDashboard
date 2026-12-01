@@ -15,7 +15,7 @@
         "baseEnergy": 60176635151497100,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.005,
         "loadFactor": 0.5,
         "series": [
           {"year": 2025, "electricity": 60176635151497100, "fuels": 0, "gas": 0},
@@ -52,7 +52,7 @@
         "baseEnergy": 61934415575648824,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.005,
         "loadFactor": 0.6,
         "series": [
           {"year": 2025, "electricity": 61934415575648824, "fuels": 0, "gas": 0},
@@ -89,7 +89,7 @@
         "baseEnergy": 49850271565273270,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.003,
         "loadFactor": 0.75,
         "series": [
           {"year": 2025, "electricity": 49850271565273270, "fuels": 0, "gas": 0},
@@ -126,7 +126,7 @@
         "baseEnergy": 26163784475295010,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.005,
         "loadFactor": 0.5,
         "series": [
           {"year": 2025, "electricity": 26163784475295010, "fuels": 8333907712086912, "gas": 0},
@@ -164,7 +164,7 @@
         "baseEnergy": 21443572661927812,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.005,
         "loadFactor": 0.6,
         "series": [
           {"year": 2025, "electricity": 21443572661927812, "fuels": 5845776872070380, "gas": 0},
@@ -202,7 +202,7 @@
         "baseEnergy": 5658357422265543,
         "growthRate": 0,
         "curve": "exp",
-        "efficiencyRate": 0,
+        "efficiencyRate": 0.003,
         "loadFactor": 0.75,
         "series": [
           {"year": 2025, "electricity": 5658357422265543, "fuels": 69835946133449700, "gas": 104113470777953540},
@@ -625,6 +625,6 @@
         ]
       }
     ],
-    "measures": {"efficiency": 0, "saving": 0}
+    "measures": {"efficiency": 0.07, "saving": 0.07}
   }
 }
