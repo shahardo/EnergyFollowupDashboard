@@ -10,4 +10,4 @@ backend/var
 backend/tests/goldens
 *.tsbuildinfo
 docs
-data
+/data

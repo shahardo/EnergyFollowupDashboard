@@ -32,6 +32,10 @@ def test_build_uploads_leave_local_files_out():
         lines = set((ROOT / name).read_text(encoding="utf-8").splitlines())
         for needed in ("node_modules", "dist", "**/.venv", "**/__pycache__", "backend/var"):
             assert needed in lines, (name, needed)
+        # .gcloudignore has gitignore rules: a bare name matches at any depth, so `data` would also drop src/data.
+        # Root-only entries must be anchored (`/data`).
+        src_dirs = {p.name for p in (ROOT / "src").iterdir() if p.is_dir()}
+        assert not src_dirs & lines, (name, src_dirs & lines)
     # nothing the Dockerfile copies is ignored
     ignored = set((ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines())
     for line in dockerfile().splitlines():
