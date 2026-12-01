@@ -128,7 +128,7 @@ src/
     controls/            CenteredSlider (+ .module.css, useSingleGear: one open gear per list), inputs.tsx (numOr, ColorSquare),
                          Disclosure (+ .module.css: a collapsible section behind a rotating-triangle handle),
                          Slider.module.css (global slider style),
-                         SectorDetails, SourceDetails (gear content), AutoFillPanel, ProjectEditor,
+                         SectorDetails, SourceDetails (gear content: anchors, CF, credit, cap, retire / start years, economics and the trilemma scores, i.e. every per-channel parameter), AutoFillPanel, ProjectEditor,
                          GroupCell (+ .module.css: a group row (half width, `HalfRow`) with its items indented below in two columns; SummaryRow: a row without
                          a slider); GroupLevelControl (a panel's collapse-all / expand-all dots), DetailDot;
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
@@ -766,7 +766,9 @@ supply source (`maxPower`; `earliestYear` + new `realisticYear`), shared by the 
 longer keeps its own copies in `priorityStore`) and OSeMOSYS. **Step 2 (channel registry): done.** The static per-channel data (label, renewable,
 CF, credit, economics, start years, trilemma scores, sample potential) moved into `catalog.json`; the policy templates keep only what a
 policy varies, and both fit scripts merge the catalogue in (`withChannelDefaults` / `with_channel_defaults`), so the nine presets and the
-goldens are unchanged. Planned next: rules as a trajectory kind on the channel (with the `cleanFuels` / `hydrogen` key rename), one demand
+goldens are unchanged. **Step 3 (one channel editor): done.** The plan tab's ⚙ gear now also edits the channel's trilemma scores and feasibility (`priorityStore.scores`, the
+same values the priority table and the trilemma tabs read), so the gear is the one place that shows every per-channel parameter.
+Planned next: rules as a trajectory kind on the channel (with the `cleanFuels` / `hydrogen` key rename), one demand
 carrier shape, scenario overrides written by the gear.
 
 **Not yet built:**

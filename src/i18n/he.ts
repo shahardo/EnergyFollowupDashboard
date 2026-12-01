@@ -457,6 +457,7 @@ export const he = {
     emissionFactor: 'פליטות (g CO₂eq/kWh)',
     earliestYear: 'בנייה מוקדמת מ-',
     realisticYear: 'בנייה ריאלית מ-',
+    trilemma: 'טרילמה ויישימות (ערכי דוגמה; משותפים לטאבי התעדוף והטרילמה)',
     inputFuel: (fuel: string) => `דלק: ${fuel}`,
     mismatch: (ref: string, active: string) =>
       `תרחיש ההיצע נבנה עבור תרחיש הביקוש "${ref}", אבל תרחיש הביקוש הפעיל הוא "${active}".`,
