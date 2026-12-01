@@ -204,6 +204,8 @@ def test_every_preset_solves_in_every_mode(level, policy):
         for e in r["emissions"]:
             parts = sum(x["co2"] for x in r["emissionsBySource"] if x["year"] == e["year"])
             assert parts == pytest.approx(e["co2"], rel=1e-9, abs=1e3), (mode, e["year"])
+        # fuels burnt in final use are split by fuel (`_finalUse:<fuel>`); only emission-free technologies stay plain
+        assert all(abs(x["co2"]) < 1e3 for x in r["emissionsBySource"] if x["source"] == "_finalUse"), mode
         assert r["objective"] > 0
 
 
@@ -239,3 +241,12 @@ def test_parameters_cover_the_whole_model():
     solar = next(s for s in supply["sources"] if s["key"] == "solar")
     row = next(t for t in p["technologies"] if t["id"] == "PWR_solar")
     assert row["capacityMax"]["max"] == pytest.approx(solar["maxPower"] / 1e9)
+
+
+def test_final_use_emissions_key_by_fuel():
+    from energy_model.osemosys.solve import final_use_key
+
+    assert final_use_key("BLD_OilProducts") == "_finalUse:OilProducts"
+    assert final_use_key("BLD_Hydrogen") == "_finalUse:Hydrogen"
+    assert final_use_key("USE_residential_GAS") == "_finalUse:gas"
+    assert final_use_key("IMP_Coal") == "_finalUse"

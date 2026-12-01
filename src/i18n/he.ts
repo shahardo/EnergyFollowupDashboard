@@ -112,8 +112,15 @@ export const he = {
     compareEmissions: 'פליטות בתרחיש הפעיל',
     emissionsFinalUse: 'דלקים בשימוש סופי',
     emissionsTotal: 'סה"כ פליטות',
+    /** The fuel behind a final-use emissions band (the server's `_finalUse:<fuel>` key). */
+    emissionsFuels: {
+      OilProducts: 'דלקים פוסיליים',
+      CleanFuel: 'דלקים נקיים',
+      Hydrogen: 'מימן',
+      gas: 'גז טבעי',
+    } as Record<string, string>,
     emissionsNote:
-      'פליטות המודל לפי מקור (תחנות כוח ושרשרת הדלקים), והדלקים שנשרפים בשימוש סופי כשכבה אחת. הקו המקווקו: פליטות התרחיש הפעיל (חשמל ודלקים).',
+      'פליטות המודל לפי מקור (תחנות כוח ושרשרת הדלקים), והדלקים שנשרפים בשימוש סופי כקבוצה אחת (אפשר לפתוח אותה לפי סוג הדלק). הקו המקווקו: פליטות התרחיש הפעיל (חשמל ודלקים).',
     manage: 'ניהול הרצות',
     manageTitle: 'הרצות שמורות',
     runName: 'שם ההרצה',

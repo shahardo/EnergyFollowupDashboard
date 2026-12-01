@@ -34,13 +34,16 @@ def _child(request: dict, log_path: str, result_path: str, time_limit: float) ->
     """
     import json
 
-    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o644)
     os.dup2(fd, 1)
     os.dup2(fd, 2)
-    # שורה-שורה, כך שהלוג מתעדכן בזמן אמת (ברירת המחדל לקובץ היא חציצה בבלוקים)
-    sys.stdout.reconfigure(line_buffering=True)
-    sys.stderr.reconfigure(line_buffering=True)
     os.close(fd)
+    # Rebind sys.stdout / sys.stderr to the redirected fds. On Windows the streams Python created at startup
+    # may wrap a console handle (or none, under a service / npm wrapper) that is invalid in a spawned child,
+    # which made the first print fail with "[WinError 6] The handle is invalid". Line-buffered, so the log
+    # updates in real time (the default for a file is block buffering).
+    sys.stdout = open(1, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
+    sys.stderr = open(2, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False)
     try:
         from energy_model.osemosys.solve import run
 

@@ -48,6 +48,10 @@ import { fmt, fmtPct } from '../utils/format';
 const POLL_MS = 3000;
 /** The emissions key of the fuels burnt in final use (solve.py FINAL_USE_KEY). */
 const FINAL_USE = '_finalUse';
+/** Whether an emissions key is a final-use one (`_finalUse`, or `_finalUse:<fuel>` from the blends / direct gas). */
+const isFinalUse = (key: string) => key === FINAL_USE || key.startsWith(`${FINAL_USE}:`);
+/** The name of a final-use band: its fuel (oil products, clean fuels, hydrogen, direct gas), else the group's name. */
+const finalUseName = (key: string) => he.optimize.emissionsFuels[key.slice(FINAL_USE.length + 1)] ?? he.optimize.emissionsFinalUse;
 /** Its colour in the emissions chart (brown: no source uses it). */
 const FINAL_USE_COLOR = '#8d5524';
 const active = (r: Run | null) => r?.status === 'queued' || r?.status === 'running';
@@ -235,11 +239,13 @@ export function OptimizePage() {
       return [{ key: 'total', name: t.emissionsTotal, color: '#868e96', values: years.map((y) => by.get(y) ?? 0) }];
     }
     const by = new Map(result.emissionsBySource.map((e) => [`${e.source}|${e.year}`, toMt(e.co2)]));
-    return [...order, FINAL_USE]
+    // Final-use keys the server sent (`_finalUse:<fuel>`, or a plain `_finalUse` from an older run), in its order
+    const finalKeys = [...new Set(result.emissionsBySource.map((e) => e.source))].filter(isFinalUse);
+    return [...order, ...finalKeys]
       .map((key, i) => ({
         key,
-        name: key === FINAL_USE ? t.emissionsFinalUse : (labels.get(key) ?? key),
-        color: key === FINAL_USE ? FINAL_USE_COLOR : colorFor(sourceColors, key, i),
+        name: isFinalUse(key) ? finalUseName(key) : (labels.get(key) ?? key),
+        color: isFinalUse(key) ? FINAL_USE_COLOR : colorFor(sourceColors, key, i),
         values: years.map((y) => by.get(`${key}|${y}`) ?? 0),
       }))
       .filter((s) => s.values.some((v) => Math.abs(v) > 0.005));
@@ -257,7 +263,15 @@ export function OptimizePage() {
   // Grouped for display (supply categories / carriers → sectors), under the shared expand state; CSV stays per item.
   const productionGroups = useMemo(() => sourceCategoryGroups(production), [production]);
   const capacityGroups = useMemo(() => sourceCategoryGroups(capacity), [capacity]);
-  const emissionsGroups = useMemo(() => sourceCategoryGroups(emissions), [emissions]);
+  const emissionsGroups = useMemo(() => {
+    const power = emissions.filter((b) => !isFinalUse(b.key));
+    const fuels = emissions.filter((b) => isFinalUse(b.key));
+    // The fuels burnt in final use are one group (expandable into oil products / clean fuels / hydrogen / gas)
+    const finalUse = fuels.length
+      ? [{ key: `cat:${FINAL_USE}`, name: t.emissionsFinalUse, color: FINAL_USE_COLOR, children: fuels.map(({ key, name, values }) => ({ key, name, values })) }]
+      : [];
+    return [...sourceCategoryGroups(power), ...finalUse];
+  }, [emissions, t]);
   const productionBands = useGroupBands(productionGroups);
   const capacityBands = useGroupBands(capacityGroups);
   const emissionsBands = useGroupBands(emissionsGroups);

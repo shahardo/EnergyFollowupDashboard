@@ -19,8 +19,20 @@ from .build import (
     sector_commodities,
 )
 
-#: The emissions key of every technology that isn't a dashboard source (fuels burnt in final use).
+#: The emissions key of every technology that isn't a dashboard source (fuels burnt in final use). The fuel blends and
+#: the direct-gas end-use technologies get a sub-key (`_finalUse:<fuel>`) so the chart can split the group.
 FINAL_USE_KEY = "_finalUse"
+FINAL_USE_GAS = f"{FINAL_USE_KEY}:gas"
+
+
+def final_use_key(tech_id: str) -> str:
+    """The emissions key of a technology that isn't a dashboard source: `_finalUse:<fuel>` or plain `_finalUse`."""
+    if tech_id.startswith("BLD_"):
+        return f"{FINAL_USE_KEY}:{tech_id.removeprefix('BLD_')}"
+    if tech_id.startswith("USE_") and tech_id.endswith("_GAS"):
+        return FINAL_USE_GAS
+    return FINAL_USE_KEY
+
 
 #: הגבלת זמן ברירת המחדל לפתרון (שניות).
 DEFAULT_TIME_LIMIT = 1800
@@ -94,11 +106,11 @@ def summarize(solution) -> dict[str, Any]:
     by_source: dict[str, dict[int, float]] = {}
     if _has(em, "EMISSION", "CO2"):
         for tid in (str(t) for t in em.coords["TECHNOLOGY"].values):
-            key = source_of.get(tid, FINAL_USE_KEY)
+            key = source_of.get(tid) or final_use_key(tid)
             acc = by_source.setdefault(key, dict(zero))
             for y, v in _series(em, EMISSION="CO2", TECHNOLOGY=tid).items():
                 acc[y] += v * KG_PER_MT
-    order = [s["key"] for s in catalog()["sources"]] + [FINAL_USE_KEY]
+    order = [s["key"] for s in catalog()["sources"]] + sorted(k for k in by_source if k not in source_of.values())
     emissions_by_source = [
         {"year": y, "source": k, "co2": by_source[k][y]} for k in order if k in by_source for y in years
     ]
