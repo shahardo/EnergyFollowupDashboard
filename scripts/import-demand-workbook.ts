@@ -1,8 +1,9 @@
 /**
  * Builds the three demand presets from the demand-model workbook (data/demand-model-for-bi.xlsx): every sector and
  * transport sub-sector the workbook covers gets its yearly series (electricity, fuels, gas) for the presets' years;
- * the sectors it doesn't cover (AI / data centres) keep their sample values. Medium is the workbook as is; low and high
- * add a growth adjustment on top (`ADJUST`) and their own efficiency / saving measures. The catalogue's transport
+ * the sectors it doesn't cover (AI / data centres) keep their sample values. Medium is the workbook's gross demand;
+ * low and high add a growth adjustment on top (`ADJUST`). Each preset keeps its efficiency / saving measures and the
+ * sectors their yearly efficiency rates (`SECTOR_EFFICIENCY`), applied on top of the workbook's values. The catalogue's transport
  * sub-sector shares are set to the workbook's base-year shares.
  *
  * Run: npm run import:demand [-- <path to workbook>]   then `npm run fit:supply` and `npm run goldens`.
@@ -14,9 +15,19 @@ import { DemandFileSchema, DemandPresetSchema, type DemandPreset, type DemandSce
 
 /** Per preset: extra growth (fraction per year, on electricity and on fuels and gas) and the measures. */
 const ADJUST: Record<DemandPreset, { growth: number; efficiency: number; saving: number }> = {
-  low: { growth: -0.005, efficiency: 0.05, saving: 0.05 },
-  medium: { growth: 0, efficiency: 0, saving: 0 },
-  high: { growth: 0.005, efficiency: 0, saving: 0 },
+  low: { growth: -0.005, efficiency: 0.1, saving: 0.1 },
+  medium: { growth: 0, efficiency: 0.07, saving: 0.07 },
+  high: { growth: 0.005, efficiency: 0.03, saving: 0.03 },
+};
+
+/** Yearly efficiency rate (fraction per year, on electricity) of the sectors that have one; the others get 0. */
+const SECTOR_EFFICIENCY: Record<string, number> = {
+  residential: 0.005,
+  commercial: 0.005,
+  industry: 0.003,
+  heatCoolResidential: 0.005,
+  heatCoolCommercial: 0.005,
+  industrialHeat: 0.003,
 };
 
 /** The presets' names. */
@@ -104,7 +115,12 @@ async function main() {
       measures: { efficiency: a.efficiency, saving: a.saving },
       sectors: scenario.sectors.map((s) =>
         s.series
-          ? { ...s, growthRate: a.growth, ...(s.nonElectric ? { nonElectric: { ...s.nonElectric, growthRate: a.growth } } : {}) }
+          ? {
+              ...s,
+              growthRate: a.growth,
+              efficiencyRate: SECTOR_EFFICIENCY[s.key] ?? 0,
+              ...(s.nonElectric ? { nonElectric: { ...s.nonElectric, growthRate: a.growth } } : {}),
+            }
           : s,
       ),
     };
