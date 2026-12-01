@@ -110,7 +110,7 @@ src/
                          csvExport.ts (pure CSV builders), download.ts (file or dialog),
                          exportDialog.ts (state of the "copy text / save image" dialog used when embedded)
   components/
-    charts/GroupToggles.tsx  GroupToggles (triangle handles under a chart without a panel: priority, optimisation),
+    charts/GroupToggles.tsx  GroupToggles (legend list under a chart without a panel: priority, optimisation; one line per group, a triangle opens its item names below),
                          useGroupBands (groups → bands under the shared expand state)
     charts/              StackedAreaChart, GanttChart (energy-sources Gantt with a KPI box per source; both: ref → toPng), ChartCard (title, `controls`
                          slot, CSV/PNG/טבלה, compare chip; the chart goes in as children), palette, echartsCore.ts (ChartHandle,
@@ -250,7 +250,7 @@ as under the supply חשמל row in the final-energy view). Each panel's title r
 buttons (`GroupLevelControl`, dots from `controls/DetailDot.tsx`, shared with the top bar): the small dot collapses all of
 that panel's groups, the medium one expands them (`uiStore.setExpandedKeys`, only that panel's keys: `demandGroupKeys` /
 `supplyGroupKeys`, or the scenario tab's solar group); the matching button is highlighted, neither when mixed. The priority
-and optimisation charts have no panel, so `GroupToggles` sits under them. CSV / טבלה exports stay per item.
+and optimisation charts have no panel, so `GroupToggles` sits under them: each group on its own line (colour + name), and opening its triangle lists the item names indented below, like the panels. CSV / טבלה exports stay per item.
 
 **Shared Y scale**: `PlanPage` and `ScenarioPlanPage` wrap the demand + supply charts in `SharedScaleProvider`. Each
 `StackedAreaChart` reports its `seriesMax` under its unit and uses `niceAxisMax` of the largest one with the same unit
@@ -485,8 +485,10 @@ process is line-buffered and `solve.run` prints stage lines, since building the 
 (`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group) / fuels tables, CSV); four charts in
 a 2×2 grid, top right to bottom left: **final energy by carrier** (the model's end-use choice, in the total-energy unit with
 its axis menu; compare line: the dashboard's final energy), **electricity generation** by source (TWh), **installed capacity**
-(GW) and **CO₂ emissions** by source (`RunResult.emissionsBySource` from `solve.py`, technologies outside the catalogue in one
-`_finalUse` band; older runs draw their total; compare line: the active scenario's emissions from `usePlanSupply`, as the
+(GW) and **CO₂ emissions** by source (`RunResult.emissionsBySource` from `solve.py`; the supply categories expand into their
+sources like the other charts, and the fuels burnt in final use are one expandable group `cat:_finalUse` whose items are the
+server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_key`); a run from before the split has a plain
+`_finalUse` band, and older ones draw their total; compare line: the active scenario's emissions from `usePlanSupply`, as the
 scenario-planning tab counts them); KPIs: discounted cost,
 CO₂ and renewable share at the target year and the horizon. **ניהול הרצות** (`RunsManager`, a modal next to the history
 menu): rename runs (saved on blur / Enter; the history menu shows the name first), delete one or tick several and delete them
