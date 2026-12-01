@@ -15,7 +15,7 @@ import { useSupplyStore, type PlanParamGroup } from '../../store/supplyStore';
 import type { ScenarioPlanParams } from '../../schema';
 import { usePlanSupply } from '../../store/usePlanSeries';
 import { useSeries } from '../../store/useSeries';
-import { useUiStore } from '../../store/uiStore';
+import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { fmt } from '../../utils/format';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
@@ -97,7 +97,7 @@ export function PlanSupplyColumn() {
   const gear = useSingleGear();
   const t = he.scenarioPlan;
   const c = he.plan.carriers;
-  const gw = units === 'gw';
+  const gw = isPowerUnits(units);
   // TWh/GW ("חשמל") show electricity only; fuels and direct gas go in only in toe/bcm/co2.
   const noFuels = gw || units === 'twh';
   const { unit, digits } = unitInfo(units, energyUnit);

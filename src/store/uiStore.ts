@@ -2,9 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { safeJSONStorage } from './safeStorage';
 
-/** twh = energy, gw = peak power, toe = primary energy (million toe), bcm = gas consumption, co2 = emissions (million tCO₂eq). */
-export type Units = 'twh' | 'gw' | 'toe' | 'bcm' | 'co2';
-const UNITS: Units[] = ['twh', 'gw', 'toe', 'bcm', 'co2'];
+/**
+ * twh = electricity, gw = installed power, gweff = effective (firm) power, toe = final energy, bcm = gas consumption,
+ * co2 = emissions (million tCO₂eq).
+ */
+export type Units = 'twh' | 'gw' | 'gweff' | 'toe' | 'bcm' | 'co2';
+const UNITS: Units[] = ['twh', 'gw', 'gweff', 'toe', 'bcm', 'co2'];
+/** True for the two power modes (installed GW and effective GW), drawn against peak demand. */
+export const isPowerUnits = (u: Units): boolean => u === 'gw' || u === 'gweff';
 /** The unit of the total-energy charts (the menu on their Y axis): million toe, PJ or TWh. */
 export type EnergyUnit = 'mtoe' | 'pj' | 'twh';
 /** Every energy unit, in menu order. */

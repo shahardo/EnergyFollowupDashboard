@@ -294,15 +294,18 @@ export const he = {
     units: 'יחידות',
     twh: 'TWh/y',
     gw: 'GW',
+    gweff: 'GWeff',
     toe: 'שעט"ן',
     bcm: 'BCM',
     co2: 'tCO₂eq',
     unitGroups: { energy: 'אנרגיה', electricity: 'חשמל', gas: 'גז', emissions: 'פליטות' },
     toeTitle: 'אנרגיה סופית (חשמל, דלקים וגז); היחידה נבחרת בתפריט שעל ציר הגרף',
+    gwTitle: 'הספק מותקן, מול ביקוש השיא',
+    gweffTitle: 'הספק אפקטיבי (firm): הספק מותקן × capacity credit, מול ביקוש השיא',
     bcmTitle: 'צריכת גז טבעי, מיליארד מ"ק',
     co2Title: 'פליטות גזי חממה, טון שווה ערך CO₂ (מחזור חיים)',
     /** The unit shown in the chart title, on the axis and in the tooltip. */
-    unitLabel: { twh: 'TWh', gw: 'GW', toe: 'מיליון שעט"ן', bcm: 'BCM', co2: 'מיליון \u2066tCO₂eq\u2069' },
+    unitLabel: { twh: 'TWh', gw: 'GW', gweff: 'GWeff', toe: 'מיליון שעט"ן', bcm: 'BCM', co2: 'מיליון \u2066tCO₂eq\u2069' },
     /** The total-energy unit on the Y axis menu, the axis and the tooltip. */
     energyUnitLabel: { mtoe: 'מיליון שעט"ן', pj: 'PJ', twh: 'TWh' },
     /** The same unit, short (the energy button in the units control). */
@@ -433,7 +436,8 @@ export const he = {
     inputFuel: (fuel: string) => `דלק: ${fuel}`,
     mismatch: (ref: string, active: string) =>
       `תרחיש ההיצע נבנה עבור תרחיש הביקוש "${ref}", אבל תרחיש הביקוש הפעיל הוא "${active}".`,
-    gwModeNote: 'במצב GW: ההספק המובטח (firm) של כל מקור, מול ביקוש השיא.',
+    gwModeNote: 'במצב GW: ההספק המותקן של כל מקור, מול ביקוש השיא. כיסוי השיא נמדד במצב GWeff.',
+    gweffModeNote: 'במצב GWeff: ההספק האפקטיבי (firm) של כל מקור, הספק מותקן × capacity credit, מול ביקוש השיא.',
     toeDemandNote: 'במצב אנרגיה: אנרגיה סופית, בלי תלות בתמהיל ההיצע.',
     toeModeNote: 'במצב אנרגיה: אנרגיה סופית, כמו בגרף הביקוש; הפסדי ההמרה בתחנות לא נספרים.',
     bcmModeNote: 'במצב BCM: הגז לתחנות הכוח (גז טבעי ו-LNG). הביקוש לפי חלק הגז בתמהיל ההיצע של כל שנה.',

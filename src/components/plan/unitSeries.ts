@@ -12,7 +12,7 @@ import {
 } from '../../model/fuel';
 import type { SupplyPoint } from '../../model/supply';
 import { toBCM, toGW, toMt, toMtoe, toPJ, toTWh } from '../../model/units';
-import type { EnergyUnit, Units } from '../../store/uiStore';
+import { isPowerUnits, type EnergyUnit, type Units } from '../../store/uiStore';
 
 /** J → the chosen total-energy unit (million toe, PJ or TWh). */
 export function energyFactor(eu: EnergyUnit): number {
@@ -64,17 +64,25 @@ export function useUnitFactor(
   }, [supplyPoints, years, units, factor, eu]);
 }
 
-/** הסבר היחידה בהערת השוליים של הגרף ('' כשאין צורך). במצב GW רק גרף ההיצע מסביר. */
+/** The unit note in the chart footer ('' when none is needed). In the power modes only the supply chart explains. */
 export function modeNote(units: Units, side: 'demand' | 'supply'): string {
   const s = he.supply;
   // גרף הביקוש תמיד באנרגיה סופית (גם במצבי BCM ו-tCO₂eq הוא מוצג בשעט"ן).
-  if (side === 'demand') return units === 'twh' || units === 'gw' ? '' : s.toeDemandNote;
-  return { twh: '', gw: s.gwModeNote, toe: s.toeModeNote, bcm: s.bcmModeNote, co2: s.co2ModeNote }[units];
+  if (side === 'demand') return units === 'twh' || isPowerUnits(units) ? '' : s.toeDemandNote;
+  const notes: Record<Units, string> = {
+    twh: '',
+    gw: s.gwModeNote,
+    gweff: s.gweffModeNote,
+    toe: s.toeModeNote,
+    bcm: s.bcmModeNote,
+    co2: s.co2ModeNote,
+  };
+  return notes[units];
 }
 
 /**
- * הערך לתצוגה של נקודת היצע חשמל בכל מצב יחידות (GW: ההספק המובטח). `factor`: מקדמי המקור (factorsOf של
- * התרחיש), לצריכת הגז ולפליטות.
+ * The display value of an electricity supply point in each units mode (GW: installed power, GWeff: firm power).
+ * `factor`: the source factors (the scenario's factorsOf), for gas consumption and emissions.
  */
 export function supplyValue(
   units: Units,
@@ -86,6 +94,8 @@ export function supplyValue(
     case 'twh':
       return (p) => toTWh(p.energy);
     case 'gw':
+      return (p) => toGW(p.power);
+    case 'gweff':
       return (p) => toGW(p.firmPower);
     case 'toe':
       return (p) => p.energy * ef;
@@ -97,8 +107,8 @@ export function supplyValue(
 }
 
 /**
- * הערך לתצוגה של דלק בשימוש ישיר (J אנרגיה סופית) בכל מצב יחידות. במצב GW אין לו ערך (0): הדלקים לא
- * נכנסים להשוואת ההספק מול השיא.
+ * The display value of a directly used fuel (J of final energy) in each units mode. In the power modes it is 0:
+ * fuels don't enter the power vs. peak comparison.
  */
 export function fuelValue(units: Units, key: string, energy: number, eu: EnergyUnit = 'mtoe'): number {
   switch (units) {
@@ -111,6 +121,7 @@ export function fuelValue(units: Units, key: string, energy: number, eu: EnergyU
     case 'co2':
       return toMt(fuelCo2(key, energy));
     case 'gw':
+    case 'gweff':
       return 0;
   }
 }

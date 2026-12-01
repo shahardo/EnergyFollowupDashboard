@@ -14,7 +14,7 @@ import { useCompareStore } from '../../store/compareStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useSeries } from '../../store/useSeries';
 import { useSupplyStore } from '../../store/supplyStore';
-import { useUiStore } from '../../store/uiStore';
+import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
 import { colorFor, shadesOf, sourceColors, supplyPresetColors } from '../charts/palette';
@@ -57,7 +57,7 @@ export function SupplyColumn() {
   const chartRef = useRef<ChartHandle>(null);
   const groupKeys = useMemo(() => supplyGroupKeys(scenario.sources, supplyView), [scenario.sources, supplyView]);
   const t = he.plan;
-  const gw = units === 'gw';
+  const gw = isPowerUnits(units);
   const { unit, digits } = unitInfo(units, energyUnit);
   const factors = useMemo(() => factorsOf(scenario.sources), [scenario.sources]);
   const valueOf = useMemo(() => supplyValue(units, factors, energyUnit), [units, factors, energyUnit]);
