@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { fromTWh as TWh, toTWh } from '../model/units';
 import type { DemandScenario } from '../schema';
 import { computeDemandSeries } from '../model/series';
-import { baselineDemand, demandPresets } from './baseline';
+import { DemandFileSchema } from '../schema';
+import sampleLow from '../io/fixtures/v2-sample-demand-low.json';
+import sampleMedium from '../io/fixtures/v2-sample-demand-medium.json';
+import sampleHigh from '../io/fixtures/v2-sample-demand-high.json';
+import { baselineDemand } from './baseline';
 import { upgradeDemand } from './upgradeDemand';
+
+/** The parametric sample presets from before the demand-model workbook (no yearly series). */
+const samplePresets = {
+  low: DemandFileSchema.parse(sampleLow).data,
+  medium: DemandFileSchema.parse(sampleMedium).data,
+  high: DemandFileSchema.parse(sampleHigh).data,
+};
 
 const old: DemandScenario = {
   id: 'o',
@@ -32,8 +43,9 @@ describe('upgradeDemand', () => {
     expect(up.sectors[up.sectors.length - 1].key).toBe('mine');
     expect(upgradeDemand(up)).toBe(up);
   });
-  it('gives a scenario without measures the baseline 0.07 / 0.07, but keeps explicit ones', () => {
-    expect(upgradeDemand(old).measures).toEqual({ efficiency: 0.07, saving: 0.07 });
+  it("gives a scenario without measures the baseline's, but keeps explicit ones", () => {
+    expect(upgradeDemand(old).measures).toEqual(baselineDemand.measures);
+    expect(upgradeDemand(old, samplePresets.medium).measures).toEqual({ efficiency: 0.07, saving: 0.07 });
     const explicit = { ...old, measures: { efficiency: 0, saving: 0.03 } };
     expect(upgradeDemand(explicit).measures).toEqual({ efficiency: 0, saving: 0.03 });
   });
@@ -41,6 +53,7 @@ describe('upgradeDemand', () => {
 
 describe('upgradeDemand: labels and non-electric demand', () => {
   const transport = baselineDemand.sectors.find((s) => s.key === 'transport')!;
+  // (the baseline's transport is on a yearly series; the legacy one below keeps it)
   const legacy: DemandScenario = {
     ...baselineDemand,
     sectors: baselineDemand.sectors.map((s) => {
@@ -91,7 +104,7 @@ describe('upgradeDemand: split sectors and transport sub-sectors', () => {
   };
 
   it.each(['low', 'medium', 'high'] as const)('keeps the totals of an old %s scenario', (lvl) => {
-    const preset = demandPresets[lvl];
+    const preset = samplePresets[lvl];
     const old = merge(preset);
     const up = upgradeDemand(old, preset);
     expect(up.sectors.map((s) => s.key)).toEqual(preset.sectors.map((s) => s.key));
@@ -113,7 +126,10 @@ describe('upgradeDemand: split sectors and transport sub-sectors', () => {
       'transportFreight',
       'transportAgri',
       'transportHeavy',
+      'transportAviation',
+      'transportShipping',
     ]);
+    expect(tr.subSectors!.every((s) => s.series === undefined)).toBe(true);
     expect(tr.subSectors!.reduce((a, s) => a + s.elecShare, 0)).toBeCloseTo(1, 12);
     expect(tr.subSectors!.reduce((a, s) => a + s.fuelShare, 0)).toBeCloseTo(1, 12);
   });

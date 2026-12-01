@@ -20,6 +20,9 @@ export async function downloadImage(fileName: string, dataUrl: string): Promise<
   return save(await (await fetch(dataUrl)).blob(), fileName);
 }
 
+/** Saves a blob through the file picker (or a plain download). Returns false when the user cancelled. */
+export const downloadBlob = (blob: Blob, fileName: string): Promise<boolean> => save(blob, fileName);
+
 /** שומר blob דרך בוחר הקבצים (או הורדה רגילה). מחזיר false אם המשתמש ביטל. */
 async function save(blob: Blob, fileName: string): Promise<boolean> {
   const dot = fileName.lastIndexOf('.');

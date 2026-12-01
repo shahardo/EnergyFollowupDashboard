@@ -1,4 +1,4 @@
-import type { DemandScenario, SectorDemand } from '../schema';
+import type { DemandScenario, SectorDemand, SubSector } from '../schema';
 import { baselineDemand } from './baseline';
 import { splitSectors } from './catalog';
 import { mergeByBaseline } from './mergeByBaseline';
@@ -56,13 +56,26 @@ function upgradeSector(s: SectorDemand, base: SectorDemand | undefined): SectorD
   if (!base) return s;
   const relabel = LEGACY_LABELS[s.key]?.includes(s.label) && s.label !== base.label;
   const addNonElectric = s.nonElectric === undefined && base.nonElectric !== undefined;
+  // Sub-sectors come without the base's yearly series: the sector keeps its own (parametric) demand.
+  const plainSubs = (subs: SubSector[]) => subs.map(({ series: _s, ...x }) => (void _s, structuredClone(x)));
   const addSubs = s.subSectors === undefined && base.subSectors !== undefined;
-  if (!relabel && !addNonElectric && !addSubs) return s;
+  // Sub-sectors added to the base later (aviation, shipping) join an older list with zero shares: totals don't change.
+  const newSubs =
+    s.subSectors && base.subSectors ? base.subSectors.filter((b) => !s.subSectors!.some((x) => x.key === b.key)) : [];
+  if (!relabel && !addNonElectric && !addSubs && !newSubs.length) return s;
   return {
     ...s,
     ...(relabel ? { label: base.label } : {}),
     ...(addNonElectric ? { nonElectric: { ...base.nonElectric! } } : {}),
-    ...(addSubs ? { subSectors: structuredClone(base.subSectors!) } : {}),
+    ...(addSubs ? { subSectors: plainSubs(base.subSectors!) } : {}),
+    ...(newSubs.length
+      ? {
+          subSectors: [
+            ...s.subSectors!,
+            ...plainSubs(newSubs).map((x) => ({ ...x, elecShare: 0, fuelShare: 0, ...(s.series ? { series: [{ year: s.series[0].year, electricity: 0, fuels: 0, gas: 0 }] } : {}) })),
+          ],
+        }
+      : {}),
   };
 }
 

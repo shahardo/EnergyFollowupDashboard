@@ -11,6 +11,24 @@ import { z } from 'zod';
 const fraction = z.number().min(0).max(1);
 
 // ---------- ביקוש ----------
+/** One year of a sector's demand read from a data file (J of final energy per carrier). */
+export const DemandSeriesPointSchema = z.object({
+  year: z.number().int(),
+  /** Electricity (J). */
+  electricity: z.number().nonnegative(),
+  /** Liquid fuels, LPG, hydrogen and other non-gas fuels (J, final energy). */
+  fuels: z.number().nonnegative(),
+  /** Natural gas used directly, not for power (J). */
+  gas: z.number().nonnegative(),
+});
+
+/**
+ * Yearly demand from a data file (e.g. the demand-model workbook), sorted by year. When present it replaces the base
+ * value and the growth curve: the value in a year is interpolated linearly between the points (held flat outside
+ * them), and the growth rate, curve and efficiency rate act as an extra adjustment on top (none when they are 0).
+ */
+export const DemandSeriesSchema = z.array(DemandSeriesPointSchema).min(1);
+
 /**
  * תת-מגזר (למשל תחבורה פרטית): חלק מערך הבסיס של המגזר בחשמל ובביקוש שאינו חשמל, וצמיחה משלו
  * (אם חסרה: של המגזר). סך המגזר הוא סכום תתי-המגזרים.
@@ -24,6 +42,8 @@ export const SubSectorSchema = z.object({
   fuelShare: fraction,
   /** צמיחה שנתית (שבר לשנה) של החשמל בתת-המגזר. אם חסר: של המגזר. */
   growthRate: z.number().optional(),
+  /** Yearly demand of the sub-sector from a data file (see DemandSeriesSchema). */
+  series: DemandSeriesSchema.optional(),
 });
 
 /** מגזר ביקוש: ערך בסיס, קצב וצורת צמיחה, התייעלות שנתית ו-load factor (ליחס אנרגיה–שיא). */
@@ -55,6 +75,11 @@ export const SectorDemandSchema = z.object({
     .optional(),
   /** תתי-מגזרים (למשל חמשת סוגי התחבורה). אם יש, החשמל של המגזר הוא סכומם. */
   subSectors: z.array(SubSectorSchema).optional(),
+  /**
+   * Yearly demand from a data file (see DemandSeriesSchema). Electricity comes from it (or from the sub-sectors' own
+   * series), fuels and gas too (then nonElectric holds only their extra growth rate; no electrification offset).
+   */
+  series: DemandSeriesSchema.optional(),
 });
 
 /** השבר המרבי של התייעלות או חיסכון. */
@@ -263,6 +288,7 @@ export const ProjectsFileSchema = scenarioFileSchema('projects', ProjectsDataSch
 // הטיפוסים של כל הנתונים, נגזרים מהסכמות.
 export type SectorDemand = z.infer<typeof SectorDemandSchema>;
 export type SubSector = z.infer<typeof SubSectorSchema>;
+export type DemandSeriesPoint = z.infer<typeof DemandSeriesPointSchema>;
 export type DemandScenario = z.infer<typeof DemandScenarioSchema>;
 export type Measures = z.infer<typeof MeasuresSchema>;
 export type DemandPreset = z.infer<typeof DemandPresetSchema>;

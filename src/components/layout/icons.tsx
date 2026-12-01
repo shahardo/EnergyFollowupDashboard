@@ -82,3 +82,11 @@ export const TrashIcon = () => (
     <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   </Icon>
 );
+
+/** A spreadsheet (a grid): the demand workbook. */
+export const TableIcon = () => (
+  <Icon>
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M4 10h16M4 15h16M10 4v16" />
+  </Icon>
+);

@@ -258,7 +258,9 @@ def test_a_v1_file_is_converted_to_si_on_save(client):
     assert solar["capitalCost"] == preset["capitalCost"]
     v1d = json.loads((Path(__file__).parents[2] / "src/io/fixtures/v1-demand-medium.json").read_text(encoding="utf-8"))
     meta = client.post("/api/scenarios", json=v1d).json()
-    assert client.get(f"/api/scenarios/{meta['id']}").json()["data"] == demand_preset("medium")
+    # the v1 fixture is the old parametric sample preset, kept as a v2 fixture (the presets now come from the workbook)
+    sample = (Path(__file__).parents[2] / "src/io/fixtures/v2-sample-demand-medium.json").read_text(encoding="utf-8")
+    assert client.get(f"/api/scenarios/{meta['id']}").json()["data"] == json.loads(sample)["data"]
 
 
 def test_run_in_request_returns_the_finished_run(tmp_path):

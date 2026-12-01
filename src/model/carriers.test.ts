@@ -18,14 +18,14 @@ describe('projectNonElectric', () => {
     expect(t[t.length - 1].fuels).toBeLessThan(t[0].fuels);
   });
   it('grows direct gas with its growth rate', () => {
-    const ind = pts.filter((p) => p.sector === 'industry');
+    const ind = pts.filter((p) => p.sector === 'industrialHeat');
     expect(ind[ind.length - 1].gas).toBeGreaterThan(ind[0].gas);
   });
 });
 
 describe('measureNonElectric', () => {
   it('applies the scenario measures to the non-electric totals', () => {
-    const d = demandPresets.medium;
+    const d = { ...demandPresets.medium, measures: { efficiency: 0.07, saving: 0.07 } };
     const years = yearRange(d.baseYear, d.horizonYear);
     const m = measureNonElectric(d, projectNonElectric(d, projectDemand(d)), years);
     const last = m.fuels[m.fuels.length - 1];

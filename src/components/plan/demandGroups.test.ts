@@ -33,7 +33,7 @@ describe('demandGroups', () => {
     const own = (key: string) => {
       const e = demandPoints.filter((p) => p.sector === key).map((p) => p.energy);
       const ne = nePoints.filter((p) => p.sector === key).map((p) => p.fuels + p.gas);
-      return e.map((v, i) => v + ne[i]);
+      return e.map((v, i) => v + (ne[i] ?? 0));
     };
     groupTotal(res).forEach((v, i) =>
       expect(v / (own('residential')[i] + own('heatCoolResidential')[i])).toBeCloseTo(1, 9),
@@ -58,7 +58,7 @@ describe('demandGroups', () => {
 describe('demandGroupKeys', () => {
   it('lists the multi-row main sectors, and the carriers', () => {
     expect(demandGroupKeys(scenario, 'sectors')).toEqual(
-      ['residential', 'commercial', 'industry', 'transport', 'agri', 'pa'].map((k) => `sector:${k}`),
+      ['residential', 'commercial', 'industry', 'transport'].map((k) => `sector:${k}`),
     );
     expect(demandGroupKeys(scenario, 'carriers')).toEqual(['dcarrier:electricity', 'dcarrier:fuels', 'dcarrier:gas']);
   });

@@ -23,7 +23,7 @@ from typing import Literal
 
 from ..core import linear_share
 from ..data import catalog, read_json
-from ..demand import project_sub_sectors
+from ..demand import project_sub_sectors, sub_fuel_share
 from ..plan import project_non_electric
 from ..supply import compute_demand_series, source_capacity
 from ..units import SECONDS_PER_YEAR
@@ -97,7 +97,7 @@ def sector_commodities() -> dict[str, dict]:
         if s.get("commodity"):
             out[s["key"]] = {"commodity": s["commodity"], "kind": s["kind"]}
         for sub in s.get("subSectors") or []:
-            out[sub["key"]] = {"commodity": sub["commodity"], "kind": s["kind"]}
+            out[sub["key"]] = {"commodity": sub["commodity"], "kind": sub.get("kind", s["kind"])}
     return out
 
 
@@ -121,8 +121,9 @@ def final_energy(demand: dict) -> dict[str, dict]:
         if p["sector"] in subs:
             for sub in subs[p["sector"]]["subSectors"]:
                 if n:
-                    add(sub["key"], p["year"], "fuels", n["fuels"] * sub["fuelShare"])
-                    add(sub["key"], p["year"], "gas", n["gas"] * sub["fuelShare"])
+                    sector = subs[p["sector"]]
+                    add(sub["key"], p["year"], "fuels", n["fuels"] * sub_fuel_share(sector, sub, p["year"], "fuels"))
+                    add(sub["key"], p["year"], "gas", n["gas"] * sub_fuel_share(sector, sub, p["year"], "gas"))
             continue
         add(p["sector"], p["year"], "electricity", p["energy"])
         if n:
@@ -343,7 +344,8 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> 
         },
         "regions": [{"id": region}],
         "discount_rate": es["discountRate"],
-        "reserve_margin": es["reserveMargin"],
+        # The base year is the existing fleet (no new build), so the planning reserve applies from the next year on.
+        "reserve_margin": {str(y): 0.0 if y == years[0] else es["reserveMargin"] for y in years},
         "commodities": commodities,
         "impacts": [{"id": "CO2", **({"penalty": penalty * KG_PER_MT / USD_PER_MUSD} if penalty else {})}],
         "technologies": techs,

@@ -35,12 +35,23 @@ class NonElectric(Model):
     electrifyOffset: NonNeg | None = None
 
 
+class DemandSeriesPoint(Model):
+    year: int
+    electricity: NonNeg
+    fuels: NonNeg
+    gas: NonNeg
+
+
+DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1)]
+
+
 class SubSector(Model):
     key: Annotated[str, Field(min_length=1)]
     label: str
     elecShare: Unit
     fuelShare: Unit
     growthRate: float | None = None
+    series: DemandSeries | None = None
 
 
 class SectorDemand(Model):
@@ -54,6 +65,7 @@ class SectorDemand(Model):
     loadFactor: Annotated[float, Field(gt=0, le=1)]
     nonElectric: NonElectric | None = None
     subSectors: list[SubSector] | None = None
+    series: DemandSeries | None = None
 
 
 class Measures(Model):

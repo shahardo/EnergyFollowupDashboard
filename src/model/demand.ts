@@ -1,4 +1,4 @@
-import type { DemandScenario, SectorDemand, SubSector } from '../schema';
+import type { DemandScenario, DemandSeriesPoint, SectorDemand, SubSector } from '../schema';
 import { SECONDS_PER_YEAR } from './units';
 import { yearRange } from './years';
 
@@ -12,6 +12,27 @@ export interface DemandPoint {
 
 const logistic = (t: number, k: number, mid: number) => 1 / (1 + Math.exp(-k * (t - mid)));
 
+/** A demand carrier in a yearly series. */
+export type SeriesCarrier = 'electricity' | 'fuels' | 'gas';
+
+/**
+ * The value of a yearly series in a year (J): linear between its points (sorted by year), flat outside them.
+ */
+export function seriesAt(series: DemandSeriesPoint[], year: number, carrier: SeriesCarrier): number {
+  const first = series[0];
+  const last = series[series.length - 1];
+  if (year <= first.year) return first[carrier];
+  if (year >= last.year) return last[carrier];
+  for (let i = 1; i < series.length; i++) {
+    const b = series[i];
+    if (year > b.year) continue;
+    const a = series[i - 1];
+    if (year === b.year || b.year === a.year) return b[carrier];
+    return a[carrier] + ((b[carrier] - a[carrier]) * (year - a.year)) / (b.year - a.year);
+  }
+  return last[carrier];
+}
+
 /**
  * הביקוש לחשמל של מגזר אחד בשנה מסוימת (J).
  * - linear: צמיחה קבועה (שבר משנת הבסיס).
@@ -21,6 +42,11 @@ const logistic = (t: number, k: number, mid: number) => 1 / (1 + Math.exp(-k * (
  * ההתייעלות מוחלת בסוף, כהפחתה מצטברת של efficiencyRate בכל שנה.
  */
 export function sectorEnergy(sector: SectorDemand, year: number, baseYear: number, horizonYear: number): number {
+  if (sector.series) {
+    // A yearly series from a file: its value, times the growth curve of a unit base (1 when the rate is 0).
+    const { series, ...rest } = sector;
+    return seriesAt(series, year, 'electricity') * sectorEnergy({ ...rest, baseEnergy: 1 }, year, baseYear, horizonYear);
+  }
   const t = Math.max(0, year - baseYear);
   const g = sector.growthRate;
   let value: number;
@@ -47,7 +73,11 @@ export function sectorEnergy(sector: SectorDemand, year: number, baseYear: numbe
   return Math.max(0, value * efficiency);
 }
 
-/** חשמל של תת-מגזר בשנה (J): חלקו מבסיס המגזר, באותה עקומה, עם הצמיחה שלו (או של המגזר). */
+/**
+ * Electricity of a sub-sector in a year (J): its own series if it has one, else its share of the sector's base, on the
+ * same curve, with its own growth rate (or the sector's). A sub-sector without a series under a sector with one takes
+ * its share of the sector's series.
+ */
 export function subSectorEnergy(
   sector: SectorDemand,
   sub: SubSector,
@@ -56,6 +86,8 @@ export function subSectorEnergy(
   horizonYear: number,
 ): number {
   const growthRate = sub.growthRate ?? sector.growthRate;
+  if (sub.series) return sectorEnergy({ ...sector, series: sub.series, growthRate }, year, baseYear, horizonYear);
+  if (sector.series) return sub.elecShare * sectorEnergy({ ...sector, growthRate }, year, baseYear, horizonYear);
   return sectorEnergy({ ...sector, baseEnergy: sector.baseEnergy * sub.elecShare, growthRate }, year, baseYear, horizonYear);
 }
 

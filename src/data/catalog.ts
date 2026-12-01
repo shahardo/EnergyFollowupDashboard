@@ -6,7 +6,15 @@ import { z } from 'zod';
 import catalogJson from './catalog.json';
 
 const SplitSchema = z.object({ elec: z.number(), fuels: z.number(), gas: z.number() });
-const SubSchema = z.object({ key: z.string(), commodity: z.string(), elecShare: z.number(), fuelShare: z.number() });
+const KindSchema = z.enum(['fixed', 'heatCool', 'industrialHeat', 'transport']);
+const SubSchema = z.object({
+  key: z.string(),
+  commodity: z.string(),
+  /** The sub-sector's own end-use kind (default: its sector's). */
+  kind: KindSchema.optional(),
+  elecShare: z.number(),
+  fuelShare: z.number(),
+});
 const SectorSchema = z.object({
   key: z.string(),
   commodity: z.string().optional(),
@@ -14,7 +22,7 @@ const SectorSchema = z.object({
   parent: z.string().optional(),
   split: SplitSchema.optional(),
   /** סוג השימוש הסופי (energySystem.json): fixed = בלי מעבר בין נשאים; האחרים: המודל בוחר את התמהיל. */
-  kind: z.enum(['fixed', 'heatCool', 'industrialHeat', 'transport']),
+  kind: KindSchema,
   subSectors: z.array(SubSchema).optional(),
 });
 const SourceSchema = z.object({

@@ -134,7 +134,8 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[s
             "years": years,
             "timeslices": split,
             "discountRate": m["discount_rate"],
-            "reserveMargin": m["reserve_margin"],
+            # the planning reserve (the base year, the existing fleet, has none)
+            "reserveMargin": max(m["reserve_margin"].values()),
             "emissionPenalty": impact.get("penalty", 0.0),  # M$/Mt = $/t
             "technologies": len(m["technologies"]),
             "commodities": len(m["commodities"]),

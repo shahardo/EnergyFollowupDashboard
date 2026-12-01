@@ -7,6 +7,12 @@ import { useCompareStore } from '../store/compareStore';
 import { useDemandStore } from '../store/demandStore';
 import { useProjectsStore } from '../store/projectsStore';
 import { useSupplyStore } from '../store/supplyStore';
+import { fileOpen } from 'browser-fs-access';
+import { baselineDemand } from '../data/baseline';
+import { catalog } from '../data/catalog';
+import { toCsv } from './csvExport';
+import { DEMAND_COLUMNS, applyDemandRows, demandRows } from './demandWorkbook';
+import { downloadBlob } from './download';
 import { useExportDialog } from './exportDialog';
 import {
   clearHandle,
@@ -18,6 +24,8 @@ import {
   saveScenario,
   ScenarioFileError,
   parseScenarioText,
+  pickFileWithInput,
+  safeFileStem,
   serialize,
   type ParsedFile,
   type ScenarioData,
@@ -49,6 +57,17 @@ const loadedMessage: Record<ScenarioKind, string> = {
   supply: he.files.loadedSupply,
   projects: he.files.loadedProjects,
 };
+
+/** The .xlsx file type, for the open picker and the file input. */
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+/** Whether a dropped or picked file is a spreadsheet (a demand workbook) rather than a scenario JSON file. */
+export const isWorkbook = (file: File) => /\.xlsx$/i.test(file.name) || file.type === XLSX_MIME;
+
+/** Sub-sectors per sector in the catalogue, and the baseline labels (for sub-sectors an older scenario lacks). */
+const catalogSubKeys = Object.fromEntries(
+  catalog.sectors.filter((s) => s.subSectors).map((s) => [s.key, s.subSectors!.map((x) => x.key)]),
+);
+const subLabels = Object.fromEntries(baselineDemand.sectors.flatMap((s) => (s.subSectors ?? []).map((x) => [x.key, x.label])));
 
 /** הודעת שגיאה אדומה. */
 const fail = (title: string, e: unknown) =>
@@ -86,15 +105,75 @@ export function useScenarioActions() {
     }
   }, [apply]);
 
+  /**
+   * Reads a demand workbook (picked, or the given file) into the active demand scenario: the sectors it covers get its
+   * yearly data, the others are kept.
+   */
+  const importDemandWorkbook = useCallback(async (given?: File) => {
+    const t = he.workbook;
+    try {
+      const file =
+        given ??
+        (isEmbedded
+          ? await pickFileWithInput(`.xlsx,${XLSX_MIME}`)
+          : await fileOpen({ extensions: ['.xlsx'], mimeTypes: [XLSX_MIME], description: t.description }));
+      const { readDemandWorkbook } = await import('./demandWorkbookFile');
+      let rows;
+      try {
+        rows = await readDemandWorkbook(await file.arrayBuffer());
+      } catch {
+        throw new ScenarioFileError(t.noSheet);
+      }
+      const store = useDemandStore.getState();
+      const { scenario, report } = applyDemandRows(store.scenario, rows, subLabels, catalogSubKeys);
+      if (!report.matched.length) throw new ScenarioFileError(t.nothing);
+      const name = file.name.replace(/\.xlsx$/i, '');
+      clearHandle('demand');
+      store.setScenario({ ...scenario, name });
+      const labelOf = new Map(scenario.sectors.map((s) => [s.key, s.label]));
+      notifications.show({
+        color: 'teal',
+        title: t.loaded(name),
+        message: t.report(
+          report.matched.length,
+          report.years ? `${report.years[0]}–${report.years[1]}` : '',
+          report.missing.map((k) => labelOf.get(k) ?? k).join(', '),
+          report.unmatched.length + report.badUnits.length,
+        ),
+        autoClose: 10000,
+      });
+    } catch (e) {
+      if (!isAbort(e)) fail(t.error, e);
+    }
+  }, []);
+
+  /** Writes the active demand scenario as a demand workbook (gross yearly demand in TOE). Embedded: as CSV text. */
+  const exportDemandWorkbook = useCallback(async () => {
+    const scenario = useDemandStore.getState().scenario;
+    const rows = demandRows(scenario);
+    const stem = `${safeFileStem(scenario.name, 'demand')}.demand`;
+    try {
+      if (isEmbedded) {
+        useExportDialog.getState().showText(`${stem}.csv`, toCsv([[...DEMAND_COLUMNS], ...rows]).replace(/^\uFEFF/, ''));
+        return;
+      }
+      const { writeDemandWorkbook } = await import('./demandWorkbookFile');
+      await downloadBlob(await writeDemandWorkbook(rows), `${stem}.xlsx`);
+    } catch (e) {
+      if (!isAbort(e)) fail(he.workbook.exportError, e);
+    }
+  }, []);
+
   const openFile = useCallback(
     async (file: File) => {
+      if (isWorkbook(file)) return importDemandWorkbook(file);
       try {
         apply(await readScenarioFile(file));
       } catch (e) {
         fail(he.files.error, e);
       }
     },
-    [apply],
+    [apply, importDemandWorkbook],
   );
 
   const loadCompare = useCallback(async () => {
@@ -151,5 +230,16 @@ export function useScenarioActions() {
     [apply],
   );
 
-  return { save, open, openFile, loadCompare, duplicate, reset, saveToServer, openFromServer };
+  return {
+    save,
+    open,
+    openFile,
+    loadCompare,
+    duplicate,
+    reset,
+    saveToServer,
+    openFromServer,
+    importDemandWorkbook,
+    exportDemandWorkbook,
+  };
 }

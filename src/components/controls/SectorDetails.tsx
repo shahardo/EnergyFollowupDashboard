@@ -18,9 +18,15 @@ export function SectorDetails({ sector, baseYear, horizonYear, onChange }: Props
   const midYear = sector.sMidYear ?? Math.round((baseYear + horizonYear) / 2);
   return (
     <Stack gap="xs" py="xs">
+      {sector.series && (
+        <Text size="xs" c="dimmed">
+          {he.workbook.seriesNote}
+        </Text>
+      )}
       <NumberInput
         size="xs"
         label={t.baseTWh}
+        disabled={!!sector.series}
         min={0}
         step={0.5}
         decimalScale={2}
