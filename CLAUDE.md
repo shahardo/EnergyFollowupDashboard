@@ -67,7 +67,7 @@ src/
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
                          and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (sample trilemma scores + feasibility per
-                         source key, scoreFor falls back to `other`; defaultMaxGW, weightPresets, defaultWeights, defaultStartYears for the priority tab); policies/supply-<policy>.json: the 3 policy
+                         source key, scoreFor falls back to `other`; defaultMaxPower (fallback caps), weightPresets, defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy
                          templates they are fitted from; baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
                          upgradeSupply.ts / upgradeDemand.ts (bring older saved scenarios up to a preset's lists; both use
@@ -93,7 +93,7 @@ src/
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
-    priority.ts          normalizeWeights, meritScore, rankSources, existingFleet, effectiveStartYear / startYearsFor,
+    priority.ts          normalizeWeights, meritScore, rankSources, existingFleet, effectiveStartYear / startYearsFor, startRangesOf / capsOf (a scenario's start ranges and caps),
                          idealSupply (the priority tab's ideal curve),
                          mixMetrics (energy-weighted mix scores + emissions per year)
     groups.ts            SeriesGroup / GroupLeaf, flattenGroups (collapsed group = one band, expanded = its items in shades),
@@ -439,19 +439,22 @@ sum 1) give each channel a merit `Σ w × score` (0..10; feasibility % / 10). Ch
 `retireYear`; a source with no fleet starts disabled), **early retirement** (fleet of a source with merit < `retireBelow`
 ramps linearly to 0 by `retireByYear`; 0 = off; it stays in the ranking, so it is rebuilt only if the channels above it
 can't cover), then `autoFill` with `fillPriority` = the ranking of channels with feasibility ≥ `minFeasibility`, then
-`topUpEveryYear`. **Start years:** channels with a long lead time have a range `{ earliest, realistic }`
-(`defaultStartYears`: fusion 2035/2045, nuclear 2035/2042, geothermal 2035/2040, LNG 2035/2038, hydrogen 2032/2038,
-clean fuels and electricity import 2030/2035, fossil-fuel import 2025/2025; others none). The effective year slides
+`topUpEveryYear`. **Start years:** channels with a long lead time have a range `{ earliest, realistic }`, read from the
+supply source's own `earliestYear` and `realisticYear` (`startRangesOf`; the policy templates: fusion 2040/2045, nuclear
+2035/2042, geothermal 2035/2040, LNG 2030/2038, hydrogen 2032/2038, clean fuels and electricity import 2030/2035; a source
+with no `earliestYear` has no limit). The same `earliestYear` is the OSeMOSYS model's first build year, so there is one start
+year per channel, not one per tab. The effective year slides
 linearly from earliest (normalised feasibility weight 0) to realistic (≥ `FEASIBILITY_WEIGHT_FULL = 0.5`); `autoFill`
 and `topUpEveryYear` build nothing new in a channel before it (a zero point at `start − 1` keeps the ramp from leaking
 earlier); the existing fleet is not affected. Only the priority tab uses them: the plan tab's auto-adjust and the presets
-don't. Editable in the table (earliest / realistic, effective year below; clearing earliest removes the limit;
-`priorityStore.startYears`, null = none). Caps are the tool's own (`defaultMaxPower` + edits in `priorityStore.maxPower`, null = none), replacing
-the scenario's `maxPower`; without caps the top channel takes everything. Years still short are returned as `shortfall`
+don't. Editable in the table (earliest / realistic, effective year below; clearing earliest removes the limit); an edit
+writes the active scenario's source (`supplyStore.updateSource`), so the plan tab's ⚙ gear and the optimisation tab see it.
+**Caps** are the source's `maxPower` too (`capsOf`: the scenario's own cap, else the sample potential in `defaultMaxPower`,
+null = none); clearing a cap in the table returns to the sample potential. Without caps the top channel takes everything. Years still short are returned as `shortfall`
 (red alert). The page shows the weights, the options, KPIs (emissions, mix merit, mix feasibility, renewable share) vs.
-the active scenario, the ideal chart (active supply total as the dashed compare line) and the ranking table. Scores,
-feasibility, caps and start years are editable there (persisted in `priorityStore`, Zod-validated; also used by the trilemma and
-pyramid tabs through `useScoreOf`; "אפס ציונים, תקרות ושנים" restores the samples). "החל על תרחיש ההיצע הפעיל" writes the
+the active scenario, the ideal chart (active supply total as the dashed compare line) and the ranking table. Scores and
+feasibility are editable there (persisted in `priorityStore`, Zod-validated; also used by the trilemma and
+pyramid tabs through `useScoreOf`; "אפס ציונים" restores the samples); caps and start years are edited on the scenario's sources. "החל על תרחיש ההיצע הפעיל" writes the
 ideal scenario to the active supply slot through `applyAutoFill`, so Undo works. Scores are not saved in scenario files yet.
 
 **Python backend** (`backend/`): the reference engine for the server, batch runs and notebooks. The engine works on
@@ -642,7 +645,7 @@ Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J)
 source `capacityGW [{year, gw}]` → `capacity [{year, power}]` (W), `maxGW` → `maxPower`, planParams `slope / rate / step / base`
 (W) and `share`, project `mw` → `power` (W), `progressPct` → `progress`, trilemma `feasibilityPct` → `feasibility`.
 Supply sources may carry economics (all optional): `capitalCost` ($/W), `fixedCost` ($/W/yr), `variableCost` ($/J),
-`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `profile`.
+`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`.
 `fuel.ts` reads `efficiency` / `emissionFactor` / `inputFuel` from the source (tables only as fallback).
 
 Deviations from the design doc: `SupplySource` has a `renewable: boolean` field, which `computeGap` uses for the renewable
@@ -755,6 +758,12 @@ colour), on the plan, scenario-planning, priority and optimisation tabs, with on
 **Demand from the demand-model workbook: done.** Yearly demand series per sector / sub-sector (both engines), the three
 demand presets rebuilt from `data/demand-model-for-bi.xlsx`, aviation and shipping transport sub-sectors, and import /
 export of demand workbooks (.xlsx) from the ⚙ modal or by drag-and-drop.
+
+**Parameter unification, step 1 (caps and start years): done.** A channel's cap and start year are now one field each on the
+supply source (`maxPower`; `earliestYear` + new `realisticYear`), shared by the plan tab's gear, the priority table (which no
+longer keeps its own copies in `priorityStore`) and OSeMOSYS. Planned next: the `cleanFuels` / `hydrogen` plan-rule keys
+renamed to their source keys, a static channel registry (scenarios keep only overrides), rules as a trajectory kind, one
+demand carrier shape.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

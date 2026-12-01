@@ -1,4 +1,4 @@
-import type { PriorityWeights, StartYearRange } from '../model/priority';
+import type { PriorityWeights } from '../model/priority';
 import { fromGW } from '../model/units';
 import type { TrilemmaScore } from '../schema';
 
@@ -37,8 +37,9 @@ export const trilemmaScores: Record<string, TrilemmaScore> = {
 export const scoreFor = (key: string): TrilemmaScore => trilemmaScores[key] ?? trilemmaScores.other;
 
 /**
- * תקרת ההספק הכולל (W; נכתבת כאן ב-GW) של כל ערוץ בכלי התעדוף (ערכי דוגמה): פוטנציאל מרבי בישראל עד 2050.
- * null = בלי תקרה. ערוץ שלא מופיע כאן: בלי תקרה. פחם: 0, כלומר אין בנייה חדשה (רק הצי הקיים).
+ * The sample potential (max total power, W; written here in GW) of each channel in Israel by 2050. The priority tool uses it
+ * only for a channel whose scenario source has no `maxPower` of its own (see `capsOf`); the cap itself is edited on the
+ * scenario's source. null = no cap; a channel not listed: no cap. Coal: 0, i.e. no new build (only the existing fleet).
  */
 export const defaultMaxPower: Record<string, number | null> = Object.fromEntries(
   Object.entries({
@@ -82,26 +83,4 @@ export const defaultWeights: PriorityWeights = {
   affordability: 10,
   security: 10,
   feasibility: 10,
-};
-
-/**
- * טווח שנות התחלת האספקה של ערוצים עם זמן תכנון והקמה ארוך (ערכי דוגמה): השנה המוקדמת והריאלית.
- * שנת ההתחלה בפועל נעה ביניהן לפי משקל היישימות. ערוץ שלא מופיע כאן יכול להתחיל משנת הבסיס.
- */
-export const defaultStartYears: Record<string, StartYearRange> = {
-  fusion: { earliest: 2035, realistic: 2045 },
-  nuclear: { earliest: 2035, realistic: 2042 },
-  geothermal: { earliest: 2035, realistic: 2040 },
-  lng: { earliest: 2035, realistic: 2038 },
-  hydrogenImport: { earliest: 2032, realistic: 2038 },
-  importClean: { earliest: 2030, realistic: 2035 },
-  importElectricity: { earliest: 2030, realistic: 2035 },
-  importFossil: { earliest: 2025, realistic: 2025 },
-  gasCcs: { earliest: 2032, realistic: 2036 },
-  csp: { earliest: 2030, realistic: 2035 },
-  pumpedHydro: { earliest: 2030, realistic: 2034 },
-  hydrogenPower: { earliest: 2033, realistic: 2038 },
-  hydrogenGreen: { earliest: 2030, realistic: 2036 },
-  hydrogenBlue: { earliest: 2031, realistic: 2036 },
-  wte: { earliest: 2028, realistic: 2031 },
 };

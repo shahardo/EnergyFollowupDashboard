@@ -342,6 +342,9 @@
             "earliestYear": {
               "type": "integer"
             },
+            "realisticYear": {
+              "type": "integer"
+            },
             "profile": {
               "type": "string"
             }

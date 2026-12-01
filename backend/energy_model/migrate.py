@@ -17,6 +17,7 @@ ECONOMIC_FIELDS = (
     "inputFuel",
     "emissionFactor",
     "earliestYear",
+    "realisticYear",
     "profile",
 )
 

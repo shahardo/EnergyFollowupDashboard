@@ -54,13 +54,21 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
 
   /** שדה כלכלי: מוצג ביחידת התצוגה (ערך SI × scale), ונשמר ב-SI. ריק = לא מוגדר. */
   const econ = (
-    field: 'capitalCost' | 'fixedCost' | 'variableCost' | 'operatingLife' | 'efficiency' | 'emissionFactor' | 'earliestYear',
+    field:
+      | 'capitalCost'
+      | 'fixedCost'
+      | 'variableCost'
+      | 'operatingLife'
+      | 'efficiency'
+      | 'emissionFactor'
+      | 'earliestYear'
+      | 'realisticYear',
     label: string,
     scale: number,
     step: number,
   ) => {
     const v = source[field];
-    const integer = field === 'operatingLife' || field === 'earliestYear';
+    const integer = field === 'operatingLife' || field === 'earliestYear' || field === 'realisticYear';
     return (
       <NumberInput
         key={field}
@@ -185,6 +193,7 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         {source.inputFuel !== undefined && econ('efficiency', t.efficiency, 100, 1)}
         {econ('emissionFactor', t.emissionFactor, G_PER_KWH, 1)}
         {econ('earliestYear', t.earliestYear, 1, 1)}
+        {econ('realisticYear', t.realisticYear, 1, 1)}
       </SimpleGrid>
       {source.inputFuel && (
         <Text size="xs" c="dimmed">

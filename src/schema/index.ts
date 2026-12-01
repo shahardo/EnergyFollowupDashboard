@@ -181,8 +181,13 @@ export const SupplySourceSchema = z.object({
   inputFuel: z.string().optional(),
   /** פליטות מחזור חיים (kg CO₂eq ל-J תפוקה). */
   emissionFactor: z.number().optional(),
-  /** השנה הראשונה שבה אפשר לבנות הספק חדש (במודל). */
+  /** The first year new capacity can be built (the OSeMOSYS model, and the optimistic start in the priority tab). */
   earliestYear: z.number().int().optional(),
+  /**
+   * The realistic first year of new build (the priority tab slides the start from `earliestYear` to this one as the
+   * feasibility weight grows). Missing = same as `earliestYear`. Not used by the OSeMOSYS model.
+   */
+  realisticYear: z.number().int().optional(),
   /** צורת הזמינות לאורך היום והעונה: שם פרופיל מ-energySystem.json (ברירת מחדל: קבוע). */
   profile: z.string().optional(),
 });

@@ -152,6 +152,7 @@ class SupplySource(Model):
     inputFuel: str | None = None
     emissionFactor: float | None = None
     earliestYear: int | None = None
+    realisticYear: int | None = None
     profile: str | None = None
 
 
