@@ -65,7 +65,7 @@ src/
                          also read by the Python backend; each source has a display `category`, ordered by `sourceCategories`;
                          each source also carries the channel's static data: `defaults` (label, renewable, CF, credit, economics, earliest / realistic start year: every
                          scenario source starts from them), sample `trilemma` scores and `potentialGW`; catalog.ts: sourceCategories, categoryOf, topSectorOf, sectorOfCommodity,
-                         withChannelDefaults); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
+                         withChannelDefaults; endUse.ts: the end-use defaults of a sector's kind, endUseValue / withEndUse for the sector gear); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
                          and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
@@ -128,7 +128,7 @@ src/
     controls/            CenteredSlider (+ .module.css, useSingleGear: one open gear per list), inputs.tsx (numOr, ColorSquare),
                          Disclosure (+ .module.css: a collapsible section behind a rotating-triangle handle),
                          Slider.module.css (global slider style),
-                         SectorDetails, SourceDetails (gear content: anchors, CF, credit, cap, retire / start years, economics and the trilemma scores, i.e. every per-channel parameter), AutoFillPanel, ProjectEditor,
+                         SectorDetails (gear content: base value, curve, efficiency, load factor, sub-sector growth and, for sectors whose carrier mix the model chooses, the end-use technologies per carrier), SourceDetails (gear content: anchors, CF, credit, cap, retire / start years, economics and the trilemma scores, i.e. every per-channel parameter), AutoFillPanel, ProjectEditor,
                          GroupCell (+ .module.css: a group row (half width, `HalfRow`) with its items indented below in two columns; SummaryRow: a row without
                          a slider); GroupLevelControl (a panel's collapse-all / expand-all dots), DetailDot;
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
@@ -490,7 +490,7 @@ Years = the demand scenario's base year to its horizon; 6 timeslices (`energySys
 each sector / sub-sector is a demand commodity in *useful* energy: its net electricity, fuels and gas (after efficiency /
 saving; transport fuels and gas split by `fuelShare`) × the end-use efficiency of its `kind` (`energySystem.endUse`:
 transport fuels 0.4 = the dashboard's `electrifyOffset`, heat-pump vs boiler for heat/cooling…), with a demand profile per
-kind. End-use technologies `USE_<commodity>_<ELEC|FUEL|GAS>`: in kind `fixed` each carrier's activity is held at the
+kind. End-use technologies `USE_<commodity>_<ELEC|FUEL|GAS>` (a sector's own `endUse` in the demand scenario overrides the kind's efficiency / cost / life / CF field by field: `build.end_use_spec`; the gear shows the kind's value as the placeholder): in kind `fixed` each carrier's activity is held at the
 dashboard's value (no switching); in `heatCool` / `industrialHeat` / `transport` the model picks the mix, from a base-year
 fleet (sized by the carrier's base use / capacityFactor) that retires linearly over its operating life, with capex /
 fixed cost per W of useful output. **Supply:** each source is one technology (`PWR_<key>`, `H2_<key>` for green / blue
@@ -649,6 +649,8 @@ source `capacityGW [{year, gw}]` → `capacity [{year, power}]` (W), `maxGW` →
 Supply sources may carry economics (all optional): `capitalCost` ($/W), `fixedCost` ($/W/yr), `variableCost` ($/J),
 `operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`.
 `fuel.ts` reads `efficiency` / `emissionFactor` / `inputFuel` from the source (tables only as fallback).
+Demand sectors may carry `endUse` (all optional, per carrier `electricity` / `fuels` / `gas`): `efficiency` (fraction relative to the electric technology),
+`capitalCost` ($/W of useful output), `fixedCost` ($/W/yr), `operatingLife` (yr), `capacityFactor`; missing = the sector kind's value.
 
 Deviations from the design doc: `SupplySource` has a `renewable: boolean` field, which `computeGap` uses for the renewable
 share, and an optional `maxPower` (auto-fill cap). Projects files hold `{ id, name, asOf, projects }`: one `asOf` for the
@@ -768,6 +770,11 @@ CF, credit, economics, start years, trilemma scores, sample potential) moved int
 policy varies, and both fit scripts merge the catalogue in (`withChannelDefaults` / `with_channel_defaults`), so the nine presets and the
 goldens are unchanged. **Step 3 (one channel editor): done.** The plan tab's ⚙ gear now also edits the channel's trilemma scores and feasibility (`priorityStore.scores`, the
 same values the priority table and the trilemma tabs read), so the gear is the one place that shows every per-channel parameter.
+**Step 4 (sector end-use parameters): done.** A demand sector can carry `endUse` (per carrier: efficiency, capital and fixed cost,
+operating life, capacity factor), which overrides its kind's values in `energySystem.json` in the OSeMOSYS model (both engines' schema,
+`build.py`, `solve.py`) and is edited in the sector's ⚙ gear (only sectors whose carrier mix the model chooses: heat / cooling,
+industrial heat, transport). The presets carry none, so results are unchanged. This gives sectors what supply channels already had:
+their model parameters live in the scenario and are editable.
 Planned next: rules as a trajectory kind on the channel (with the `cleanFuels` / `hydrogen` key rename), one demand
 carrier shape, scenario overrides written by the gear.
 

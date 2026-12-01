@@ -184,6 +184,93 @@
                 "additionalProperties": false
               },
               "minItems": 1
+            },
+            "endUse": {
+              "type": "object",
+              "properties": {
+                "electricity": {
+                  "type": "object",
+                  "properties": {
+                    "efficiency": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "capitalCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fixedCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "operatingLife": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "capacityFactor": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fuels": {
+                  "type": "object",
+                  "properties": {
+                    "efficiency": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "capitalCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fixedCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "operatingLife": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "capacityFactor": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "gas": {
+                  "type": "object",
+                  "properties": {
+                    "efficiency": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "capitalCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "fixedCost": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "operatingLife": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "capacityFactor": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [

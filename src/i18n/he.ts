@@ -431,6 +431,7 @@ export const he = {
     sMidYear: 'שנת נקודת הפיתול',
     efficiency: 'התייעלות שנתית (%)',
     loadFactor: 'Load factor',
+    endUse: 'שימוש סופי במודל OSeMOSYS (ריק = ברירת המחדל של סוג המגזר)',
     subSectors: 'תתי-מגזרים: צמיחה שנתית של החשמל (%)',
     subGrowthThumb: (label: string) => `צמיחה שנתית: ${label}`,
     subShare: (pct: string) => `${pct} מהבסיס`,

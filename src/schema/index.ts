@@ -46,6 +46,23 @@ export const SubSectorSchema = z.object({
   series: DemandSeriesSchema.optional(),
 });
 
+/**
+ * The end-use technology of one carrier (electricity, fuels, gas) of a sector in the OSeMOSYS model. Every field is an
+ * override of the sector's kind (energySystem.json `endUse`); missing = the kind's value.
+ */
+export const EndUseSpecSchema = z.object({
+  /** Useful output per J of the carrier, relative to the electric technology (a fraction; 1 = as efficient). */
+  efficiency: z.number().gt(0).optional(),
+  /** Capital cost ($ per W of useful-output capacity). Only in kinds where the model chooses the carrier mix. */
+  capitalCost: z.number().nonnegative().optional(),
+  /** Fixed cost ($ per W of useful-output capacity per year). */
+  fixedCost: z.number().nonnegative().optional(),
+  /** Operating life (years): the base-year fleet retires linearly over it. */
+  operatingLife: z.number().int().positive().optional(),
+  /** Average yearly use of the capacity (0..1): it sizes the base-year fleet. */
+  capacityFactor: z.number().gt(0).max(1).optional(),
+});
+
 /** מגזר ביקוש: ערך בסיס, קצב וצורת צמיחה, התייעלות שנתית ו-load factor (ליחס אנרגיה–שיא). */
 export const SectorDemandSchema = z.object({
   key: z.string().min(1),
@@ -80,6 +97,10 @@ export const SectorDemandSchema = z.object({
    * series), fuels and gas too (then nonElectric holds only their extra growth rate; no electrification offset).
    */
   series: DemandSeriesSchema.optional(),
+  /** OSeMOSYS end-use overrides per carrier (efficiency, cost, life): the sector's kind supplies the rest. */
+  endUse: z
+    .object({ electricity: EndUseSpecSchema.optional(), fuels: EndUseSpecSchema.optional(), gas: EndUseSpecSchema.optional() })
+    .optional(),
 });
 
 /** השבר המרבי של התייעלות או חיסכון. */
@@ -293,6 +314,7 @@ export const ProjectsFileSchema = scenarioFileSchema('projects', ProjectsDataSch
 // הטיפוסים של כל הנתונים, נגזרים מהסכמות.
 export type SectorDemand = z.infer<typeof SectorDemandSchema>;
 export type SubSector = z.infer<typeof SubSectorSchema>;
+export type EndUseSpec = z.infer<typeof EndUseSpecSchema>;
 export type DemandSeriesPoint = z.infer<typeof DemandSeriesPointSchema>;
 export type DemandScenario = z.infer<typeof DemandScenarioSchema>;
 export type Measures = z.infer<typeof MeasuresSchema>;
