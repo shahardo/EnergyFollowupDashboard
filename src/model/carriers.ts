@@ -1,5 +1,5 @@
 import type { DemandScenario, ScenarioPlanParams, SectorDemand } from '../schema';
-import type { DemandPoint } from './demand';
+import { seriesAt, type DemandPoint } from './demand';
 import type { SupplyPoint } from './supply';
 import { linearShare } from './math';
 import { applyMeasures, type MeasuredTotal } from './measures';
@@ -13,8 +13,9 @@ export interface NonElectricPoint {
 }
 
 /**
- * הביקוש שאינו חשמל של כל מגזר בכל שנה: ערך הבסיס בצמיחה שנתית (ריבית דריבית), ופחות הדלק שהחשמול
- * מחליף: electrifyOffset × (החשמל של המגזר בשנה − החשמל שלו בשנת הבסיס). לא יורד מאפס.
+ * Non-electric demand of every sector in every year: the base value at its yearly growth rate (compounded), minus the
+ * fuel that electrification replaces: electrifyOffset × (the sector's electricity in the year − in the base year),
+ * floored at 0. A sector with a yearly series takes its fuels and gas from it, times the growth rate as an adjustment.
  * `demandPoints` הם הביקוש לחשמל לפי מגזר (projectDemand).
  */
 export function projectNonElectric(demand: DemandScenario, demandPoints: DemandPoint[]): NonElectricPoint[] {
@@ -26,6 +27,12 @@ export function projectNonElectric(demand: DemandScenario, demandPoints: DemandP
     const e0 = elec.get(`${s.key}|${demand.baseYear}`) ?? 0;
     for (let year = demand.baseYear; year <= demand.horizonYear; year++) {
       const grow = Math.pow(1 + ne.growthRate, year - demand.baseYear);
+      if (s.series) {
+        // A yearly series already holds the electrification: no offset, the growth rate is an extra adjustment.
+        const fuels = seriesAt(s.series, year, 'fuels') * grow;
+        out.push({ year, sector: s.key, fuels, gas: seriesAt(s.series, year, 'gas') * grow });
+        continue;
+      }
       const displaced = (ne.electrifyOffset ?? 0) * Math.max(0, (elec.get(`${s.key}|${year}`) ?? 0) - e0);
       out.push({ year, sector: s.key, fuels: Math.max(0, ne.fuels * grow - displaced), gas: ne.gas * grow });
     }

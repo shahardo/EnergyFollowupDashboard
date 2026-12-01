@@ -26,7 +26,7 @@ import { useDemandStore } from '../../store/demandStore';
 import { useProjectsStore } from '../../store/projectsStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore } from '../../store/uiStore';
-import { CompareIcon, CopyIcon, FolderIcon, ResetIcon, SaveIcon, ServerIcon } from './icons';
+import { CompareIcon, CopyIcon, FolderIcon, ResetIcon, SaveIcon, ServerIcon, TableIcon } from './icons';
 
 interface Props {
   opened: boolean;
@@ -349,6 +349,21 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
               </Button>
             )}
           </Card>
+          {tab === 'plan' && (
+            <Card icon={<TableIcon />} color="green" title={he.workbook.title} description={he.workbook.desc}>
+              <Group gap={6} grow>
+                <Button size="xs" variant="light" color="green" onClick={run(() => actions.importDemandWorkbook())}>
+                  {he.workbook.import}
+                </Button>
+                <Button size="xs" variant="light" color="green" onClick={run(actions.exportDemandWorkbook)}>
+                  {he.workbook.export}
+                </Button>
+              </Group>
+              <Text size="xs" c="dimmed">
+                {he.workbook.hint}
+              </Text>
+            </Card>
+          )}
           {apiOnline && <ServerCard opened={opened} tab={tab} actions={actions} run={run} />}
         </SimpleGrid>
 

@@ -18,6 +18,8 @@ export const sectorColors: Record<string, string> = {
   transportFreight: '#2f9e44',
   transportAgri: '#a9e34b',
   transportHeavy: '#5c940d',
+  transportAviation: '#0ca678',
+  transportShipping: '#087f5b',
   /** תחבורה דלקים (כשהתחבורה מפוצלת לחשמל ודלקים). */
   transportFuel: '#2b8a3e',
 };

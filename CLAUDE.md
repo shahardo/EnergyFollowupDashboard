@@ -28,6 +28,7 @@ is actually organised.
 | `npm run lint` | ESLint |
 | `npm run build` | Typecheck (`tsc -b`) and production build to `dist/` |
 | `npm run preview` | Serve `dist/` locally |
+| `npm run import:demand` | Rebuild the 3 demand presets from the demand-model workbook `data/demand-model-for-bi.xlsx` (then `fit:supply`, `goldens`) |
 | `npm run fit:supply` | Regenerate the 9 supply presets from `src/data/policies/` (run after editing a policy or a demand preset) |
 | `npm run goldens` | Rewrite `backend/tests/goldens/*.json` (TS engine outputs for every preset pair) after changing a calculation |
 | `npm run schema` | Rewrite `backend/tests/zod-schema.json` after changing a Zod schema (then mirror it in `backend/energy_model/schema.py`) |
@@ -50,7 +51,7 @@ and should be set as the default in the repo settings.
 
 React 18 + TypeScript + Vite · Mantine 7 (UI, RTL via `DirectionProvider`) · ECharts 5
 (`echarts-for-react`, tree-shaken through `echarts/core`) · Zustand 5 with `persist` · Zod 3 ·
-`browser-fs-access` · React Router 6 (`HashRouter`) · Vitest.
+`browser-fs-access` · React Router 6 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest.
 Backend: Python 3.12 · FastAPI + uvicorn · Pydantic 2 · tz-osemosys 0.4.1 (linopy) + HiGHS (`highspy`) ·
 google-cloud-storage (state mirror) · pytest + ruff. Docker (one image: Node build stage → Python runtime, port `$PORT`, default 7860) on Google Cloud Run.
 
@@ -107,6 +108,8 @@ src/
                          same module-level memo)
   utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML)
   io/                    scenarioFiles.ts (save/open/validate, isAbort, safeFileStem/safeFileName), useScenarioActions.ts (UI wiring),
+                         demandWorkbook.ts (the demand-model workbook format: row → sector rules `targetOf`, `applyDemandRows`,
+                         `demandRows`, `parseDemandSheet`; pure), demandWorkbookFile.ts (.xlsx read / write through ExcelJS),
                          csvExport.ts (pure CSV builders), download.ts (file or dialog),
                          exportDialog.ts (state of the "copy text / save image" dialog used when embedded)
   components/
@@ -160,6 +163,7 @@ backend/                 The Python server (see "Python backend" below)
   api/                   main (FastAPI app, serves dist/), deps (settings from env, token check), store (JSON files + GCS bucket mirror),
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
+data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (export-goldens.ts,
                          export-schema.ts, fit-supply-presets.ts, migrate-data-v2.ts: the one-off v1 → SI data conversion, kept for record)
 ```
@@ -200,6 +204,30 @@ where supply energy exceeds demand, all enabled sources are scaled by one factor
 `k = max(demandTWh / supplyTWh, peakGW / firmGW)` (≤ 1; ignored above 0.999), so energy matches demand
 without dropping below 100% peak coverage. k is interpolated between anchors; values round up to 0.01 GW.
 
+**Yearly demand series and the demand workbook** (`SectorDemand.series` / `SubSector.series`, `io/demandWorkbook.ts`):
+a sector or sub-sector may carry a yearly `series` of `{ year, electricity, fuels, gas }` (J). Then its value in a year is
+the series, linear between points and flat outside them (`seriesAt`), times the growth curve of a unit base, so
+`growthRate` / `curve` / `efficiencyRate` become an adjustment on top (0 = the file as is; the slider shows it signed, the
+gear's base TWh is disabled); fuels and gas come from the sector's series times `(1 + nonElectric.growthRate)^t`, with no
+`electrifyOffset` (the series already holds the electrification). A sector with sub-sectors on series has its own series
+= their sum; OSeMOSYS splits its fuels / gas by the sub-series ratio (`sub_fuel_share`). **The demand presets come from the
+demand-model workbook** (`data/demand-model-for-bi.xlsx`, sheet "Demand for BI": long format, one row per Sector / Sub
+Sector / Domain / Sub Domain / Engine / Fuel / Year, Hebrew label columns, values in TOE): `npm run import:demand` maps
+each row to a sector (`RULES` in `demandWorkbook.ts`: household / commercial / industrial heating → the heat sectors,
+general public services → commercial, West Bank → pa, taxis + buses + passenger trains → public transport, trucks + cargo
+trains → freight, special vehicles → `transportAgri` ("רכב מיוחד וחקלאי"), aviation and shipping → the new
+`transportAviation` / `transportShipping` sub-sectors (catalogue `kind: fixed`, no switching)); fuels: electricity,
+natural gas / CNG / LNG → gas, solar (on-site) ignored, everything else → fuels. Medium = the workbook with no
+measures; low = growth −0.5 pp/yr and 5% / 5% measures; high = +0.5 pp/yr, no measures. AI / data centres is not in the
+workbook and keeps its parametric sample. The catalogue's transport shares are the workbook's base-year shares.
+The presets are checked against the workbook in `demandWorkbook.test.ts`. **Import / export in the UI:** the ⚙
+modal's "ביקוש מקובץ Excel" card (plan tabs) imports a workbook into the active demand slot (sectors it covers get
+series, others are kept, sub-sectors an older scenario lacks are added; a notification lists what matched / was kept /
+was ignored; dropping an .xlsx on the window does the same) and exports the active scenario in the same format (gross
+demand per sector or sub-sector and carrier, TOE, rows that map back to the same keys; a sector the rules don't know goes
+under Sector "Dashboard" with its key as Domain). Embedded, the export shows CSV text instead. OSeMOSYS: the base year's
+reserve margin is 0 (it is the existing fleet, no new build), the planning reserve applies from the next year.
+
 **Comparison** (`store/compareStore.ts`): a demand and/or supply scenario loaded from a file
 ("טען תרחיש להשוואה" in the menu) and drawn as a dashed blue total line. It never affects the
 main calculation. Loading it doesn't touch the active scenario's save handle.
@@ -215,7 +243,8 @@ Demand store: `active`, `scenarios: Record<DemandPreset, …>`; supply store: `d
 `scenarios: Record<DemandPreset, Record<SupplyPreset, …>>`. Every slot keeps its own edits (persisted), and `scenario`
 is the active slot, kept in sync by `patchActive`, so `s.scenario` selectors work as before. `reset()` restores only
 the active slot; `setScenario` (open / duplicate) writes to the slot named by the file's optional `preset`
-(and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 3,
+(and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 5 (state from
+before the workbook presets drops its scenarios and starts from the new presets, keeping `active`; earlier: 3),
 supply 4 (older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
 projects 4 (a version-3 list is kept and gets the sample tasks of sources that have none). Slider centres come from the active preset. Presets
 carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
@@ -553,10 +582,11 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   heat/cooling commercial, industrial heat, transport, AI/data centres, water, agriculture, Palestinian Authority (`pa`).
   The three heat sectors were split out of residential / commercial / industry with the catalogue's `split` shares (electricity,
   fuels, gas) and the parent's growth, curve and load factor, so the totals didn't change; `upgradeDemand` does the same split
-  for an old scenario that lacks them. Transport has five `subSectors` (private, public, freight, agricultural vehicles, heavy
-  equipment: `elecShare` / `fuelShare` of the sector's base, optional own `growthRate`, edited behind the transport gear); the
+  for an old scenario that lacks them. Transport has seven `subSectors` (private, public, freight, special and agricultural vehicles,
+  heavy equipment, aviation, shipping; the last two added for the demand workbook, `upgradeDemand` appends missing ones with
+  zero shares; `elecShare` / `fuelShare` of the sector's base, optional own `growthRate`, edited behind the transport gear); the
   sector's electricity is their sum (`sectorTotalTWh`, `projectSubSectors` in `model/demand.ts`). Expanding the transport group
-  (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 10%/10%, medium 7%/7%, high 3%/3% (efficiency/saving). `upgradeDemand` runs on
+  (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 5%/5%, medium 0, high 0 (efficiency/saving; the presets are the demand workbook's values). `upgradeDemand` runs on
   persisted state and `setScenario`: adds missing baseline sectors (baseline order) and gives a scenario without
   a `measures` field the baseline's (explicit values are kept).
 - **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, solar, rooftop solar
@@ -605,7 +635,7 @@ in the window) detects its `kind` and loads it into the matching store.
 **v1 files still open:** `scenarioFiles.ts` validates a `energy-dashboard/v1` file with the old schemas
 (`src/schema/v1.ts`) and converts it with `src/io/migrateV1.ts` (TWh → J, GW → W, MW → W, % → fractions, field renames;
 sources get their economics from the matching preset through `upgradeSupply`); persisted v1 state is migrated the same way
-(persist versions: demand 4, supply 5, projects 5, priority 2). The server does the same (`energy_model/migrate.py`).
+(persist versions: supply 5, projects 5, priority 2; demand state from before version 5 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
 
 Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J), `growthPct` / `efficiencyPct` →
 `growthRate` / `efficiencyRate`, `nonElectric { fuels, gas, growthRate }`, measures `{ efficiency, saving }` (0..0.4),
@@ -721,6 +751,10 @@ source) in a 2×2 grid; OSeMOSYS runs can be renamed and deleted (also from the 
 **Two detail levels: done.** Demand main sectors / carriers and supply categories / carriers, each expandable with a
 triangle handle into its items, in the parameter panels (aggregate group sliders) and the charts (shades of the group's
 colour), on the plan, scenario-planning, priority and optimisation tabs, with one shared expand state.
+
+**Demand from the demand-model workbook: done.** Yearly demand series per sector / sub-sector (both engines), the three
+demand presets rebuilt from `data/demand-model-for-bi.xlsx`, aviation and shipping transport sub-sectors, and import /
+export of demand workbooks (.xlsx) from the ⚙ modal or by drag-and-drop.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

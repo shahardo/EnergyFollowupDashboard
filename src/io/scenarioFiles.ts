@@ -124,11 +124,11 @@ export async function readScenarioFile(file: File | FileWithHandle, rememberHand
 }
 
 /** בחירת קובץ דרך <input type="file">, בלי File System Access API. */
-function pickFileWithInput(): Promise<File> {
+export function pickFileWithInput(accept = '.json,application/json'): Promise<File> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,application/json';
+    input.accept = accept;
     input.addEventListener('change', () => {
       const file = input.files?.[0];
       if (file) resolve(file);

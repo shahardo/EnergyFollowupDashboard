@@ -356,7 +356,30 @@ export const he = {
     loadedProjects: 'רשימת המשימות נטענה',
     error: 'לא ניתן לטעון את הקובץ',
     saveError: 'השמירה נכשלה',
-    dropHint: 'שחררו כאן קובץ תרחיש',
+    dropHint: 'שחררו כאן קובץ תרחיש (או קובץ ביקוש של Excel)',
+  },
+  workbook: {
+    title: 'ביקוש מקובץ Excel',
+    desc: 'נתוני ביקוש שנתיים בפורמט מודל הביקוש (\u2066Demand for BI\u2069): מגזר, תת-מגזר, תחום, דלק, שנה וערך ב-\u2066TOE\u2069.',
+    import: 'ייבוא ביקוש מ-Excel…',
+    export: 'ייצוא ביקוש ל-Excel',
+    hint: 'הייבוא נכנס לתרחיש הביקוש הפעיל; מגזרים שאין להם נתונים בקובץ נשארים כמו שהם.',
+    description: 'קובץ ביקוש (Excel)',
+    loaded: (name: string) => `נתוני הביקוש מ-"${name}" נטענו`,
+    report: (matched: number, years: string, kept: string, ignored: number) =>
+      [
+        `${matched} מגזרים ותתי-מגזרים קיבלו נתונים שנתיים (${years}).`,
+        kept ? `בלי נתונים בקובץ, נשארו כמו שהם: ${kept}.` : '',
+        ignored ? `${ignored} קטגוריות בקובץ לא זוהו והושמטו.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    nothing: 'לא נמצאו בקובץ נתוני ביקוש שמתאימים למגזרים של הדשבורד.',
+    noSheet: 'לא נמצא בקובץ גיליון עם העמודות Year, Value ו-Fuel.',
+    error: 'ייבוא הביקוש נכשל',
+    exportError: 'ייצוא הביקוש נכשל',
+    /** The growth slider of a sector on yearly data is an adjustment on top of the file's values. */
+    seriesNote: 'נתונים שנתיים מקובץ; הצמיחה היא תוספת מעליהם',
   },
   export: {
     csv: 'CSV',

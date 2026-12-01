@@ -27,6 +27,12 @@ interface Member {
 
 /** Signed difference (+ / − / none), no decimal digits. */
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), 0)}`;
+/**
+ * A growth rate as text: plain (2.0%), or signed (+0.5%) for a sector on yearly data from a file, where it is an
+ * adjustment on top of the file's values.
+ */
+const pctText = (s: SectorDemand, v: number) =>
+  s.series ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%` : `${v.toFixed(1)}%`;
 /** Rounds a percentage to 0.01. */
 const round2 = (pct: number) => Math.round(pct * 100) / 100;
 /** The growth rate (fraction) of a member. */
@@ -127,7 +133,7 @@ export function DemandParams({ view }: { view: PlanView }) {
         range={centeredRange(toPct(baseRate), 3)}
         onChange={(pct) => updateSector(s.key, { growthRate: fromPct(round2(pct)) })}
         thumbLabel={t.growthThumb(label)}
-        formatValue={(v) => `${v.toFixed(1)}%`}
+        formatValue={(v) => pctText(s, v)}
         sideValue={`${fmt(twh, 0)} TWh`}
         sideNote={Math.abs(delta) < 0.5 ? t.base : t.vsBase(signed(delta))}
         gear={gear(s.key, t.details(s.label))}
@@ -154,7 +160,7 @@ export function DemandParams({ view }: { view: PlanView }) {
           updateSector(s.key, { nonElectric: { ...s.nonElectric!, growthRate: fromPct(round2(pct)) } })
         }
         thumbLabel={t.nonElecGrowthThumb(s.label)}
-        formatValue={(v) => `${v.toFixed(1)}%`}
+        formatValue={(v) => pctText(s, v)}
         sideValue={`${fmt(twhOf({ key: s.key, field: 'ne' }), 0)} TWh`}
       />
     );

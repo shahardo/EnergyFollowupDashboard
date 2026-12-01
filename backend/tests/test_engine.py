@@ -7,7 +7,14 @@ import math
 import pytest
 
 from energy_model.core import js_round, linear_share, round2, round_power, round_up_power, year_range
-from energy_model.demand import apply_measures, peak_from_energy, sector_energy, sector_total_energy
+from energy_model.demand import (
+    apply_measures,
+    peak_from_energy,
+    sector_energy,
+    sector_total_energy,
+    series_at,
+    sub_fuel_share,
+)
 from energy_model.jsjson import js_number, stringify
 from energy_model.plan import fuel_shares, plan_capacity, ramp_capacity
 from energy_model.supply import interpolate_capacity, scale_capacity_from, set_capacity_at, source_capacity
@@ -66,6 +73,22 @@ def test_sub_sectors_sum_to_the_sector():
         )
     faster = {**SECTOR, "subSectors": [{**subs[0], "growthRate": 0.1}, subs[1]]}
     assert sector_total_energy(faster, 2050, 2025, 2050) > sector_energy(SECTOR, 2050, 2025, 2050)
+
+
+def test_yearly_series():
+    """A sector on a yearly series: interpolated values, growth as an extra adjustment, sub-sector fuel shares."""
+    series = [
+        {"year": 2025, "electricity": 10.0, "fuels": 4.0, "gas": 0.0},
+        {"year": 2030, "electricity": 20.0, "fuels": 2.0, "gas": 0.0},
+    ]
+    assert series_at(series, 2027, "electricity") == 14.0
+    assert series_at(series, 2040, "fuels") == 2.0
+    s = {"baseEnergy": 10.0, "growthRate": 0.0, "curve": "exp", "efficiencyRate": 0.0, "series": series}
+    assert sector_energy(s, 2030, 2025, 2050) == 20.0
+    assert sector_energy({**s, "growthRate": 0.01}, 2030, 2025, 2050) == pytest.approx(20 * 1.01**5)
+    sub = {"elecShare": 0.5, "fuelShare": 0.5, "series": [{"year": 2025, "electricity": 1.0, "fuels": 1.0, "gas": 0.0}]}
+    assert sub_fuel_share(s, sub, 2025, "fuels") == 0.25
+    assert sub_fuel_share(s, sub, 2025, "gas") == 0.0
 
 
 def test_measures_combine_multiplicatively():

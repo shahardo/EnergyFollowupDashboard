@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { useDemandStore } from './demandStore';
 import { useSupplyStore } from './supplyStore';
+import { SupplyFileSchema } from '../schema';
 
 describe('demand store presets', () => {
   beforeEach(() => {
@@ -127,21 +128,24 @@ describe('supply store: scenario-planning rules', () => {
 });
 
 describe('persisted state from before SI (v1 shapes)', () => {
-  it('demand and supply state saved in TWh / GW is converted on load', async () => {
+  it('demand state from before the workbook presets starts from the new presets, keeping the chosen one', async () => {
     const demandV1 = (await import('../io/fixtures/v1-demand-medium.json')).default.data;
-    const supplyV1 = (await import('../io/fixtures/v1-supply-medium-declared.json')).default.data;
+    const sample = (await import('../io/fixtures/v2-sample-demand-medium.json')).default.data;
     const dOpts = useDemandStore.persist.getOptions();
-    const d = dOpts.migrate!({ active: 'medium', scenarios: { medium: demandV1 } }, 3) as {
-      scenarios: Record<string, unknown>;
-    };
-    expect(d.scenarios.medium).toEqual(demandPresets.medium);
+    expect(dOpts.migrate!({ active: 'high', scenarios: { medium: demandV1 } }, 3)).toEqual({ active: 'high' });
+    expect(dOpts.migrate!({ active: 'low', scenarios: { medium: sample } }, 4)).toEqual({ active: 'low' });
+  });
+  it('supply state saved in TWh / GW is converted on load', async () => {
+    const supplyV1 = (await import('../io/fixtures/v1-supply-medium-declared.json')).default.data;
     const sOpts = useSupplyStore.persist.getOptions();
     const s = sOpts.migrate!({ active: 'declared', scenarios: { medium: { declared: supplyV1 } } }, 4) as {
       scenarios: Record<string, Record<string, { sources: { capacity: { power: number }[] }[] }>>;
     };
     const solar = s.scenarios.medium.declared.sources.find((x) => (x as unknown as { key: string }).key === 'solar')!;
     expect(solar.capacity.at(-1)!.power).toBeCloseTo(
-      supplyPresets.medium.declared.sources.find((x) => x.key === 'solar')!.capacity.at(-1)!.power,
+      SupplyFileSchema.parse((await import('../io/fixtures/v2-sample-supply-medium-declared.json')).default).data.sources.find(
+        (x) => x.key === 'solar',
+      )!.capacity.at(-1)!.power,
       0,
     );
   });

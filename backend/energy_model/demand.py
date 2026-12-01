@@ -21,8 +21,34 @@ def _logistic(t: float, k: float, mid: float) -> float:
     return 1 / (1 + math.exp(-k * (t - mid)))
 
 
+def series_at(series: list[dict], year: int, carrier: str) -> float:
+    """The value of a yearly series in a year (J): linear between its points, flat outside them (seriesAt)."""
+    first, last = series[0], series[-1]
+    if year <= first["year"]:
+        return first[carrier]
+    if year >= last["year"]:
+        return last[carrier]
+    for i in range(1, len(series)):
+        b = series[i]
+        if year > b["year"]:
+            continue
+        a = series[i - 1]
+        if year == b["year"] or b["year"] == a["year"]:
+            return b[carrier]
+        return a[carrier] + (b[carrier] - a[carrier]) * (year - a["year"]) / (b["year"] - a["year"])
+    return last[carrier]
+
+
 def sector_energy(sector: Sector, year: int, base_year: int, horizon_year: int) -> float:
-    """הביקוש לחשמל של מגזר בשנה (J): linear / exp / s, ואחריו ההתייעלות השנתית של המגזר."""
+    """הביקוש לחשמל של מגזר בשנה (J): linear / exp / s, ואחריו ההתייעלות השנתית של המגזר.
+
+    A sector with a yearly series takes its value from it, times the growth curve of a unit base.
+    """
+    if sector.get("series"):
+        rest = {k: v for k, v in sector.items() if k != "series"}
+        return series_at(sector["series"], year, "electricity") * sector_energy(
+            {**rest, "baseEnergy": 1}, year, base_year, horizon_year
+        )
     t = max(0, year - base_year)
     g = sector["growthRate"]
     base = sector["baseEnergy"]
@@ -49,6 +75,10 @@ def sub_sector_energy(sector: Sector, sub: dict, year: int, base_year: int, hori
     growth = sub.get("growthRate")
     if growth is None:
         growth = sector["growthRate"]
+    if sub.get("series"):
+        return sector_energy({**sector, "series": sub["series"], "growthRate": growth}, year, base_year, horizon_year)
+    if sector.get("series"):
+        return sub["elecShare"] * sector_energy({**sector, "growthRate": growth}, year, base_year, horizon_year)
     return sector_energy(
         {**sector, "baseEnergy": sector["baseEnergy"] * sub["elecShare"], "growthRate": growth},
         year,
@@ -66,6 +96,14 @@ def sector_total_energy(sector: Sector, year: int, base_year: int, horizon_year:
     for sub in subs:
         total += sub_sector_energy(sector, sub, year, base_year, horizon_year)
     return total
+
+
+def sub_fuel_share(sector: Sector, sub: dict, year: int, carrier: str) -> float:
+    """A sub-sector's part of its sector's fuels or gas in a year: by their series if both have one, else fuelShare"""
+    if sector.get("series") and sub.get("series"):
+        total = series_at(sector["series"], year, carrier)
+        return series_at(sub["series"], year, carrier) / total if total > 0 else 0.0
+    return sub["fuelShare"]
 
 
 def peak_from_energy(energy: float, load_factor: float) -> float:

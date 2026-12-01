@@ -45,6 +45,6 @@ describe('baseline data', () => {
       baselineSupply,
     );
     expect(gap).toHaveLength(26);
-    expect(toTWh(gap[0].demandEnergy)).toBeCloseTo(76.5); // 70 + 6.5 (רשות פלסטינית)
+    expect(toTWh(gap[0].demandEnergy)).toBeCloseTo(78.19, 2); // the demand-model workbook's 2025 electricity + 2 TWh AI
   });
 });

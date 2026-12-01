@@ -112,6 +112,37 @@
                   },
                   "growthRate": {
                     "type": "number"
+                  },
+                  "series": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "year": {
+                          "type": "integer"
+                        },
+                        "electricity": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "fuels": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "gas": {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "year",
+                        "electricity",
+                        "fuels",
+                        "gas"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1
                   }
                 },
                 "required": [
@@ -122,6 +153,37 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "year": {
+                    "type": "integer"
+                  },
+                  "electricity": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "fuels": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "gas": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "year",
+                  "electricity",
+                  "fuels",
+                  "gas"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1
             }
           },
           "required": [

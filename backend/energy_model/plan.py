@@ -6,7 +6,7 @@ import math
 from collections.abc import Callable
 
 from .core import INF, POWER_STEP, SECONDS_PER_YEAR, linear_share, round_power, round_up_power, year_range
-from .demand import apply_measures
+from .demand import apply_measures, series_at
 from .supply import compute_supply, interpolate_capacity
 
 #: מקורות הדלק, מלמטה למעלה בערימה.
@@ -37,6 +37,17 @@ def project_non_electric(demand: dict, demand_points: list[dict]) -> list[dict]:
         e0 = elec.get(f"{s['key']}|{b}", 0.0)
         for year in range(b, h + 1):
             grow = math.pow(1 + ne["growthRate"], year - b)
+            if s.get("series"):
+                # A yearly series already holds the electrification: no offset, the rate is an extra adjustment.
+                out.append(
+                    {
+                        "year": year,
+                        "sector": s["key"],
+                        "fuels": series_at(s["series"], year, "fuels") * grow,
+                        "gas": series_at(s["series"], year, "gas") * grow,
+                    }
+                )
+                continue
             displaced = (ne.get("electrifyOffset") or 0) * max(0.0, elec.get(f"{s['key']}|{year}", 0.0) - e0)
             out.append(
                 {
