@@ -178,8 +178,9 @@ Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-ru
 **Two levels of efficiency, by design.** (1) *Per sector:* `SectorDemand.efficiencyRate`, an annual improvement of that sector's own
 technology (e.g. more efficient cars), applied as `(1 − rate)^t` in `sectorEnergy`; the gear's "התייעלות שנתית". (2) *National:*
 `measures.efficiency` (and `saving`), a policy effect (e.g. green building codes) reached at the horizon and ramped linearly, applied on
-top of the sector's own. The two multiply and are not duplicates; the presets leave the sector rate at 0 (the workbook already holds the
-sectors' own trends) and use the national level only in the low scenario.
+top of the sector's own. The two multiply and are not duplicates; the demand presets set both: the sector rates (0.5%/yr for residential,
+commercial and their heat sectors, 0.3%/yr for industry and industrial heat; electricity only) and the national measures (low 10%/10%,
+medium 7%/7%, high 3%/3%).
 Between demand and supply sit the **demand reductions** (`model/measures.ts`): energy efficiency and
 energy saving, each a % reached at the horizon and ramped linearly from the base year; both cut
 energy and peak, combined multiplicatively `(1 − e)(1 − s)`. `useSeries().totals` is **net** demand
@@ -224,8 +225,11 @@ each row to a sector (`RULES` in `demandWorkbook.ts`: household / commercial / i
 general public services → commercial, West Bank → pa, taxis + buses + passenger trains → public transport, trucks + cargo
 trains → freight, special vehicles → `transportAgri` ("רכב מיוחד וחקלאי"), aviation and shipping → the new
 `transportAviation` / `transportShipping` sub-sectors (catalogue `kind: fixed`, no switching)); fuels: electricity,
-natural gas / CNG / LNG → gas, solar (on-site) ignored, everything else → fuels. Medium = the workbook with no
-measures; low = growth −0.5 pp/yr and 5% / 5% measures; high = +0.5 pp/yr, no measures. AI / data centres is not in the
+natural gas / CNG / LNG → gas, solar (on-site) ignored, everything else → fuels. Medium = the workbook's gross
+demand; low = growth −0.5 pp/yr; high = +0.5 pp/yr. The reductions are kept on top of the workbook: measures low 10% / 10%,
+medium 7% / 7%, high 3% / 3%, and the sectors' yearly efficiency rates (`SECTOR_EFFICIENCY` in the import script:
+residential, commercial and their heat sectors 0.5%/yr, industry and industrial heat 0.3%/yr; electricity only). A workbook
+imported in the UI resets the covered sectors' growth and efficiency rates to 0 (the file as is). AI / data centres is not in the
 workbook and keeps its parametric sample. The catalogue's transport shares are the workbook's base-year shares.
 The presets are checked against the workbook in `demandWorkbook.test.ts`. **Import / export in the UI:** the ⚙
 modal's "ביקוש מקובץ Excel" card (plan tabs) imports a workbook into the active demand slot (sectors it covers get
@@ -250,8 +254,9 @@ Demand store: `active`, `scenarios: Record<DemandPreset, …>`; supply store: `d
 `scenarios: Record<DemandPreset, Record<SupplyPreset, …>>`. Every slot keeps its own edits (persisted), and `scenario`
 is the active slot, kept in sync by `patchActive`, so `s.scenario` selectors work as before. `reset()` restores only
 the active slot; `setScenario` (open / duplicate) writes to the slot named by the file's optional `preset`
-(and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 5 (state from
-before the workbook presets drops its scenarios and starts from the new presets, keeping `active`; earlier: 3),
+(and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 6 (state from
+before the workbook presets with their reductions drops its scenarios and starts from the current presets, keeping `active`;
+earlier: 3),
 supply 4 (older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
 projects 4 (a version-3 list is kept and gets the sample tasks of sources that have none). Slider centres come from the active preset. Presets
 carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
@@ -596,7 +601,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   heavy equipment, aviation, shipping; the last two added for the demand workbook, `upgradeDemand` appends missing ones with
   zero shares; `elecShare` / `fuelShare` of the sector's base, optional own `growthRate`, edited behind the transport gear); the
   sector's electricity is their sum (`sectorTotalTWh`, `projectSubSectors` in `model/demand.ts`). Expanding the transport group
-  (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 5%/5%, medium 0, high 0 (efficiency/saving; the presets are the demand workbook's values). `upgradeDemand` runs on
+  (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 10%/10%, medium 7%/7%, high 3%/3% (efficiency/saving, on top of the demand workbook's values). `upgradeDemand` runs on
   persisted state and `setScenario`: adds missing baseline sectors (baseline order) and gives a scenario without
   a `measures` field the baseline's (explicit values are kept).
 - **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, solar, rooftop solar
@@ -645,7 +650,7 @@ in the window) detects its `kind` and loads it into the matching store.
 **v1 files still open:** `scenarioFiles.ts` validates a `energy-dashboard/v1` file with the old schemas
 (`src/schema/v1.ts`) and converts it with `src/io/migrateV1.ts` (TWh → J, GW → W, MW → W, % → fractions, field renames;
 sources get their economics from the matching preset through `upgradeSupply`); persisted v1 state is migrated the same way
-(persist versions: supply 5, projects 5, priority 2; demand state from before version 5 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
+(persist versions: supply 5, projects 5, priority 2; demand state from before version 6 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
 
 Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J), `growthPct` / `efficiencyPct` →
 `growthRate` / `efficiencyRate`, `nonElectric { fuels, gas, growthRate }`, measures `{ efficiency, saving }` (0..0.4),

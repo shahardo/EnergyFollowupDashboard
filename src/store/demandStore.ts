@@ -91,10 +91,11 @@ export const useDemandStore = create<DemandState>()(
       // Version 5: the presets come from the demand-model workbook (yearly series). State from an earlier version holds
       // the old parametric sample presets, so its scenarios are dropped and every slot starts from the new presets
       // (only the chosen preset is kept). A scenario saved to a file still opens (v1 files are converted).
-      version: 5,
+      // Version 6: the workbook presets got their efficiency / saving measures and sector efficiency rates back.
+      version: 6,
       partialize: (st) => ({ active: st.active, scenarios: st.scenarios }),
       migrate: (persisted, version) => {
-        if (version >= 5) return persisted;
+        if (version >= 6) return persisted;
         const p = (persisted ?? {}) as { active?: unknown; scenario?: { preset?: unknown } };
         return { active: p.active ?? p.scenario?.preset };
       },
