@@ -3,6 +3,7 @@
  * של הדשבורד (סחורת ביקוש לכל מגזר, טכנולוגיה לכל מקור). גם השרת (Python) קורא את אותו קובץ.
  */
 import { z } from 'zod';
+import { SupplySourceSchema, TrilemmaScoreSchema, type SupplySource } from '../schema';
 import catalogJson from './catalog.json';
 
 const SplitSchema = z.object({ elec: z.number(), fuels: z.number(), gas: z.number() });
@@ -33,6 +34,15 @@ const SourceSchema = z.object({
   output: z.enum(['Electricity', 'Hydrogen', 'none']).optional(),
   /** The display category that groups the source in charts and panels (one of `sourceCategories`). */
   category: z.string(),
+  /**
+   * The channel's static scenario fields (label, renewable, CF, credit, economics, start years): every scenario source
+   * starts from them, so a policy template lists only what it varies (enabled, capacity, retireYear, maxPower).
+   */
+  defaults: SupplySourceSchema.omit({ key: true, enabled: true, capacity: true }).partial(),
+  /** The channel's sample trilemma scores and feasibility (editable in the priority tab). */
+  trilemma: TrilemmaScoreSchema,
+  /** The channel's sample maximum total power in Israel by 2050 (GW; null = none). */
+  potentialGW: z.number().nonnegative().nullable(),
 });
 const CatalogSchema = z.object({
   sectors: z.array(SectorSchema),
@@ -53,6 +63,16 @@ export const catalog = CatalogSchema.parse(catalogJson);
 export const splitSectors = catalog.sectors.filter(
   (s): s is CatalogSector & { parent: string; split: z.infer<typeof SplitSchema> } => !!s.parent && !!s.split,
 );
+
+const defaultsBySource = new Map(catalog.sources.map((s) => [s.key, s.defaults]));
+/**
+ * A policy-template source with the channel's static fields filled in from the catalogue (the template's own fields win):
+ * the full source, ready for `SupplySourceSchema`. A key the catalogue doesn't know is returned as it is.
+ */
+export const withChannelDefaults = <T extends { key: string }>(source: T): T & Partial<SupplySource> => ({
+  ...defaultsBySource.get(source.key),
+  ...source,
+});
 
 /** The supply categories in display order, each with its sources in catalogue order. */
 export const sourceCategories: { key: string; sources: string[] }[] = catalog.sourceCategories.map((key) => ({

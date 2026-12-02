@@ -6,11 +6,15 @@ import {
   type ScenarioPlanParams,
   type SupplyPreset,
 } from '../schema';
+import { withChannelDefaults } from './catalog';
 import presetsJson from './planPresets.json';
 import policyDeclared from './policies/supply-declared.json';
 
 const BASE_YEAR = 2025;
-const templateSolar = SupplyFileSchema.parse(policyDeclared).data.sources.find((s) => s.key === 'solar');
+const templateSolar = SupplyFileSchema.parse({
+  ...policyDeclared,
+  data: { ...policyDeclared.data, sources: policyDeclared.data.sources.map(withChannelDefaults) },
+}).data.sources.find((s) => s.key === 'solar');
 /** הסולארי המותקן בשנת הבסיס (W), מתבנית המדיניות (לא מהתרחישים שנבנים ממנה). */
 const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, BASE_YEAR) : 5.7e9;
 

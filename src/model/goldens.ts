@@ -4,13 +4,13 @@
  */
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { planParamsOf } from '../data/scenarioPlan';
-import { defaultMaxPower, defaultStartYears, defaultWeights, scoreFor, trilemmaScores } from '../data/trilemma';
+import { defaultMaxPower, defaultWeights, scoreFor, trilemmaScores } from '../data/trilemma';
 import type { DemandPreset, SupplyPreset, SupplyScenario } from '../schema';
 import { autoAdjust } from './autofill';
 import { measureNonElectric, projectNonElectric } from './carriers';
 import { projectSubSectors } from './demand';
 import { factorsOf, fuelRatios } from './fuel';
-import { idealSupply, mixMetrics } from './priority';
+import { capsOf, idealSupply, mixMetrics, startRangesOf } from './priority';
 import { planSupply } from './scenarioPlan';
 import { computeDemandSeries, computeSeries } from './series';
 
@@ -37,7 +37,12 @@ export function goldenFor(d: DemandPreset, p: SupplyPreset) {
   const fuels = ds.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
   const plan = planSupply(supply, planParamsOf(supply), ds.years, ds.totals, fuels, demand.horizonYear);
   const scores = Object.fromEntries(supply.sources.map((s) => [s.key, scoreFor(s.key)]));
-  const opts = { weights: defaultWeights, ...PRIORITY, maxPower: defaultMaxPower, startYears: defaultStartYears };
+  const opts = {
+    weights: defaultWeights,
+    ...PRIORITY,
+    maxPower: capsOf(supply, defaultMaxPower),
+    startYears: startRangesOf(supply),
+  };
   const ideal = idealSupply(ds.totals, supply, scoreFor, opts);
   return {
     input: { demand, supply, scores: { ...scores, other: trilemmaScores.other }, priority: opts },

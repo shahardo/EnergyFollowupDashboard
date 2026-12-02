@@ -1,3 +1,4 @@
+import { defaultMaxPower } from '../data/trilemma';
 import { factorsOf } from '../model/fuel';
 import { toMt, toPct, toTWh } from '../model/units';
 import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
@@ -15,9 +16,9 @@ import { RankingTable } from '../components/priority/RankingTable';
 import { he } from '../i18n/he';
 import { supplyCsv } from '../io/csvExport';
 import { computeGap } from '../model/gap';
-import { idealSupply, meritScore, mixMetrics } from '../model/priority';
+import { capsOf, idealSupply, meritScore, mixMetrics, startRangesOf } from '../model/priority';
 import { computeSupply } from '../model/supply';
-import { maxPowerFrom, startYearsFrom, usePriorityStore, useScoreOf } from '../store/priorityStore';
+import { usePriorityStore, useScoreOf } from '../store/priorityStore';
 import { useSeries } from '../store/useSeries';
 import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore } from '../store/uiStore';
@@ -37,8 +38,6 @@ export function PriorityPage() {
   const minFeasibility = usePriorityStore((s) => s.minFeasibility);
   const retireBelow = usePriorityStore((s) => s.retireBelow);
   const retireByYear = usePriorityStore((s) => s.retireByYear);
-  const editedMax = usePriorityStore((s) => s.maxPower);
-  const editedStart = usePriorityStore((s) => s.startYears);
   const resetScores = usePriorityStore((s) => s.resetScores);
   const scoreOf = useScoreOf();
   const targetYear = useUiStore((s) => s.targetYear);
@@ -46,8 +45,9 @@ export function PriorityPage() {
   const chartRef = useRef<ChartHandle>(null);
   const t = he.priority;
 
-  const maxPower = useMemo(() => maxPowerFrom(editedMax), [editedMax]);
-  const startYears = useMemo(() => startYearsFrom(editedStart), [editedStart]);
+  // The cap and the start years of a channel are fields of the active supply scenario's sources (edited in the table).
+  const maxPower = useMemo(() => capsOf(scenario, defaultMaxPower), [scenario]);
+  const startYears = useMemo(() => startRangesOf(scenario), [scenario]);
   const result = useMemo(
     () =>
       idealSupply(totals, scenario, scoreOf, {

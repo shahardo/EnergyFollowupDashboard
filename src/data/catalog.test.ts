@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sectorColors, sourceColors } from '../components/charts/palette';
 import { DEMAND_PRESETS, demandPresets, SUPPLY_PRESETS, supplyPresets } from './baseline';
-import { catalog } from './catalog';
+import { catalog, withChannelDefaults } from './catalog';
+import policyDeclared from './policies/supply-declared.json';
+import policyReference from './policies/supply-reference.json';
+import policyTested from './policies/supply-tested.json';
 import { defaultMaxPower, trilemmaScores } from './trilemma';
 import { baselineProjects } from './baseline';
 import { he } from '../i18n/he';
@@ -37,6 +40,27 @@ describe('catalog: dashboard side', () => {
       expect(trilemmaScores[k], k).toBeDefined();
       expect(k in defaultMaxPower, k).toBe(true);
       expect(tasks.has(k), k).toBe(true);
+    }
+  });
+  it('policy templates list only what a policy varies; the channel data comes from the catalogue', () => {
+    const allowed = new Set(['key', 'enabled', 'capacity', 'retireYear', 'maxPower']);
+    for (const t of [policyReference, policyDeclared, policyTested]) {
+      expect(t.data.sources.map((s) => s.key)).toEqual(sourceKeys);
+      for (const s of t.data.sources) expect(Object.keys(s).filter((k) => !allowed.has(k)), s.key).toEqual([]);
+    }
+  });
+  it('a template source gets the channel defaults, and its own fields win', () => {
+    const lng = catalog.sources.find((s) => s.key === 'lng')!;
+    const full = withChannelDefaults({ key: 'lng', capacityFactor: 0.9 });
+    expect(full.label).toBe(lng.defaults.label);
+    expect(full.earliestYear).toBe(lng.defaults.earliestYear);
+    expect(full.capacityFactor).toBe(0.9);
+    expect(withChannelDefaults({ key: 'unknown' })).toEqual({ key: 'unknown' });
+  });
+  it('the generated presets carry every default of their channel', () => {
+    for (const s of supplyPresets.medium.declared.sources) {
+      const defaults = catalog.sources.find((c) => c.key === s.key)!.defaults;
+      for (const [k, v] of Object.entries(defaults)) expect(s[k as keyof typeof s], `${s.key}.${k}`).toEqual(v);
     }
   });
   it('every source has a known category, and every category a name and sources', () => {

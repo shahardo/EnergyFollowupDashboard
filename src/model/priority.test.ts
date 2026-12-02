@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { fromGW as GW, fromTWh as TWh, toMt } from './units';
 import { DEMAND_PRESETS, SUPPLY_PRESETS, demandPresets, supplyPresets } from '../data/baseline';
-import { defaultMaxPower, defaultStartYears, defaultWeights, scoreFor, weightPresets } from '../data/trilemma';
+import { defaultMaxPower, defaultWeights, scoreFor, weightPresets } from '../data/trilemma';
 import type { DemandPreset } from '../schema';
 import { computeDemandSeries } from './series';
 import { computeSupply, sourceCapacity } from './supply';
 import {
+  capsOf,
   effectiveStartYear,
   idealSupply,
   meritScore,
   mixMetrics,
   normalizeWeights,
   rankSources,
+  startRangesOf,
   type IdealOptions,
 } from './priority';
 
@@ -22,7 +24,8 @@ const opts = (patch: Partial<IdealOptions> = {}): IdealOptions => ({
   retireBelow: 5,
   retireByYear: 2040,
   maxPower: defaultMaxPower,
-  startYears: defaultStartYears,
+  // The ranges are the same in every preset: they come from the sources' earliestYear / realisticYear.
+  startYears: startRangesOf(supplyPresets.medium.declared),
   ...patch,
 });
 
@@ -52,6 +55,29 @@ describe('priority weights and merit', () => {
     const same = { security: 5, affordability: 5, sustainability: 5, feasibility: 0.5 };
     const tied = rankSources(sc.sources, () => same, opts(), 2025);
     expect(tied.map((x) => x.key)).toEqual(sc.sources.map((s) => s.key));
+  });
+});
+
+describe('start ranges and caps from the scenario', () => {
+  const declared = supplyPresets.medium.declared;
+  it('reads the start range from earliestYear and realisticYear (realistic defaults to the earliest)', () => {
+    const r = startRangesOf(declared);
+    expect(r.fusion).toEqual({ earliest: 2040, realistic: 2045 });
+    expect(r.solar30.realistic).toBe(r.solar30.earliest);
+    expect(r.gas).toBeUndefined();
+  });
+  it('never lets the realistic year come before the earliest', () => {
+    const src = { ...declared.sources.find((s) => s.key === 'fusion')!, earliestYear: 2050, realisticYear: 2040 };
+    expect(startRangesOf({ ...declared, sources: [src] }).fusion).toEqual({ earliest: 2050, realistic: 2050 });
+  });
+  it("uses the source's own cap, else the sample potential, else none", () => {
+    const solar = declared.sources.find((s) => s.key === 'solar')!;
+    const wind = { ...declared.sources.find((s) => s.key === 'wind')!, maxPower: undefined };
+    const gas = declared.sources.find((s) => s.key === 'gas')!;
+    const caps = capsOf({ ...declared, sources: [solar, wind, gas] }, defaultMaxPower);
+    expect(caps.solar).toBe(solar.maxPower);
+    expect(caps.wind).toBe(defaultMaxPower.wind);
+    expect(caps.gas).toBeNull();
   });
 });
 
@@ -141,8 +167,8 @@ describe('start years', () => {
 
   it('builds nothing in a channel before its start year', () => {
     const o = fusionFirst(0);
-    for (let y = 2025; y < 2035; y++) expect(fusionGW(o, y), String(y)).toBeCloseTo(0, 9);
-    expect(fusionGW(o, 2035)).toBeGreaterThan(0);
+    for (let y = 2025; y < 2040; y++) expect(fusionGW(o, y), String(y)).toBeCloseTo(0, 9);
+    expect(fusionGW(o, 2040)).toBeGreaterThan(0);
   });
   it('a high feasibility weight pushes the start to the realistic year', () => {
     const o = fusionFirst(50);

@@ -122,6 +122,35 @@ def test_run_mode_limits():
     assert sum(cf[ts] * split[ts] for ts in cf) == pytest.approx(by_key["solar"]["capacityFactor"])
 
 
+def test_a_sector_can_override_its_end_use_technology():
+    """A sector's own `endUse` values replace its kind's defaults in the technologies and in the useful demand."""
+    d, sup = demand_preset("medium"), supply_preset("medium", "declared")
+    plain = build_model_dict(d, sup)
+    use = "USE_HeatCoolResidential_FUEL"
+    default_eff = energy_system()["endUse"]["heatCool"]["fuels"]["efficiency"]
+    assert techs(plain)[use]["operating_modes"][0]["input_activity_ratio"] == {"Fuels": pytest.approx(1 / default_eff)}
+
+    override = {"fuels": {"efficiency": 0.5, "capitalCost": 2.0, "operatingLife": 10}}
+    changed = {
+        **d,
+        "sectors": [{**s, "endUse": override} if s["key"] == "heatCoolResidential" else s for s in d["sectors"]],
+    }
+    m = build_model_dict(changed, sup)
+    assert techs(m)[use]["operating_modes"][0]["input_activity_ratio"] == {"Fuels": pytest.approx(1 / 0.5)}
+    assert techs(m)[use]["operating_life"] == 10
+    # every other end-use technology keeps the kind's defaults
+    for tid, t in techs(plain).items():
+        if tid != use and tid.startswith("USE_"):
+            assert techs(m)[tid]["operating_modes"] == t["operating_modes"], tid
+
+    # the sector's useful demand follows the efficiencies (electricity + fuels x efficiency)
+    def annual(model: dict) -> float:
+        c = next(x for x in model["commodities"] if x["id"] == "HeatCoolResidential")
+        return sum(c["demand_annual"]["ISRAEL"].values())
+
+    assert annual(m) > annual(plain)  # 0.5 > the default fuel efficiency
+
+
 def test_no_double_counting_and_resource_limits():
     """Green hydrogen emits nothing of its own (its electricity is counted at generation); free waste is capped."""
     m = techs(build_model_dict(demand_preset("medium"), supply_preset("medium", "tested")))

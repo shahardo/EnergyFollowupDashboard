@@ -1,8 +1,9 @@
 import { ActionIcon, Button, Divider, Group, NumberInput, SimpleGrid, Slider, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
-import { fromGW, toGW } from '../../model/units';
+import { fromGW, fromPct, toGW, toPct } from '../../model/units';
 import type { CapacityPoint, SupplySource } from '../../schema';
+import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { numOr } from './inputs';
 
 interface Props {
@@ -30,9 +31,17 @@ function freeYear(taken: Set<number>, from: number, minYear: number, maxYear: nu
   return null;
 }
 
-/** הפרמטרים המפורטים של מקור (נפתחים מגלגל השיניים): נקודות עוגן, CF, credit, תקרה ושנת הוצאה. */
+/** The trilemma axes in the order of the priority table's columns. */
+const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
+
+/**
+ * The channel's parameters behind its ⚙ gear: anchor points, CF, credit, cap, retire year, start years, economics, and
+ * the trilemma scores and feasibility (the same values the priority table edits).
+ */
 export function SourceDetails({ source, color, minYear, maxYear, onChange }: Props) {
   const t = he.supply;
+  const score = useScoreOf()(source.key);
+  const setScore = usePriorityStore((s) => s.setScore);
   const anchors = source.capacity;
   // בזמן הקלדת שנה הסדר לא משתנה (כדי שהשדה לא יקפוץ לשורה אחרת); ממיינים כשיוצאים מהשדה.
   const setAnchors = (capacity: CapacityPoint[]) => onChange({ capacity });
@@ -54,13 +63,21 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
 
   /** שדה כלכלי: מוצג ביחידת התצוגה (ערך SI × scale), ונשמר ב-SI. ריק = לא מוגדר. */
   const econ = (
-    field: 'capitalCost' | 'fixedCost' | 'variableCost' | 'operatingLife' | 'efficiency' | 'emissionFactor' | 'earliestYear',
+    field:
+      | 'capitalCost'
+      | 'fixedCost'
+      | 'variableCost'
+      | 'operatingLife'
+      | 'efficiency'
+      | 'emissionFactor'
+      | 'earliestYear'
+      | 'realisticYear',
     label: string,
     scale: number,
     step: number,
   ) => {
     const v = source[field];
-    const integer = field === 'operatingLife' || field === 'earliestYear';
+    const integer = field === 'operatingLife' || field === 'earliestYear' || field === 'realisticYear';
     return (
       <NumberInput
         key={field}
@@ -185,12 +202,41 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         {source.inputFuel !== undefined && econ('efficiency', t.efficiency, 100, 1)}
         {econ('emissionFactor', t.emissionFactor, G_PER_KWH, 1)}
         {econ('earliestYear', t.earliestYear, 1, 1)}
+        {econ('realisticYear', t.realisticYear, 1, 1)}
       </SimpleGrid>
       {source.inputFuel && (
         <Text size="xs" c="dimmed">
           {t.inputFuel(source.inputFuel)}
         </Text>
       )}
+      <Divider label={t.trilemma} labelPosition="right" mt={4} />
+      <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
+        {SCORE_AXES.map((a) => (
+          <NumberInput
+            key={a}
+            size="xs"
+            label={he.priority.col[a]}
+            min={0}
+            max={10}
+            step={0.5}
+            decimalScale={1}
+            clampBehavior="strict"
+            value={score[a]}
+            onChange={(v) => typeof v === 'number' && setScore(source.key, { [a]: v })}
+          />
+        ))}
+        <NumberInput
+          size="xs"
+          label={he.priority.col.feasibility}
+          min={0}
+          max={100}
+          step={5}
+          decimalScale={0}
+          clampBehavior="strict"
+          value={Math.round(toPct(score.feasibility))}
+          onChange={(v) => typeof v === 'number' && setScore(source.key, { feasibility: fromPct(v) })}
+        />
+      </SimpleGrid>
     </Stack>
   );
 }

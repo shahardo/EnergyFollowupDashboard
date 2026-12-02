@@ -1,6 +1,7 @@
-import { NumberInput, SegmentedControl, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Divider, NumberInput, SegmentedControl, SimpleGrid, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
-import type { SectorDemand } from '../../schema';
+import { END_USE_CARRIERS, endUseDefaults, endUseValue, withEndUse } from '../../data/endUse';
+import type { EndUseSpec, SectorDemand } from '../../schema';
 import { round2 } from '../../model/math';
 import { fromPct, fromTWh, toPct, toTWh } from '../../model/units';
 import { numOr } from './inputs';
@@ -12,10 +13,23 @@ interface Props {
   onChange: (patch: Partial<SectorDemand>) => void;
 }
 
-/** הפרמטרים המפורטים של מגזר (נפתחים מגלגל השיניים). */
+/** The end-use fields shown per carrier: the display scale (from SI) and the step. */
+const END_USE_FIELDS = [
+  { field: 'efficiency', label: he.supply.efficiency, scale: 100, step: 1 },
+  { field: 'capitalCost', label: he.supply.capitalCost, scale: 1e3, step: 10 },
+  { field: 'fixedCost', label: he.supply.fixedCost, scale: 1e3, step: 1 },
+  { field: 'operatingLife', label: he.supply.operatingLife, scale: 1, step: 1 },
+  { field: 'capacityFactor', label: he.supply.capacityFactor, scale: 1, step: 0.05 },
+] as const satisfies readonly { field: keyof EndUseSpec; label: string; scale: number; step: number }[];
+
+/**
+ * The sector's parameters behind its ⚙ gear: base value, curve, efficiency, load factor, sub-sector growth, and (for a
+ * sector whose carrier mix the OSeMOSYS model chooses) its end-use technologies, which override the kind's defaults.
+ */
 export function SectorDetails({ sector, baseYear, horizonYear, onChange }: Props) {
   const t = he.demand;
   const midYear = sector.sMidYear ?? Math.round((baseYear + horizonYear) / 2);
+  const endUse = endUseDefaults(sector.key);
   return (
     <Stack gap="xs" py="xs">
       {sector.series && (
@@ -108,6 +122,47 @@ export function SectorDetails({ sector, baseYear, horizonYear, onChange }: Props
           </SimpleGrid>
         </div>
       ) : null}
+      {endUse && (
+        <>
+          <Divider label={t.endUse} labelPosition="right" mt={4} />
+          {END_USE_CARRIERS.map((carrier) => (
+            <div key={carrier}>
+              <Text size="xs" fw={500} mb={2}>
+                {he.plan.carriers[carrier]}
+              </Text>
+              <SimpleGrid cols={3} spacing="xs" verticalSpacing={4}>
+                {END_USE_FIELDS.map(({ field, label, scale, step }) => {
+                  const own = sector.endUse?.[carrier]?.[field];
+                  const def = endUse[carrier][field];
+                  const integer = field === 'operatingLife';
+                  return (
+                    <NumberInput
+                      key={field}
+                      size="xs"
+                      label={label}
+                      min={0}
+                      step={step}
+                      decimalScale={integer ? 0 : 3}
+                      placeholder={def === undefined ? '' : String(Number((def * scale).toPrecision(6)))}
+                      value={own === undefined ? '' : Number((own * scale).toPrecision(6))}
+                      onChange={(v) =>
+                        onChange({
+                          endUse: withEndUse(
+                            sector.endUse,
+                            carrier,
+                            field,
+                            typeof v === 'number' ? endUseValue(field, v / scale) : undefined,
+                          ),
+                        })
+                      }
+                    />
+                  );
+                })}
+              </SimpleGrid>
+            </div>
+          ))}
+        </>
+      )}
     </Stack>
   );
 }
