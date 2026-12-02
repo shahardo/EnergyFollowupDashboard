@@ -16,6 +16,8 @@ from energy_model.osemosys.build import (
     build_model_dict,
     energy_system,
     final_energy,
+    history_until,
+    max_annual_build,
     model_years,
     sector_commodities,
 )
@@ -177,6 +179,49 @@ def test_end_use_fleet_starts_at_the_base_year_mix():
     assert fixed["activity_annual_min"]["2030"] == pytest.approx(elec / J_PER_PJ)
 
 
+def test_new_build_per_year_is_capped():
+    """No source builds more than its maxAnnualBuild in a year after the history years (solar: 1.2 GW/yr)."""
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    assert max_annual_build("solar") == pytest.approx(1.2)
+    m = techs(build_model_dict(d, s, "free"))
+    hist = history_until()
+    for src in s["sources"]:
+        if not src["enabled"]:
+            continue
+        tech = next(c["technology"] for c in catalog()["sources"] if c["key"] == src["key"])
+        adds = m[tech]["capacity_additional_max"]
+        assert adds[str(d["baseYear"])] == 0
+        for y, v in adds.items():
+            if int(y) > hist and v > 0:
+                assert v == pytest.approx(max_annual_build(src["key"])), (src["key"], y)
+    # the end-use fleets of switching kinds are capped too, so the carrier mix can't flip within a year
+    use = [t for tid, t in m.items() if tid.startswith("USE_") and "residual_capacity" in t]
+    assert use and all(max(t["capacity_additional_max"].values()) < 1e5 for t in use)
+
+
+def test_history_years_hold_the_dashboard():
+    """Up to historyUntil every enabled source's capacity is the dashboard's and the carrier split is held."""
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    hist = history_until()
+    assert hist > d["baseYear"]
+    m = build_model_dict(d, s, "free")
+    ids = techs(m)
+    for src in s["sources"]:
+        if not src["enabled"]:
+            continue
+        t = ids[next(c["technology"] for c in catalog()["sources"] if c["key"] == src["key"])]
+        want = source_capacity(src, hist) / 1e9
+        assert t["capacity_gross_min"][str(hist)] == pytest.approx(want), src["key"]
+        assert t["capacity_gross_max"][str(hist)] >= want - 1e-9
+    switching = [t for tid, t in ids.items() if tid.startswith("USE_") and "residual_capacity" in t]
+    assert all(str(hist) in t["activity_annual_min"] for t in switching)
+    assert all(t["activity_annual_min"][str(hist + 1)] == 0 for t in switching)
+    # no planning reserve while the fleet is given, then phased in up to the full value
+    rm = m["reserve_margin"]
+    assert rm[str(hist)] == 0 and 1 < rm[str(hist + 1)] < energy_system()["reserveMargin"]
+    assert rm[str(d["horizonYear"])] == pytest.approx(energy_system()["reserveMargin"])
+
+
 @pytest.mark.parametrize("level", LEVELS)
 @pytest.mark.parametrize("policy", POLICIES)
 def test_every_preset_solves_in_every_mode(level, policy):
@@ -191,7 +236,7 @@ def test_every_preset_solves_in_every_mode(level, policy):
             cap = {(c["source"], c["year"]): c["power"] for c in r["capacity"]}
             for src in s["sources"]:
                 if src["enabled"]:
-                    for y in (2030, 2040, 2050):
+                    for y in (history_until(), 2030, 2040, 2050):
                         want = source_capacity(src, y)
                         assert cap[(src["key"], y)] >= want * (1 - 1e-6) - 1e3, (src["key"], y)
         # electricity made covers electricity used by the end-use technologies, every year

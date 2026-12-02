@@ -113,6 +113,8 @@ export interface RunTechnology {
   activityMin: Span | null;
   activityMax: Span | null;
   firstBuildYear: number | null;
+  /** The most new capacity per year (GW/yr), over the years building is open; absent in runs made before it. */
+  buildMax?: Span | null;
   /** Mt CO₂ ל-PJ פעילות. */
   emission: number | null;
 }

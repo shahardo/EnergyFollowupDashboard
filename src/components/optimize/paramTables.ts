@@ -89,6 +89,7 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           span(x.activityMin),
           span(x.activityMax),
           x.firstBuildYear === null ? null : String(x.firstBuildYear),
+          span(x.buildMax ?? null),
           x.emission,
         ]);
       return {
@@ -110,6 +111,7 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           c.activityMin,
           c.activityMax,
           c.firstBuildYear,
+          c.buildMax,
           c.emission,
         ],
         rows,

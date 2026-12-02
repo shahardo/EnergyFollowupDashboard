@@ -42,6 +42,14 @@ def _first_build(x: dict | None, years: list[int]) -> int | None:
     return min(open_years) if open_years else None
 
 
+def _build_max(x: dict | None) -> dict[str, float] | None:
+    """{min, max} of the yearly new-build cap (GW/yr) over the years it is open and bounded (None: no cap)."""
+    if not x:
+        return None
+    capped = [v for v in x.values() if 0 < v < UNBOUNDED]
+    return {"min": min(capped), "max": max(capped)} if capped else None
+
+
 def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[str, Any]:
     """הפרמטרים של המודל לתרחיש: system, demand, technologies, fuels."""
     m = build_model_dict(demand, supply, run_mode)
@@ -110,6 +118,7 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[s
             activityMin=_span(t.get("activity_annual_min")),
             activityMax=_span(t.get("activity_annual_max")),
             firstBuildYear=_first_build(t.get("capacity_additional_max"), years),
+            buildMax=_build_max(t.get("capacity_additional_max")),
             emission=emission,
         )
         techs.append(row)

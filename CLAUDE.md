@@ -497,7 +497,13 @@ hydrogen, `STO_<key>` for storage, which only adds firm capacity) with its own e
 `variableCost`, `operatingLife`, `efficiency` + `inputFuel` (input ratio 1/efficiency), `emissionFactor`, `profile`
 (timeslice capacity factors keeping the source's yearly CF; no profile = dispatchable up to
 `dispatchableAvailability`), `earliestYear`; the reserve-margin tag is its `capacityCredit`. The base-year fleet is
-`residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`;
+`residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`,
+and at most `energySystem.maxAnnualBuild[key]` W per year after it (sample values; solar 1.2 GW/yr; `default` for the rest;
+`follow` always allows the dashboard curve's own yearly rise). **History lock:** years up to `energySystem.historyUntil`
+(2026) are held at the dashboard: every enabled source's capacity = its curve and every switching end-use technology's
+activity = the scenario's carrier split; the planning reserve is 0 through them and then ramps from 1 to `reserveMargin`
+over `reserveMarginRampYears` (5), since build is capped. Switching end-use fleets add at most `maxAnnualSwitch` (per kind)
+× the fleet their peak useful demand needs per year (≈ stock turnover), so the mix can't flip within a year;
 disabled sources can't be built; `capped` adds `maxPower` as `capacity_gross_max`; `follow` puts the dashboard curve in
 `capacity_gross_min` (the base year stays the fleet; a curve that rises before `earliestYear` moves that limit back). **Fuels:** `IMP_<commodity>` imports priced per J (some from an
 earliest year); the end-use `Fuels` carrier comes from `BLD_OilProducts` / `BLD_CleanFuel` / `BLD_Hydrogen` with combustion
@@ -517,7 +523,9 @@ only the new log bytes every second, a `\r`-rewritten progress line shows its la
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
 (`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group) / fuels tables, CSV); four charts in
 a 2×2 grid, top right to bottom left: **final energy by carrier** (the model's end-use choice, in the total-energy unit with
-its axis menu; compare line: the dashboard's final energy), **electricity generation** by source (TWh), **installed capacity**
+its axis menu; compare line: the dashboard's final energy; the model's total sits below it when it electrifies more, since electricity
+needs 2.5–3× less final energy for the same useful energy; the footer says so), **electricity generation** by source (TWh; compare lines: the scenario's net electricity demand in blue and its uncurtailed
+generation `computeSupply` in gray, since the model makes the electricity its own end-use mix needs), **installed capacity**
 (GW) and **CO₂ emissions** by source (`RunResult.emissionsBySource` from `solve.py`; the supply categories expand into their
 sources like the other charts, and the fuels burnt in final use are one expandable group `cat:_finalUse` whose items are the
 server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_key`); a run from before the split has a plain
