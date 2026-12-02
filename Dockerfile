@@ -8,7 +8,9 @@ FROM node:22-slim AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY index.html vite.config.ts tsconfig.json postcss.config.cjs ./
+# build-version.txt is written by the Cloud Run deploy (the glob lets a plain `docker build` go without it)
+COPY index.html vite.config.ts tsconfig.json postcss.config.cjs build-version.tx[t] ./
+COPY scripts/version.mjs scripts/version.d.mts ./scripts/
 COPY src ./src
 # the type check reads the JSON Schema export that the schema test compares against
 COPY backend/tests/zod-schema.json ./backend/tests/zod-schema.json

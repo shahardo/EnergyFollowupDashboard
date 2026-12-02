@@ -294,6 +294,8 @@ export const he = {
     perYear: (v: string) => `${v} GW/שנה`,
   },
   topBar: {
+    /** The build stamp under ⚙: version, date and time of the build. */
+    build: (version: string, date: string, time: string) => `build ${version} ${date} ${time}`,
     targetYear: 'שנת יעד',
     units: 'יחידות',
     twh: 'TWh/y',

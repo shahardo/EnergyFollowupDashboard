@@ -83,6 +83,7 @@ function Shell() {
         <TopBar />
       </AppShell.Header>
       <AppShell.Main pt="md" className={topBarClasses.page}>
+        <span className={topBarClasses.build}>{he.topBar.build(__APP_VERSION__, __BUILD_DATE__, __BUILD_TIME__)}</span>
         <Container size="xl" px={0}>
           <Routes>
             <Route path="/plan" element={<PlanPage />} />

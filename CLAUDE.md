@@ -166,7 +166,8 @@ backend/                 The Python server (see "Python backend" below)
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
-Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (export-goldens.ts,
+Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (version.mjs: the app
+                         version, see "Version and build stamp"; export-goldens.ts,
                          export-schema.ts, fit-supply-presets.ts)
 ```
 
@@ -646,6 +647,19 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   without the document skeleton, with `dist/assets/*` published alongside. Republish after each
   change with a visible effect (see the **Refresh the Artifact** convention). Always publish **every** file in `dist/assets/` and remove the old names: the vendor chunks
   (`mantine-*`, `echarts-*`) and the CSS can get new hashes too, and a missing chunk leaves a blank page.
+
+## Version and build stamp
+
+The version is `<release>.<NNN>` (now `0.2.NNN`; package.json holds the release as `0.2.0`). `scripts/version.mjs`
+(`RELEASE`, `RELEASE_BASE` = main's head when the release started) counts the `Merge pull request` commits since
+`RELEASE_BASE`, +1 when HEAD isn't itself a PR merge, so a branch build shows the number its PR gets and main shows the same
+number after the merge; every merged PR raises it by one with no version commit. Order: env `BUILD_VERSION` → file
+`build-version.txt` (gitignored; the Cloud Run deploy writes it, since Cloud Build gets no `.git`; the Dockerfile copies it
+with an optional glob) → git → `<release>.000`. CI and the deploy check out with `fetch-depth: 0` so git can count.
+`vite.config.ts` puts it in `__APP_VERSION__`, with `__BUILD_DATE__` / `__BUILD_TIME__` (Israel time), and `App.tsx` shows
+`build 0.2.001 dd.mm.yyyy HH:MM` in small gray text at the top left of the page, under ⚙ (`.build` in `TopBar.module.css`;
+a physical `left`, since its own `direction: ltr` would flip a logical inset). To start a new release, raise `RELEASE`
+and set `RELEASE_BASE` to main's head.
 
 ## Saved files
 

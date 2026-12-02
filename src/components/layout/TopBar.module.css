@@ -93,8 +93,22 @@
 }
 
 .page {
+  position: relative;
   background: var(--page-tint);
   min-height: 100dvh;
+}
+
+/* The build stamp: small gray text at the top left of the page, under ⚙, in the page's top padding. */
+.build {
+  position: absolute;
+  top: 2px;
+  /* physical left: the stamp's own direction: ltr would flip a logical inset */
+  left: var(--mantine-spacing-sm);
+  direction: ltr;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--mantine-color-dimmed);
+  pointer-events: none;
 }
 
 /* פאנל בהיר עם מסגרת מובלטת (embossed): בורר היחידות ובורר הפירוט */

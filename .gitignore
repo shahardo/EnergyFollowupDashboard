@@ -13,3 +13,4 @@ __pycache__
 *.log
 test-results
 __pycache__
+build-version.txt
