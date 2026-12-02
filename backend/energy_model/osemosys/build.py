@@ -166,10 +166,22 @@ def _from_year(start: int | None, years: list[int]) -> dict[str, float] | None:
     return {str(y): 0.0 if y < start else UNBOUNDED for y in years}
 
 
-def _no_build_before(start: int | None, years: list[int]) -> dict[str, float]:
-    """capacity_additional_max: שנת הבסיס היא הצי הקיים (אין בה בנייה חדשה), ואין בנייה לפני start."""
+def _no_build_before(start: int | None, years: list[int], cap: float = UNBOUNDED) -> dict[str, float]:
+    """capacity_additional_max (GW/yr): none in the base year (the existing fleet) nor before start, `cap` after."""
     first = max(years[0] + 1, start or 0)
-    return {str(y): 0.0 if y < first else UNBOUNDED for y in years}
+    return {str(y): 0.0 if y < first else cap for y in years}
+
+
+def history_until() -> int:
+    """The last year held at the dashboard's values (`energySystem.historyUntil`); the model optimises after it."""
+    return int(energy_system().get("historyUntil") or 0)
+
+
+def max_annual_build(key: str) -> float:
+    """The most new capacity of a source per year (GW), from `energySystem.maxAnnualBuild`."""
+    caps = energy_system().get("maxAnnualBuild") or {}
+    value = caps.get(key, caps.get("default"))
+    return UNBOUNDED if value is None else value / W_PER_GW
 
 
 def _mode(inputs: dict, outputs: dict, cost: float = 0.0, co2: float = 0.0) -> dict:
@@ -202,6 +214,7 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
     es = energy_system()
     gas_ef = es["gasEmissionFactor"]
     base = years[0]
+    history = history_until()
     techs, demands = [], {}
     for commodity, c in final.items():
         kind = es["endUse"][c["kind"]]
@@ -230,7 +243,15 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
                 life = spec.get("operatingLife") or 1
                 fleet = values.get(base, 0.0) * eff / (cf * SECONDS_PER_YEAR) / W_PER_GW
                 t["residual_capacity"] = {str(y): fleet * max(0.0, 1 - (y - base) / life) for y in years}
-                t["capacity_additional_max"] = _no_build_before(None, years)
+                # New capacity per year: a share of the fleet the sector's peak useful demand needs (stock turnover)
+                peak = max(values.get(y, 0.0) for y in years) * eff / (cf * SECONDS_PER_YEAR) / W_PER_GW
+                share = kind.get("maxAnnualSwitch")
+                cap = UNBOUNDED if share is None else max(share * peak, 1e-6)
+                t["capacity_additional_max"] = _no_build_before(None, years, cap)
+                # History: the carrier split is the dashboard's
+                held = {str(y): values.get(y, 0.0) * eff / J_PER_PJ for y in years if y <= history}
+                if held:
+                    t["activity_annual_min"] = {str(y): held.get(str(y), 0.0) for y in years}
             techs.append(t)
         demands[commodity] = {"kind": c["kind"], "useful": useful}
     return techs, demands
@@ -318,8 +339,54 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
         # follow: עקומת הדשבורד יכולה להקדים את earliestYear; אז הבנייה מותרת משנת העלייה הראשונה שלה
         rise = next((int(y) for y, v in t["capacity_gross_min"].items() if v > fleet + 1e-9), None)
         start = start if rise is None else min(start, rise)
-    t["capacity_additional_max"] = _no_build_before(start, years)
+    cap = max_annual_build(src["key"])
+    adds = _no_build_before(start, years, cap)
+    if mode == "follow":
+        # The dashboard curve's own yearly rise is always allowed, plus replacing what was built one operating life
+        # earlier (batteries last ~15 years, so holding their curve means rebuilding them).
+        curve = t["capacity_gross_min"]
+        rise = {y: max(0.0, curve[str(y)] - curve[str(y - 1)]) for y in years[1:]}
+        life = int(src.get("operatingLife") or 0)
+        for y in years[1:]:
+            if adds[str(y)] > 0:
+                adds[str(y)] = max(adds[str(y)], rise[y] + (rise.get(y - life, 0.0) if life else 0.0))
+    _hold_history(t, src, years, adds)
+    t["capacity_additional_max"] = adds
     return t
+
+
+def _hold_history(t: dict, src: dict, years: list[int], adds: dict[str, float]) -> None:
+    """Years up to historyUntil: capacity = the dashboard curve (never below the residual fleet), built freely."""
+    history = history_until()
+    past = [y for y in years[1:] if y <= history]
+    if not past:
+        return
+    lo = dict(t.get("capacity_gross_min") or _flat(0.0, years))
+    hi = dict(t.get("capacity_gross_max") or _flat(UNBOUNDED, years))
+    for y in past:
+        k = str(y)
+        curve = source_capacity(src, y) / W_PER_GW
+        lo[k] = curve
+        hi[k] = max(curve, t["residual_capacity"][k])
+        adds[k] = UNBOUNDED
+    t["capacity_gross_min"] = lo
+    t["capacity_gross_max"] = hi
+
+
+def _reserve_margin(years: list[int]) -> dict[str, float]:
+    """The planning reserve per year: none up to the base year / historyUntil (the fleet is given), then ramped
+    linearly from 1 to `reserveMargin` over `reserveMarginRampYears`, so the capped yearly build can reach it."""
+    es = energy_system()
+    last = max(years[0], history_until())
+    full = es["reserveMargin"]
+    ramp = es.get("reserveMarginRampYears") or 0
+    out = {}
+    for y in years:
+        if y <= last:
+            out[str(y)] = 0.0
+        else:
+            out[str(y)] = full if ramp <= 0 else 1 + (full - 1) * min(1.0, (y - last) / ramp)
+    return out
 
 
 def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict:
@@ -360,8 +427,9 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> 
         },
         "regions": [{"id": region}],
         "discount_rate": es["discountRate"],
-        # The base year is the existing fleet (no new build), so the planning reserve applies from the next year on.
-        "reserve_margin": {str(y): 0.0 if y == years[0] else es["reserveMargin"] for y in years},
+        # The base year is the existing fleet and the years up to historyUntil are held at the dashboard's capacity, so
+        # the planning reserve applies only after them, phased in (see _reserve_margin).
+        "reserve_margin": _reserve_margin(years),
         "commodities": commodities,
         "impacts": [{"id": "CO2", **({"penalty": penalty * KG_PER_MT / USD_PER_MUSD} if penalty else {})}],
         "technologies": techs,

@@ -40,9 +40,15 @@ import { useApiStore } from '../store/apiStore';
 import { useDemandStore } from '../store/demandStore';
 import { useNonElectric, usePlanSupply } from '../store/usePlanSeries';
 import { useSeries } from '../store/useSeries';
+import energySystem from '../data/energySystem.json';
 import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore } from '../store/uiStore';
 import { fmt, fmtPct } from '../utils/format';
+
+/** The last year the OSeMOSYS model holds at the scenario's values (`energySystem.json` historyUntil). */
+const HISTORY_UNTIL = energySystem.historyUntil;
+/** The scenario's own generation line on the generation chart (gray, next to the blue demand line). */
+const SCENARIO_LINE_COLOR = '#868e96';
 
 /** כל כמה זמן בודקים הרצה שעוד לא הסתיימה (מילישניות). */
 const POLL_MS = 3000;
@@ -192,6 +198,15 @@ export function OptimizePage() {
     const sum = (k: 'power' | 'energy') => years.map((y) => pts.filter((p) => p.year === y).reduce((a, p) => a + p[k], 0));
     return { gw: sum('power').map(toGW), twh: sum('energy').map(toTWh) };
   }, [supply, years]);
+  /** The active scenario's net electricity demand (TWh), what the model's generation is compared with. */
+  const dashboardElec = useMemo(
+    () =>
+      years.map((y) => {
+        const i = demandYears.indexOf(y);
+        return i < 0 ? 0 : toTWh(totals[i].energy);
+      }),
+    [years, demandYears, totals],
+  );
   // תמהיל הנשאים שהמודל בחר (אנרגיה סופית), ומולו האנרגיה הסופית של הדשבורד
   const endUseGroups = useMemo((): SeriesGroup[] => {
     if (!result?.endUse) return [];
@@ -414,7 +429,7 @@ export function OptimizePage() {
               fileStem={`${demand.name}-osemosys-final-energy`}
               csv={() => tableCsv(endUse)}
               toPng={() => endUseRef.current?.toPng() ?? null}
-              footer={t.endUseNote}
+              footer={t.endUseNote(HISTORY_UNTIL)}
             >
               {endUse.length > 0 ? (
                 <StackedAreaChart
@@ -442,13 +457,16 @@ export function OptimizePage() {
               fileStem={`${demand.name}-osemosys-production`}
               csv={() => tableCsv(production)}
               toPng={() => prodRef.current?.toPng() ?? null}
-              footer={t.sampleNote}
+              footer={t.productionNote}
             >
               <StackedAreaChart
                 ref={prodRef}
                 years={years}
                 stacked={productionBands}
-                compare={[{ name: t.compareProduction, values: dashboard.twh }]}
+                compare={[
+                  { name: t.compareElecDemand, values: dashboardElec },
+                  { name: t.compareProduction, values: dashboard.twh, color: SCENARIO_LINE_COLOR },
+                ]}
                 unit="TWh"
                 digits={1}
                 targetYear={targetYear}

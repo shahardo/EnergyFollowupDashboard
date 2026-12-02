@@ -166,7 +166,8 @@ backend/                 The Python server (see "Python backend" below)
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
-Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (export-goldens.ts,
+Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (version.mjs: the app
+                         version, see "Version and build stamp"; export-goldens.ts,
                          export-schema.ts, fit-supply-presets.ts)
 ```
 
@@ -508,7 +509,13 @@ hydrogen, `STO_<key>` for storage, which only adds firm capacity) with its own e
 `variableCost`, `operatingLife`, `efficiency` + `inputFuel` (input ratio 1/efficiency), `emissionFactor`, `profile`
 (timeslice capacity factors keeping the source's yearly CF; no profile = dispatchable up to
 `dispatchableAvailability`), `earliestYear`; the reserve-margin tag is its `capacityCredit`. The base-year fleet is
-`residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`;
+`residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`,
+and at most `energySystem.maxAnnualBuild[key]` W per year after it (sample values; solar 1.2 GW/yr; `default` for the rest;
+`follow` always allows the dashboard curve's own yearly rise). **History lock:** years up to `energySystem.historyUntil`
+(2026) are held at the dashboard: every enabled source's capacity = its curve and every switching end-use technology's
+activity = the scenario's carrier split; the planning reserve is 0 through them and then ramps from 1 to `reserveMargin`
+over `reserveMarginRampYears` (5), since build is capped. Switching end-use fleets add at most `maxAnnualSwitch` (per kind)
+× the fleet their peak useful demand needs per year (≈ stock turnover), so the mix can't flip within a year;
 disabled sources can't be built; `capped` adds `maxPower` as `capacity_gross_max`; `follow` puts the dashboard curve in
 `capacity_gross_min` (the base year stays the fleet; a curve that rises before `earliestYear` moves that limit back). **Fuels:** `IMP_<commodity>` imports priced per J (some from an
 earliest year); the end-use `Fuels` carrier comes from `BLD_OilProducts` / `BLD_CleanFuel` / `BLD_Hydrogen` with combustion
@@ -528,7 +535,9 @@ only the new log bytes every second, a `\r`-rewritten progress line shows its la
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
 (`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group) / fuels tables, CSV); four charts in
 a 2×2 grid, top right to bottom left: **final energy by carrier** (the model's end-use choice, in the total-energy unit with
-its axis menu; compare line: the dashboard's final energy), **electricity generation** by source (TWh), **installed capacity**
+its axis menu; compare line: the dashboard's final energy; the model's total sits below it when it electrifies more, since electricity
+needs 2.5–3× less final energy for the same useful energy; the footer says so), **electricity generation** by source (TWh; compare lines: the scenario's net electricity demand in blue and its uncurtailed
+generation `computeSupply` in gray, since the model makes the electricity its own end-use mix needs), **installed capacity**
 (GW) and **CO₂ emissions** by source (`RunResult.emissionsBySource` from `solve.py`; the supply categories expand into their
 sources like the other charts, and the fuels burnt in final use are one expandable group `cat:_finalUse` whose items are the
 server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_key`); a run from before the split has a plain
@@ -638,6 +647,19 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   without the document skeleton, with `dist/assets/*` published alongside. Republish after each
   change with a visible effect (see the **Refresh the Artifact** convention). Always publish **every** file in `dist/assets/` and remove the old names: the vendor chunks
   (`mantine-*`, `echarts-*`) and the CSS can get new hashes too, and a missing chunk leaves a blank page.
+
+## Version and build stamp
+
+The version is `<release>.<NNN>` (now `0.2.NNN`; package.json holds the release as `0.2.0`). `scripts/version.mjs`
+(`RELEASE`, `RELEASE_BASE` = main's head when the release started) counts the `Merge pull request` commits since
+`RELEASE_BASE`, +1 when HEAD isn't itself a PR merge, so a branch build shows the number its PR gets and main shows the same
+number after the merge; every merged PR raises it by one with no version commit. Order: env `BUILD_VERSION` → file
+`build-version.txt` (gitignored; the Cloud Run deploy writes it, since Cloud Build gets no `.git`; the Dockerfile copies it
+with an optional glob) → git → `<release>.000`. CI and the deploy check out with `fetch-depth: 0` so git can count.
+`vite.config.ts` puts it in `__APP_VERSION__`, with `__BUILD_DATE__` / `__BUILD_TIME__` (Israel time), and `App.tsx` shows
+`build 0.2.001 dd.mm.yyyy HH:MM` in small gray text at the top left of the page, under ⚙ (`.build` in `TopBar.module.css`;
+a physical `left`, since its own `direction: ltr` would flip a logical inset). To start a new release, raise `RELEASE`
+and set `RELEASE_BASE` to main's head.
 
 ## Saved files
 

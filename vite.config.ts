@@ -2,6 +2,17 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { appVersion } from './scripts/version.mjs';
+
+/** The build's date and time in Israel (dd.mm.yyyy, HH:MM), for the build stamp under ⚙. */
+const buildMoment = (() => {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', ...options }).format(new Date());
+  return {
+    date: part({ day: '2-digit', month: '2-digit', year: 'numeric' }),
+    time: part({ hour: '2-digit', minute: '2-digit', hour12: false }),
+  };
+})();
 
 /**
  * Writes a literal U+FFFD (in ExcelJS's bundle) as the escape `\uFFFD`. The character can only appear inside string,
@@ -20,6 +31,11 @@ const escapeReplacementChar = (): Plugin => ({
 
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion()),
+    __BUILD_DATE__: JSON.stringify(buildMoment.date),
+    __BUILD_TIME__: JSON.stringify(buildMoment.time),
+  },
   plugins: [react(), escapeReplacementChar()],
   // בפיתוח: /api עובר לשרת ה-Python (npm run api, פורט 8000).
   server: { proxy: { '/api': 'http://localhost:8000' } },

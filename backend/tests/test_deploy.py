@@ -17,6 +17,8 @@ def test_every_copy_source_exists():
     for line in dockerfile().splitlines():
         if line.startswith("COPY ") and "--from=" not in line:
             for src in line.split()[1:-1]:
+                if "[" in src:  # an optional glob (build-version.txt, written only by the Cloud Run deploy)
+                    continue
                 assert (ROOT / src).exists(), src
 
 

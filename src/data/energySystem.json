@@ -4,6 +4,8 @@
   "discountRate": 0.05,
   "$reserveMarginComment": "Firm capacity (W × each source's capacityCredit) must cover the highest timeslice electricity load × this factor. The timeslices are averages (the highest is only ~1.3× the yearly mean, while the hourly peak is ~1.65–2× it), so the factor holds both the peak-to-timeslice ratio (~1.25) and a 15% planning reserve: 1.25 × 1.15 ≈ 1.45. It applies from the year after the base year: the base year is the existing fleet, with no new build.",
   "reserveMargin": 1.45,
+  "$reserveMarginRampYearsComment": "After the history years (historyUntil) the reserve margin rises linearly from 1 to reserveMargin over this many years, since new build per year is capped (maxAnnualBuild).",
+  "reserveMarginRampYears": 5,
   "emissionPenalty": 0,
   "$emissionPenaltyComment": "$ per kg CO2eq (0 = none).",
   "timeslices": {
@@ -19,6 +21,30 @@
     "wind": { "SUMMER_DAY": 0.8, "SUMMER_NIGHT": 0.9, "WINTER_DAY": 1.2, "WINTER_NIGHT": 1.3, "INTERMEDIATE_DAY": 0.9, "INTERMEDIATE_NIGHT": 1.0 }
   },
   "dispatchableAvailability": 0.9,
+  "$maxAnnualBuildComment": "Sample values. The most new capacity (W) of each source the model may build in one year (OSeMOSYS capacity_additional_max), so a free run can't build tens of GW of the cheapest source at once; `default` for a source not listed. In `follow` mode the dashboard curve's own yearly rise is always allowed.",
+  "maxAnnualBuild": {
+    "default": 500000000,
+    "gas": 1500000000,
+    "lng": 1000000000,
+    "gasCcs": 500000000,
+    "coal": 0,
+    "solar": 1200000000,
+    "solarRooftop": 600000000,
+    "solar30": 500000000,
+    "solar40": 500000000,
+    "csp": 200000000,
+    "wind": 300000000,
+    "geothermal": 200000000,
+    "storage": 1500000000,
+    "pumpedHydro": 300000000,
+    "nuclear": 500000000,
+    "fusion": 500000000,
+    "importElectricity": 1000000000,
+    "wte": 100000000,
+    "other": 200000000
+  },
+  "$historyUntilComment": "Years up to this one are history, not a choice: every source's capacity is held at the supply scenario's curve and every sector's carrier split at the demand scenario's, in every run mode. The model optimises from the next year.",
+  "historyUntil": 2026,
   "demandProfiles": {
     "$comment": "Shape of a demand kind over the timeslices (scaled to a year-weighted mean of 1). Kinds without an entry follow the year split (flat).",
     "fixed": { "SUMMER_DAY": 1.25, "SUMMER_NIGHT": 0.85, "WINTER_DAY": 1.05, "WINTER_NIGHT": 0.95, "INTERMEDIATE_DAY": 1.0, "INTERMEDIATE_NIGHT": 0.75 },
@@ -42,7 +68,7 @@
   },
   "gasEmissionFactor": 5.555555555555556e-8,
   "endUse": {
-    "$comment": "Per sector kind: the technologies that turn a carrier into the sector's demand. `efficiency` is useful output per J of the carrier, relative to the electric technology (transport: 1 TWh of electricity replaces 2.5 TWh of fuel, the dashboard's electrifyOffset). The demand commodity is in useful energy: the dashboard's electricity, fuels and gas of the sector, each × its efficiency. capitalCost / fixedCost are per W of useful-output capacity; capacityFactor is its average yearly use (it sizes the base-year fleet; in any one timeslice the fleet may run at full capacity). In a `fixed` kind every carrier is held at the dashboard's value (no switching); in the others the model chooses the mix, starting from the base-year fleet, which retires linearly over operatingLife.",
+    "$comment": "Per sector kind: the technologies that turn a carrier into the sector's demand. `efficiency` is useful output per J of the carrier, relative to the electric technology (transport: 1 TWh of electricity replaces 2.5 TWh of fuel, the dashboard's electrifyOffset). The demand commodity is in useful energy: the dashboard's electricity, fuels and gas of the sector, each × its efficiency. capitalCost / fixedCost are per W of useful-output capacity; capacityFactor is its average yearly use (it sizes the base-year fleet; in any one timeslice the fleet may run at full capacity). In a `fixed` kind every carrier is held at the dashboard's value (no switching); in the others the model chooses the mix, starting from the base-year fleet, which retires linearly over operatingLife. `maxAnnualSwitch`: the most new capacity of one carrier's technology built in a year, as a share of the fleet the sector's peak useful demand needs (about the stock turnover), so the mix can't flip within a year.",
     "fixed": {
       "switching": false,
       "electricity": { "efficiency": 1 },
@@ -51,18 +77,21 @@
     },
     "heatCool": {
       "switching": true,
+      "maxAnnualSwitch": 0.1,
       "electricity": { "efficiency": 1, "capitalCost": 1.5, "fixedCost": 0.03, "operatingLife": 15, "capacityFactor": 0.3, "$comment": "heat pumps / air conditioners" },
       "fuels": { "efficiency": 0.3, "capitalCost": 0.4, "fixedCost": 0.01, "operatingLife": 20, "capacityFactor": 0.3, "$comment": "oil / LPG boilers vs a COP-3 heat pump" },
       "gas": { "efficiency": 0.32, "capitalCost": 0.35, "fixedCost": 0.01, "operatingLife": 20, "capacityFactor": 0.3, "$comment": "gas boilers" }
     },
     "industrialHeat": {
       "switching": true,
+      "maxAnnualSwitch": 0.06,
       "electricity": { "efficiency": 1, "capitalCost": 0.3, "fixedCost": 0.006, "operatingLife": 25, "capacityFactor": 0.6, "$comment": "electric boilers / industrial heat pumps" },
       "fuels": { "efficiency": 0.85, "capitalCost": 0.15, "fixedCost": 0.004, "operatingLife": 25, "capacityFactor": 0.6 },
       "gas": { "efficiency": 0.9, "capitalCost": 0.15, "fixedCost": 0.004, "operatingLife": 25, "capacityFactor": 0.6 }
     },
     "transport": {
       "switching": true,
+      "maxAnnualSwitch": 0.08,
       "electricity": { "efficiency": 1, "capitalCost": 130, "fixedCost": 3, "operatingLife": 15, "capacityFactor": 1, "$comment": "battery-electric vehicles: ~$32k per car for ~250 W of average useful output" },
       "fuels": { "efficiency": 0.4, "capitalCost": 120, "fixedCost": 4, "operatingLife": 15, "capacityFactor": 1, "$comment": "combustion vehicles (~$30k per car) (diesel / gasoline / clean fuels / hydrogen through the Fuels blend)" },
       "gas": { "efficiency": 0.35, "capitalCost": 130, "fixedCost": 4, "operatingLife": 15, "capacityFactor": 1, "$comment": "CNG vehicles" }

@@ -34,7 +34,7 @@ interface Props {
   stacked: AreaSeries[];
   /** קו שלא נערם, למשל הביקוש. מקווקו, או רציף עם lineSolid. */
   line?: AreaSeries;
-  /** קווי השוואה מקווקווים כחולים (תרחיש שנטען להשוואה). */
+  /** Dashed comparison lines (a scenario loaded for comparison), blue unless the line has its own `color`. */
   compare?: AreaSeries[];
   /** קווי גבול מקווקווים (למשל הביקוש של כל נשא אנרגיה, מצטבר), מעל הערימה, עם תווית בקצה (tag). */
   bounds?: AreaSeries[];
@@ -251,7 +251,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
         name: c.name,
         type: 'line',
         symbol: 'none',
-        color: COMPARE_COLOR,
+        color: c.color ?? COMPARE_COLOR,
         lineStyle: { type: [6, 4], width: 2 },
         data: c.values,
         z: 11,
@@ -272,7 +272,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
     for (const b of bounds ?? []) {
       iconOf.set(b.name, { icon: LEGEND_DASHED_LINE, itemStyle: { color: b.color ?? text } });
     }
-    for (const c of compare ?? []) iconOf.set(c.name, { icon: LEGEND_DASHED_LINE, itemStyle: { color: COMPARE_COLOR } });
+    for (const c of compare ?? []) iconOf.set(c.name, { icon: LEGEND_DASHED_LINE, itemStyle: { color: c.color ?? COMPARE_COLOR } });
     const legend = splitLegend(names).map((row, i) => {
       const cap =
         width > 0
