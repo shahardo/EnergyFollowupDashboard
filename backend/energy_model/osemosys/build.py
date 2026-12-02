@@ -326,11 +326,14 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
     cap = max_annual_build(src["key"])
     adds = _no_build_before(start, years, cap)
     if mode == "follow":
-        # the dashboard curve's own yearly rise is always allowed
+        # The dashboard curve's own yearly rise is always allowed, plus replacing what was built one operating life
+        # earlier (batteries last ~15 years, so holding their curve means rebuilding them).
         curve = t["capacity_gross_min"]
-        for prev, y in zip(years, years[1:], strict=False):
+        rise = {y: max(0.0, curve[str(y)] - curve[str(y - 1)]) for y in years[1:]}
+        life = int(src.get("operatingLife") or 0)
+        for y in years[1:]:
             if adds[str(y)] > 0:
-                adds[str(y)] = max(adds[str(y)], curve[str(y)] - curve[str(prev)])
+                adds[str(y)] = max(adds[str(y)], rise[y] + (rise.get(y - life, 0.0) if life else 0.0))
     _hold_history(t, src, years, adds)
     t["capacity_additional_max"] = adds
     return t
