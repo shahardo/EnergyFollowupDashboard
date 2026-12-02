@@ -175,6 +175,11 @@ Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-ru
 `DemandScenario` → `projectDemand` → `demandTotals` ─┐
 `SupplyScenario` → `computeSupply` ──────────────────┴→ `computeGap` → charts + KPI cards.
 `useSeries()` in `src/store/useSeries.ts` runs this chain and memoises it on the two scenarios.
+**Two levels of efficiency, by design.** (1) *Per sector:* `SectorDemand.efficiencyRate`, an annual improvement of that sector's own
+technology (e.g. more efficient cars), applied as `(1 − rate)^t` in `sectorEnergy`; the gear's "התייעלות שנתית". (2) *National:*
+`measures.efficiency` (and `saving`), a policy effect (e.g. green building codes) reached at the horizon and ramped linearly, applied on
+top of the sector's own. The two multiply and are not duplicates; the presets leave the sector rate at 0 (the workbook already holds the
+sectors' own trends) and use the national level only in the low scenario.
 Between demand and supply sit the **demand reductions** (`model/measures.ts`): energy efficiency and
 energy saving, each a % reached at the horizon and ramped linearly from the base year; both cut
 energy and peak, combined multiplicatively `(1 − e)(1 − s)`. `useSeries().totals` is **net** demand
@@ -784,3 +789,27 @@ carrier shape, scenario overrides written by the gear.
 
 Known quirk: in this container's headless Chromium, a Hebrew download filename falls back to
 `download`. English names keep their name; not yet checked in a regular browser.
+
+## Open modeling decisions
+
+Not bugs: choices that were deferred on purpose. Decide them before changing the code in question.
+
+**1. Two definitions of peak demand (dashboard vs OSeMOSYS), linked only by `reserveMargin = 1.45`.**
+- *Dashboard:* each sector has a `loadFactor`; peak = energy / (`SECONDS_PER_YEAR` × load factor); total peak = the **sum** of the sector
+  peaks (`model/demand.ts` / `demand.py`). It drives peak coverage, auto-fill, the gas refill (`refillGas`), the priority tab and the KPIs.
+  Firm capacity (power × `capacityCredit`) must be ≥ this peak, with **no reserve**.
+- *OSeMOSYS:* `loadFactor` is **not read** by `build.py`. Each demand kind has a shape over the six timeslices
+  (`energySystem.json` `demandProfiles`: only `fixed` and `heatCool`; other kinds follow the year split), and firm capacity must be
+  ≥ the highest timeslice's electricity production × `reserveMargin`. The 1.45 mixes two things: the peak-to-timeslice-average ratio
+  (~1.25, since the slices are averages) and a 15% planning reserve.
+- *Measured (medium demand, electricity, gross):* dashboard peak 15.1 GW in 2025 and 38.1 GW in 2050 (1.69× / 1.70× the mean);
+  the model's highest timeslice is 11.7 / 28.2 GW (1.31× / 1.26×), so its firm need is 17.0 / 40.9 GW (1.90× / 1.83×). They land
+  within ~7–13% of each other only because 1.45 was tuned for today's sector mix.
+- *Consequences:* editing a sector's load factor in the gear changes the dashboard but not an OSeMOSYS run (and a profile edit does
+  the reverse); the match drifts when the mix shifts (e.g. data centres: load factor 0.85 means peak 1.18× the mean, but the model gives
+  them the `fixed` shape, 1.26×); and "peak covered 100%" on the dashboard (no reserve) is not the same test as the model's (15% reserve).
+- *Proposed (not done):* keep both, but derive the model's requirement from the dashboard: per year, factor = dashboard peak × 1.15 ÷
+  the model's highest-timeslice production, so load-factor edits reach the model and the reserve means one thing. Medium 2050 would
+  need ~43.8 GW instead of 40.9 GW (~7% more), so OSeMOSYS results shift: a modeling decision. Open: whether tz-osemosys accepts a
+  reserve factor per year; if not, scale the demand profile instead. The alternative is to leave both as they are and keep 1.45 as the
+  documented link.
