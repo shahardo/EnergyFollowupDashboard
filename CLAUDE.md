@@ -473,7 +473,7 @@ ideal scenario to the active supply slot through `applyAutoFill`, so Undo works.
 plain dicts in the JSON shape (camelCase); request bodies are validated with the Pydantic models in `schema.py`.
 **Parity:** `src/model/goldens.ts` computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
-`npm run goldens` writes them, `goldens.test.ts` fails when they are stale, and `test_goldens.py` requires the Python
+`npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
 engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.
 Plan presets live in `src/data/planPresets.json` so both engines read them. JS rounding is kept (`js_round`, `round_up2`).
 API: `/api/health`; compute (`/api/series`, `plan-supply`, `auto-adjust`, `apply-plan-rules`, `ideal-supply`);
