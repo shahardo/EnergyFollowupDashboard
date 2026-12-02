@@ -51,7 +51,7 @@ and should be set as the default in the repo settings.
 
 React 18 + TypeScript + Vite · Mantine 7 (UI, RTL via `DirectionProvider`) · ECharts 5
 (`echarts-for-react`, tree-shaken through `echarts/core`) · Zustand 5 with `persist` · Zod 3 ·
-`browser-fs-access` · React Router 6 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest.
+`browser-fs-access` · React Router 6 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest · `@types/node` (a direct devDependency, for the tests' `node:fs`: as an optional peer of vite / vitest it is not installed everywhere, which broke `tsc -b` on Windows).
 Backend: Python 3.12 · FastAPI + uvicorn · Pydantic 2 · tz-osemosys 0.4.1 (linopy) + HiGHS (`highspy`) ·
 google-cloud-storage (state mirror) · pytest + ruff. Docker (one image: Node build stage → Python runtime, port `$PORT`, default 7860) on Google Cloud Run.
 
