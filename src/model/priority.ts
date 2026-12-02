@@ -49,6 +49,27 @@ export function effectiveStartYear(range: StartYearRange, feasibilityWeight: num
   return Math.round(range.earliest + (late - range.earliest) * f);
 }
 
+/**
+ * The start-year range of every source that has one, read from the scenario: `earliestYear` is the optimistic start and
+ * `realisticYear` the conservative one (missing = the same as the earliest). A source without `earliestYear` has no limit.
+ */
+export function startRangesOf(scenario: SupplyScenario): Record<string, StartYearRange> {
+  const out: Record<string, StartYearRange> = {};
+  for (const s of scenario.sources) {
+    if (s.earliestYear === undefined) continue;
+    out[s.key] = { earliest: s.earliestYear, realistic: Math.max(s.earliestYear, s.realisticYear ?? s.earliestYear) };
+  }
+  return out;
+}
+
+/**
+ * The cap on each source's total power (W; null = none) the priority tool uses: the scenario's own `maxPower` when it
+ * has one, else the sample potential in `fallback` (src/data/trilemma.ts). So there is one cap field to edit.
+ */
+export function capsOf(scenario: SupplyScenario, fallback: Record<string, number | null>): Record<string, number | null> {
+  return Object.fromEntries(scenario.sources.map((s) => [s.key, s.maxPower ?? fallback[s.key] ?? null]));
+}
+
 /** שנת ההתחלה בפועל של כל ערוץ שיש לו טווח, לפי משקל היישימות המנורמל. */
 export function startYearsFor(ranges: Record<string, StartYearRange>, w: PriorityWeights): Record<string, number> {
   const f = normalizeWeights(w).feasibility;
@@ -64,7 +85,7 @@ export interface IdealOptions {
   retireBelow: number;
   /** השנה שבה הצי הקיים של ערוץ שמושבת מוקדם מגיע לאפס. */
   retireByYear: number;
-  /** תקרת ההספק הכולל לכל ערוץ (W); null או חסר = בלי תקרה. גובר על maxPower של התרחיש. */
+  /** Cap on each channel's total power (W); null or missing = none. Replaces the scenario's own maxPower (see capsOf). */
   maxPower: Record<string, number | null>;
   /** טווח שנות ההתחלה לכל ערוץ (רק בנייה חדשה; הצי הקיים לא מושפע). ערוץ שלא מופיע: בלי מגבלה. */
   startYears?: Record<string, StartYearRange>;

@@ -6,6 +6,7 @@ import type { IdealResult, StartYearRange } from '../../model/priority';
 import { sourceCapacity } from '../../model/supply';
 import type { SupplyScenario, TrilemmaScore } from '../../schema';
 import { usePriorityStore } from '../../store/priorityStore';
+import { useSupplyStore } from '../../store/supplyStore';
 import { fmt } from '../../utils/format';
 import { colorFor, sourceColors } from '../charts/palette';
 import { ColorSquare } from '../controls/inputs';
@@ -31,13 +32,17 @@ const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 const numOrNull = (v: string | number): number | null => (v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
- * טבלת הדירוג: שורה לכל ערוץ, לפי הציון. הציונים, היישימות והתקרה ניתנים לעריכה (נשמרים בחנות התעדוף);
+ * The ranking table: one row per channel, by merit. The scores and feasibility are editable (saved in the priority
+ * store); the cap and the start years are written to the source in the active supply scenario;
  * בצד: הצי הקיים, ההספק בשנת האופק בעקומה האידאלית, ומצב הערוץ (נבנה / מושבת מוקדם / מתחת לסף).
  */
 export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, baseYear, horizonYear }: Props) {
   const setScore = usePriorityStore((s) => s.setScore);
-  const setMaxPower = usePriorityStore((s) => s.setMaxPower);
-  const setStartYears = usePriorityStore((s) => s.setStartYears);
+  // The cap and the start years are fields of the active scenario's source, shared with the plan tab and OSeMOSYS.
+  const updateSource = useSupplyStore((s) => s.updateSource);
+  const setMaxPower = (key: string, power: number | null) => updateSource(key, { maxPower: power ?? undefined });
+  const setStartYears = (key: string, range: StartYearRange | null) =>
+    updateSource(key, { earliestYear: range?.earliest, realisticYear: range?.realistic });
   const t = he.priority;
   const byKey = new Map(scenario.sources.map((s, i) => [s.key, { s, i }]));
   const idealByKey = new Map(result.scenario.sources.map((s) => [s.key, s]));

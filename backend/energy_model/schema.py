@@ -54,6 +54,20 @@ class SubSector(Model):
     series: DemandSeries | None = None
 
 
+class EndUseSpec(Model):
+    efficiency: Annotated[float, Field(gt=0)] | None = None
+    capitalCost: NonNeg | None = None
+    fixedCost: NonNeg | None = None
+    operatingLife: Annotated[int, Field(gt=0)] | None = None
+    capacityFactor: Annotated[float, Field(gt=0, le=1)] | None = None
+
+
+class EndUse(Model):
+    electricity: EndUseSpec | None = None
+    fuels: EndUseSpec | None = None
+    gas: EndUseSpec | None = None
+
+
 class SectorDemand(Model):
     key: Annotated[str, Field(min_length=1)]
     label: str
@@ -66,6 +80,7 @@ class SectorDemand(Model):
     nonElectric: NonElectric | None = None
     subSectors: list[SubSector] | None = None
     series: DemandSeries | None = None
+    endUse: EndUse | None = None
 
 
 class Measures(Model):
@@ -152,6 +167,7 @@ class SupplySource(Model):
     inputFuel: str | None = None
     emissionFactor: float | None = None
     earliestYear: int | None = None
+    realisticYear: int | None = None
     profile: str | None = None
 
 

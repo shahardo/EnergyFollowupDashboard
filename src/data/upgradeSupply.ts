@@ -15,6 +15,7 @@ const ECONOMIC_FIELDS = [
   'inputFuel',
   'emissionFactor',
   'earliestYear',
+  'realisticYear',
   'profile',
 ] as const;
 

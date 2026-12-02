@@ -47,9 +47,16 @@ def supply_preset(level: str, policy: str) -> dict:
     return read_json(f"scenarios/supply-{level}-{policy}.json")["data"]
 
 
+def with_channel_defaults(source: dict) -> dict:
+    """A policy-template source with the channel's static fields from the catalogue (the template's own fields win)."""
+    defaults = next((c["defaults"] for c in catalog()["sources"] if c["key"] == source["key"]), {})
+    return {**defaults, **source}
+
+
 def policy_template(policy: str) -> dict:
-    """תבנית מדיניות (src/data/policies)."""
-    return read_json(f"policies/supply-{policy}.json")["data"]
+    """A policy template (src/data/policies): only what the policy varies; the rest comes from the catalogue."""
+    data = read_json(f"policies/supply-{policy}.json")["data"]
+    return {**data, "sources": [with_channel_defaults(s) for s in data["sources"]]}
 
 
 @lru_cache

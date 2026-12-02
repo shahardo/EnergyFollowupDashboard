@@ -130,6 +130,9 @@ describe('demandRows', () => {
   });
 });
 
+/** Loading ExcelJS and parsing the workbook takes seconds on a loaded or small CI machine; the default 5 s limit is too tight. */
+const WORKBOOK_TIMEOUT = 30_000;
+
 describe('the demand presets', () => {
   it('match the demand-model workbook (run `npm run import:demand` after changing it)', async () => {
     const rows = await readDemandWorkbook(readFileSync('data/demand-model-for-bi.xlsx').buffer as ArrayBuffer);
@@ -142,7 +145,7 @@ describe('the demand presets', () => {
         for (const c of ['electricity', 'fuels', 'gas'] as const) expect(Math.abs(pt[c] - seriesAt(w.series, pt.year, c))).toBeLessThan(1);
       }
     }
-  });
+  }, WORKBOOK_TIMEOUT);
 
   it('a written workbook reads back to the same rows', async () => {
     const rows = demandRows(demandPresets.medium);
@@ -150,5 +153,5 @@ describe('the demand presets', () => {
     const back = await readDemandWorkbook(await blob.arrayBuffer());
     expect(back).toHaveLength(rows.length);
     expect(back[0]).toEqual(readBack(demandPresets.medium)[0]);
-  });
+  }, WORKBOOK_TIMEOUT);
 });

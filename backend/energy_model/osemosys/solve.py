@@ -15,6 +15,8 @@ from .build import (
     W_PER_GW,
     RunMode,
     build_model,
+    end_use_overrides,
+    end_use_spec,
     energy_system,
     sector_commodities,
 )
@@ -51,7 +53,7 @@ def _has(da, dim: str, value: str) -> bool:
     return value in set(da.coords[dim].values)
 
 
-def summarize(solution) -> dict[str, Any]:
+def summarize(solution, demand: dict) -> dict[str, Any]:
     """התוצאות של פתרון, ב-SI."""
     cap = solution["GrossCapacity"]
     prod = solution["ProductionByTechnology"]
@@ -87,6 +89,7 @@ def summarize(solution) -> dict[str, Any]:
     end_use = []
     kinds = sector_commodities()
     kind_of = {v["commodity"]: v["kind"] for v in kinds.values()}
+    overrides = end_use_overrides(demand)
     by_tag = {tag: carrier for carrier, tag in CARRIER_TAG.items()}
     for tid in (str(t) for t in activity.coords["TECHNOLOGY"].values):
         if not tid.startswith("USE_"):
@@ -95,7 +98,7 @@ def summarize(solution) -> dict[str, Any]:
         carrier = by_tag.get(tag)
         if carrier is None or commodity not in kind_of:
             continue
-        eff = energy_system()["endUse"][kind_of[commodity]][carrier]["efficiency"]
+        eff = end_use_spec(kind_of[commodity], carrier, overrides.get(commodity))["efficiency"]
         series = tech(activity, tid, J_PER_PJ / eff)
         end_use += [{"year": y, "commodity": commodity, "carrier": carrier, "energy": series[y]} for y in years]
 
@@ -149,6 +152,6 @@ def run(
         _say(t0, f"solver finished without a solution: {termination}")
         return {"status": "failed", "termination": str(termination), "seconds": elapsed}
     _say(t0, "summarising the results")
-    result = summarize(model.solution)
+    result = summarize(model.solution, demand)
     _say(t0, f"done: objective {result['objective'] / 1e9:.2f} billion $")
     return {"status": "optimal", "termination": str(termination), "seconds": elapsed, **result}

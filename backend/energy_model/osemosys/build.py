@@ -91,14 +91,26 @@ def _measure_factor(demand: dict, year: int) -> float:
 
 
 def sector_commodities() -> dict[str, dict]:
-    """{מפתח מגזר או תת-מגזר: {commodity, kind}}."""
+    """{sector or sub-sector key: {commodity, kind, sector}} (`sector` = the top-level sector's key)."""
     out = {}
     for s in catalog()["sectors"]:
         if s.get("commodity"):
-            out[s["key"]] = {"commodity": s["commodity"], "kind": s["kind"]}
+            out[s["key"]] = {"commodity": s["commodity"], "kind": s["kind"], "sector": s["key"]}
         for sub in s.get("subSectors") or []:
-            out[sub["key"]] = {"commodity": sub["commodity"], "kind": sub.get("kind", s["kind"])}
+            out[sub["key"]] = {"commodity": sub["commodity"], "kind": sub.get("kind", s["kind"]), "sector": s["key"]}
     return out
+
+
+def end_use_spec(kind: str, carrier: str, override: dict | None = None) -> dict:
+    """The end-use technology of a kind and carrier (energySystem.json), with the demand sector's own values on top."""
+    spec = _clean(energy_system()["endUse"][kind][carrier])
+    return {**spec, **_clean((override or {}).get(carrier) or {})}
+
+
+def end_use_overrides(demand: dict) -> dict[str, dict | None]:
+    """{demand commodity: the `endUse` overrides of its sector in the demand scenario (None = the kind's defaults)}."""
+    own = {s["key"]: s.get("endUse") for s in demand["sectors"]}
+    return {v["commodity"]: own.get(v["sector"]) for v in sector_commodities().values()}
 
 
 def final_energy(demand: dict) -> dict[str, dict]:
@@ -112,9 +124,13 @@ def final_energy(demand: dict) -> dict[str, dict]:
         info = sectors.get(key)
         if not info:
             return  # מגזר שלא מוכר לקטלוג (נוסף בקובץ): אין לו סחורה במודל
-        c = out.setdefault(info["commodity"], {"kind": info["kind"], **{k: {} for k in CARRIERS}})
+        c = out.setdefault(
+            info["commodity"],
+            {"kind": info["kind"], "endUse": overrides.get(info["commodity"]), **{k: {} for k in CARRIERS}},
+        )
         c[carrier][year] = c[carrier].get(year, 0.0) + energy * _measure_factor(demand, year)
 
+    overrides = end_use_overrides(demand)
     subs = {s["key"]: s for s in demand["sectors"] if s.get("subSectors")}
     for p in ds["demandPoints"]:
         n = ne.get((p["sector"], p["year"]))
@@ -194,7 +210,7 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
             values = c[carrier]
             if not any(values.get(y, 0) > 0 for y in years):
                 continue
-            spec = _clean(kind[carrier])
+            spec = end_use_spec(c["kind"], carrier, c.get("endUse"))
             eff = spec["efficiency"]
             for y in years:
                 useful[y] += values.get(y, 0.0) * eff

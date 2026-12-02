@@ -2,10 +2,10 @@ import { useMemo } from 'react';
 import { z } from 'zod';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { defaultMaxPower, defaultStartYears, defaultWeights, scoreFor } from '../data/trilemma';
+import { defaultWeights, scoreFor } from '../data/trilemma';
 import { migrateScoreV1 } from '../io/migrateV1';
-import { PRIORITY_AXES, type PriorityAxis, type PriorityWeights, type StartYearRange } from '../model/priority';
-import { fromGW, fromPct } from '../model/units';
+import { PRIORITY_AXES, type PriorityAxis, type PriorityWeights } from '../model/priority';
+import { fromPct } from '../model/units';
 import { TrilemmaScoreSchema, type TrilemmaScore } from '../schema';
 import { safeJSONStorage } from './safeStorage';
 
@@ -18,22 +18,19 @@ export const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireBy
 /** הפרמטרים של כלי התעדוף. */
 type PriorityOptions = typeof PRIORITY_DEFAULTS;
 
-/** מצב כלי התעדוף, וציוני הטרילמה שנערכו (משותפים גם לטאבי הטרילמה והפירמידה). */
+/**
+ * The priority tool's state, and the edited trilemma scores (shared with the trilemma and pyramid tabs). The cap and the
+ * start years of a channel are fields of the supply scenario's source (`maxPower`, `earliestYear`, `realisticYear`).
+ */
 interface PriorityState extends PriorityOptions {
   weights: PriorityWeights;
   /** ציונים שנערכו, לפי מפתח ערוץ. ערוץ שלא נערך מקבל את ערכי הדוגמה (scoreFor). */
   scores: Record<string, TrilemmaScore>;
-  /** תקרות שנערכו (W, null = בלי תקרה). ערוץ שלא נערך מקבל את defaultMaxPower. */
-  maxPower: Record<string, number | null>;
-  /** טווחי שנות התחלה שנערכו (null = בלי מגבלה). ערוץ שלא נערך מקבל את defaultStartYears. */
-  startYears: Record<string, StartYearRange | null>;
   setWeight: (axis: PriorityAxis, v: number) => void;
   setWeights: (w: PriorityWeights) => void;
   setOptions: (patch: Partial<PriorityOptions>) => void;
   setScore: (key: string, patch: Partial<TrilemmaScore>) => void;
-  setMaxPower: (key: string, power: number | null) => void;
-  setStartYears: (key: string, range: StartYearRange | null) => void;
-  /** מחזיר את ציוני הדוגמה, התקרות ושנות ההתחלה המקוריות. */
+  /** Restores the sample scores. */
   resetScores: () => void;
 }
 
@@ -44,26 +41,22 @@ const PersistedSchema = z
   .object({
     weights: WeightsSchema,
     scores: z.record(TrilemmaScoreSchema),
-    maxPower: z.record(z.number().nonnegative().nullable()),
-    startYears: z.record(z.object({ earliest: z.number().int(), realistic: z.number().int() }).nullable()),
     minFeasibility: z.number().min(0).max(1),
     retireBelow: z.number().min(0).max(10),
     retireByYear: z.number().int(),
   })
   .partial();
 
-/** מצב שנשמר בגרסה 1 (אחוזים, GW) → גרסה 2 (שברים, W). שדה לא תקין נשאר כמו שהוא ונפסל ב-merge. */
+/**
+ * State saved in version 1 (percent, GW) → version 2 (fractions, W). An invalid field stays as it is and is rejected in
+ * merge. Caps (`maxGW`) are dropped: they live on the supply scenario's sources now.
+ */
 function migratePriorityV1(persisted: unknown): unknown {
   const p = (persisted ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = { ...p };
   delete out.maxGW;
   delete out.minFeasibilityPct;
   if (typeof p.minFeasibilityPct === 'number') out.minFeasibility = fromPct(p.minFeasibilityPct);
-  if (p.maxGW && typeof p.maxGW === 'object') {
-    out.maxPower = Object.fromEntries(
-      Object.entries(p.maxGW as Record<string, unknown>).map(([k, v]) => [k, typeof v === 'number' ? fromGW(v) : v]),
-    );
-  }
   if (p.scores && typeof p.scores === 'object') {
     out.scores = Object.fromEntries(
       Object.entries(p.scores as Record<string, { feasibilityPct?: number }>).map(([k, v]) => [
@@ -82,16 +75,12 @@ export const usePriorityStore = create<PriorityState>()(
       ...PRIORITY_DEFAULTS,
       weights: defaultWeights,
       scores: {},
-      maxPower: {},
-      startYears: {},
       setWeight: (axis, v) => set((st) => ({ weights: { ...st.weights, [axis]: v } })),
       setWeights: (weights) => set({ weights }),
       setOptions: (patch) => set(patch),
       setScore: (key, patch) =>
         set((st) => ({ scores: { ...st.scores, [key]: { ...(st.scores[key] ?? scoreFor(key)), ...patch } } })),
-      setMaxPower: (key, power) => set((st) => ({ maxPower: { ...st.maxPower, [key]: power } })),
-      setStartYears: (key, range) => set((st) => ({ startYears: { ...st.startYears, [key]: range } })),
-      resetScores: () => set({ scores: {}, maxPower: {}, startYears: {} }),
+      resetScores: () => set({ scores: {} }),
     }),
     {
       name: 'energy-dashboard/priority',
@@ -102,8 +91,6 @@ export const usePriorityStore = create<PriorityState>()(
       partialize: (st) => ({
         weights: st.weights,
         scores: st.scores,
-        maxPower: st.maxPower,
-        startYears: st.startYears,
         minFeasibility: st.minFeasibility,
         retireBelow: st.retireBelow,
         retireByYear: st.retireByYear,
@@ -130,24 +117,8 @@ export const scoreFrom =
   (key: string): TrilemmaScore =>
     scores[key] ?? scoreFor(key);
 
-/** התקרות בפועל (W): מה שנערך, ואחרת defaultMaxPower. */
-export const maxPowerFrom = (edited: Record<string, number | null>): Record<string, number | null> => ({
-  ...defaultMaxPower,
-  ...edited,
-});
-
 /** פונקציית הציון לפי הציונים שבחנות (יציבה כל עוד הציונים לא השתנו). */
 export function useScoreOf(): (key: string) => TrilemmaScore {
   const scores = usePriorityStore((s) => s.scores);
   return useMemo(() => scoreFrom(scores), [scores]);
-}
-
-/** טווחי שנות ההתחלה בפועל: defaultStartYears עם מה שנערך (null מוחק את המגבלה). */
-export function startYearsFrom(edited: Record<string, StartYearRange | null>): Record<string, StartYearRange> {
-  const out: Record<string, StartYearRange> = { ...defaultStartYears };
-  for (const [k, v] of Object.entries(edited)) {
-    if (v === null) delete out[k];
-    else out[k] = v;
-  }
-  return out;
 }

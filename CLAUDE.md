@@ -63,12 +63,14 @@ src/
   data/                  catalog.json + catalog.ts: the shared sector / sub-sector / source catalogue (dashboard key ↔ OSeMOSYS
                          demand commodity + end-use `kind`, or technology id + `output`; split sectors with their parent and shares;
                          also read by the Python backend; each source has a display `category`, ordered by `sourceCategories`;
-                         catalog.ts: sourceCategories, categoryOf, topSectorOf, sectorOfCommodity); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
+                         each source also carries the channel's static data: `defaults` (label, renewable, CF, credit, economics, earliest / realistic start year: every
+                         scenario source starts from them), sample `trilemma` scores and `potentialGW`; catalog.ts: sourceCategories, categoryOf, topSectorOf, sectorOfCommodity,
+                         withChannelDefaults; endUse.ts: the end-use defaults of a sector's kind, endUseValue / withEndUse for the sector gear); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
-                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (sample trilemma scores + feasibility per
-                         source key, scoreFor falls back to `other`; defaultMaxGW, weightPresets, defaultWeights, defaultStartYears for the priority tab); policies/supply-<policy>.json: the 3 policy
-                         templates they are fitted from; baseline.ts (demandPresets, supplyPresets[demand][policy],
+                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
+                         policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
                          upgradeSupply.ts / upgradeDemand.ts (bring older saved scenarios up to a preset's lists; both use
                          mergeByBaseline.ts: add missing items, stable sort into baseline order)
@@ -93,7 +95,7 @@ src/
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
-    priority.ts          normalizeWeights, meritScore, rankSources, existingFleet, effectiveStartYear / startYearsFor,
+    priority.ts          normalizeWeights, meritScore, rankSources, existingFleet, effectiveStartYear / startYearsFor, startRangesOf / capsOf (a scenario's start ranges and caps),
                          idealSupply (the priority tab's ideal curve),
                          mixMetrics (energy-weighted mix scores + emissions per year)
     groups.ts            SeriesGroup / GroupLeaf, flattenGroups (collapsed group = one band, expanded = its items in shades),
@@ -126,7 +128,7 @@ src/
     controls/            CenteredSlider (+ .module.css, useSingleGear: one open gear per list), inputs.tsx (numOr, ColorSquare),
                          Disclosure (+ .module.css: a collapsible section behind a rotating-triangle handle),
                          Slider.module.css (global slider style),
-                         SectorDetails, SourceDetails (gear content), AutoFillPanel, ProjectEditor,
+                         SectorDetails (gear content: base value, curve, efficiency, load factor, sub-sector growth and, for sectors whose carrier mix the model chooses, the end-use technologies per carrier), SourceDetails (gear content: anchors, CF, credit, cap, retire / start years, economics and the trilemma scores, i.e. every per-channel parameter), AutoFillPanel, ProjectEditor,
                          GroupCell (+ .module.css: a group row (half width, `HalfRow`) with its items indented below in two columns; SummaryRow: a row without
                          a slider); GroupLevelControl (a panel's collapse-all / expand-all dots), DetailDot;
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
@@ -165,7 +167,7 @@ backend/                 The Python server (see "Python backend" below)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (export-goldens.ts,
-                         export-schema.ts, fit-supply-presets.ts, migrate-data-v2.ts: the one-off v1 → SI data conversion, kept for record)
+                         export-schema.ts, fit-supply-presets.ts)
 ```
 
 ## Data flow
@@ -173,6 +175,12 @@ Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-ru
 `DemandScenario` → `projectDemand` → `demandTotals` ─┐
 `SupplyScenario` → `computeSupply` ──────────────────┴→ `computeGap` → charts + KPI cards.
 `useSeries()` in `src/store/useSeries.ts` runs this chain and memoises it on the two scenarios.
+**Two levels of efficiency, by design.** (1) *Per sector:* `SectorDemand.efficiencyRate`, an annual improvement of that sector's own
+technology (e.g. more efficient cars), applied as `(1 − rate)^t` in `sectorEnergy`; the gear's "התייעלות שנתית". (2) *National:*
+`measures.efficiency` (and `saving`), a policy effect (e.g. green building codes) reached at the horizon and ramped linearly, applied on
+top of the sector's own. The two multiply and are not duplicates; the demand presets set both: the sector rates (0.5%/yr for residential,
+commercial and their heat sectors, 0.3%/yr for industry and industrial heat; electricity only) and the national measures (low 10%/10%,
+medium 7%/7%, high 3%/3%).
 Between demand and supply sit the **demand reductions** (`model/measures.ts`): energy efficiency and
 energy saving, each a % reached at the horizon and ramped linearly from the base year; both cut
 energy and peak, combined multiplicatively `(1 − e)(1 − s)`. `useSeries().totals` is **net** demand
@@ -256,7 +264,7 @@ carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
 `planParams = planPresets[policy]` and runs `applyPlanRules` against each demand's net totals: the six rule sources (solar,
 solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves (yearly points, capped at `maxPower`), the
 other sources keep the template curves, and gas fills the rest (`refillGas`, energy and peak). `src/data/presets.test.ts` checks every preset covers its demand every year and
-stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` and re-run.
+stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` (what a policy varies) or the catalogue's `defaults` (what a channel is) and re-run.
 
 **Legends** (`StackedAreaChart`): two plain ECharts legends under the plot (first `ceil(n/2)` names, then the rest).
 The chart width is tracked with a ResizeObserver (rounded down to 8px steps, so resizing doesn't rebuild the chart every pixel); text is measured in the legend's font and labels that would make a
@@ -443,26 +451,29 @@ sum 1) give each channel a merit `Σ w × score` (0..10; feasibility % / 10). Ch
 `retireYear`; a source with no fleet starts disabled), **early retirement** (fleet of a source with merit < `retireBelow`
 ramps linearly to 0 by `retireByYear`; 0 = off; it stays in the ranking, so it is rebuilt only if the channels above it
 can't cover), then `autoFill` with `fillPriority` = the ranking of channels with feasibility ≥ `minFeasibility`, then
-`topUpEveryYear`. **Start years:** channels with a long lead time have a range `{ earliest, realistic }`
-(`defaultStartYears`: fusion 2035/2045, nuclear 2035/2042, geothermal 2035/2040, LNG 2035/2038, hydrogen 2032/2038,
-clean fuels and electricity import 2030/2035, fossil-fuel import 2025/2025; others none). The effective year slides
+`topUpEveryYear`. **Start years:** channels with a long lead time have a range `{ earliest, realistic }`, read from the
+supply source's own `earliestYear` and `realisticYear` (`startRangesOf`; the policy templates: fusion 2040/2045, nuclear
+2035/2042, geothermal 2035/2040, LNG 2030/2038, hydrogen 2032/2038, clean fuels and electricity import 2030/2035; a source
+with no `earliestYear` has no limit). The same `earliestYear` is the OSeMOSYS model's first build year, so there is one start
+year per channel, not one per tab. The effective year slides
 linearly from earliest (normalised feasibility weight 0) to realistic (≥ `FEASIBILITY_WEIGHT_FULL = 0.5`); `autoFill`
 and `topUpEveryYear` build nothing new in a channel before it (a zero point at `start − 1` keeps the ramp from leaking
 earlier); the existing fleet is not affected. Only the priority tab uses them: the plan tab's auto-adjust and the presets
-don't. Editable in the table (earliest / realistic, effective year below; clearing earliest removes the limit;
-`priorityStore.startYears`, null = none). Caps are the tool's own (`defaultMaxPower` + edits in `priorityStore.maxPower`, null = none), replacing
-the scenario's `maxPower`; without caps the top channel takes everything. Years still short are returned as `shortfall`
+don't. Editable in the table (earliest / realistic, effective year below; clearing earliest removes the limit); an edit
+writes the active scenario's source (`supplyStore.updateSource`), so the plan tab's ⚙ gear and the optimisation tab see it.
+**Caps** are the source's `maxPower` too (`capsOf`: the scenario's own cap, else the sample potential in `defaultMaxPower`,
+null = none); clearing a cap in the table returns to the sample potential. Without caps the top channel takes everything. Years still short are returned as `shortfall`
 (red alert). The page shows the weights, the options, KPIs (emissions, mix merit, mix feasibility, renewable share) vs.
-the active scenario, the ideal chart (active supply total as the dashed compare line) and the ranking table. Scores,
-feasibility, caps and start years are editable there (persisted in `priorityStore`, Zod-validated; also used by the trilemma and
-pyramid tabs through `useScoreOf`; "אפס ציונים, תקרות ושנים" restores the samples). "החל על תרחיש ההיצע הפעיל" writes the
+the active scenario, the ideal chart (active supply total as the dashed compare line) and the ranking table. Scores and
+feasibility are editable there (persisted in `priorityStore`, Zod-validated; also used by the trilemma and
+pyramid tabs through `useScoreOf`; "אפס ציונים" restores the samples); caps and start years are edited on the scenario's sources. "החל על תרחיש ההיצע הפעיל" writes the
 ideal scenario to the active supply slot through `applyAutoFill`, so Undo works. Scores are not saved in scenario files yet.
 
 **Python backend** (`backend/`): the reference engine for the server, batch runs and notebooks. The engine works on
 plain dicts in the JSON shape (camelCase); request bodies are validated with the Pydantic models in `schema.py`.
 **Parity:** `src/model/goldens.ts` computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
-`npm run goldens` writes them, `goldens.test.ts` fails when they are stale, and `test_goldens.py` requires the Python
+`npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
 engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.
 Plan presets live in `src/data/planPresets.json` so both engines read them. JS rounding is kept (`js_round`, `round_up2`).
 API: `/api/health`; compute (`/api/series`, `plan-supply`, `auto-adjust`, `apply-plan-rules`, `ideal-supply`);
@@ -489,7 +500,7 @@ Years = the demand scenario's base year to its horizon; 6 timeslices (`energySys
 each sector / sub-sector is a demand commodity in *useful* energy: its net electricity, fuels and gas (after efficiency /
 saving; transport fuels and gas split by `fuelShare`) × the end-use efficiency of its `kind` (`energySystem.endUse`:
 transport fuels 0.4 = the dashboard's `electrifyOffset`, heat-pump vs boiler for heat/cooling…), with a demand profile per
-kind. End-use technologies `USE_<commodity>_<ELEC|FUEL|GAS>`: in kind `fixed` each carrier's activity is held at the
+kind. End-use technologies `USE_<commodity>_<ELEC|FUEL|GAS>` (a sector's own `endUse` in the demand scenario overrides the kind's efficiency / cost / life / CF field by field: `build.end_use_spec`; the gear shows the kind's value as the placeholder): in kind `fixed` each carrier's activity is held at the
 dashboard's value (no switching); in `heatCool` / `industrialHeat` / `transport` the model picks the mix, from a base-year
 fleet (sized by the carrier's base use / capacityFactor) that retires linearly over its operating life, with capex /
 fixed cost per W of useful output. **Supply:** each source is one technology (`PWR_<key>`, `H2_<key>` for green / blue
@@ -646,8 +657,10 @@ Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J)
 source `capacityGW [{year, gw}]` → `capacity [{year, power}]` (W), `maxGW` → `maxPower`, planParams `slope / rate / step / base`
 (W) and `share`, project `mw` → `power` (W), `progressPct` → `progress`, trilemma `feasibilityPct` → `feasibility`.
 Supply sources may carry economics (all optional): `capitalCost` ($/W), `fixedCost` ($/W/yr), `variableCost` ($/J),
-`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `profile`.
+`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`.
 `fuel.ts` reads `efficiency` / `emissionFactor` / `inputFuel` from the source (tables only as fallback).
+Demand sectors may carry `endUse` (all optional, per carrier `electricity` / `fuels` / `gas`): `efficiency` (fraction relative to the electric technology),
+`capitalCost` ($/W of useful output), `fixedCost` ($/W/yr), `operatingLife` (yr), `capacityFactor`; missing = the sector kind's value.
 
 Deviations from the design doc: `SupplySource` has a `renewable: boolean` field, which `computeGap` uses for the renewable
 share, and an optional `maxPower` (auto-fill cap). Projects files hold `{ id, name, asOf, projects }`: one `asOf` for the
@@ -760,9 +773,76 @@ colour), on the plan, scenario-planning, priority and optimisation tabs, with on
 demand presets rebuilt from `data/demand-model-for-bi.xlsx`, aviation and shipping transport sub-sectors, and import /
 export of demand workbooks (.xlsx) from the ⚙ modal or by drag-and-drop.
 
+**Parameter unification, step 1 (caps and start years): done.** A channel's cap and start year are now one field each on the
+supply source (`maxPower`; `earliestYear` + new `realisticYear`), shared by the plan tab's gear, the priority table (which no
+longer keeps its own copies in `priorityStore`) and OSeMOSYS. **Step 2 (channel registry): done.** The static per-channel data (label, renewable,
+CF, credit, economics, start years, trilemma scores, sample potential) moved into `catalog.json`; the policy templates keep only what a
+policy varies, and both fit scripts merge the catalogue in (`withChannelDefaults` / `with_channel_defaults`), so the nine presets and the
+goldens are unchanged. **Step 3 (one channel editor): done.** The plan tab's ⚙ gear now also edits the channel's trilemma scores and feasibility (`priorityStore.scores`, the
+same values the priority table and the trilemma tabs read), so the gear is the one place that shows every per-channel parameter.
+**Step 4 (sector end-use parameters): done.** A demand sector can carry `endUse` (per carrier: efficiency, capital and fixed cost,
+operating life, capacity factor), which overrides its kind's values in `energySystem.json` in the OSeMOSYS model (both engines' schema,
+`build.py`, `solve.py`) and is edited in the sector's ⚙ gear (only sectors whose carrier mix the model chooses: heat / cooling,
+industrial heat, transport). The presets carry none, so results are unchanged. This gives sectors what supply channels already had:
+their model parameters live in the scenario and are editable.
+What was left out of the unification on purpose is listed under **Deferred work** at the end of this file.
+
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
 - Playwright e2e tests (the save → open → same results flow was verified manually).
 
 Known quirk: in this container's headless Chromium, a Hebrew download filename falls back to
 `download`. English names keep their name; not yet checked in a regular browser.
+
+## Open modeling decisions
+
+Not bugs: choices that were deferred on purpose. Decide them before changing the code in question.
+
+**1. Two definitions of peak demand (dashboard vs OSeMOSYS), linked only by `reserveMargin = 1.45`.**
+- *Dashboard:* each sector has a `loadFactor`; peak = energy / (`SECONDS_PER_YEAR` × load factor); total peak = the **sum** of the sector
+  peaks (`model/demand.ts` / `demand.py`). It drives peak coverage, auto-fill, the gas refill (`refillGas`), the priority tab and the KPIs.
+  Firm capacity (power × `capacityCredit`) must be ≥ this peak, with **no reserve**.
+- *OSeMOSYS:* `loadFactor` is **not read** by `build.py`. Each demand kind has a shape over the six timeslices
+  (`energySystem.json` `demandProfiles`: only `fixed` and `heatCool`; other kinds follow the year split), and firm capacity must be
+  ≥ the highest timeslice's electricity production × `reserveMargin`. The 1.45 mixes two things: the peak-to-timeslice-average ratio
+  (~1.25, since the slices are averages) and a 15% planning reserve.
+- *Measured (medium demand, electricity, gross):* dashboard peak 15.1 GW in 2025 and 38.1 GW in 2050 (1.69× / 1.70× the mean);
+  the model's highest timeslice is 11.7 / 28.2 GW (1.31× / 1.26×), so its firm need is 17.0 / 40.9 GW (1.90× / 1.83×). They land
+  within ~7–13% of each other only because 1.45 was tuned for today's sector mix.
+- *Consequences:* editing a sector's load factor in the gear changes the dashboard but not an OSeMOSYS run (and a profile edit does
+  the reverse); the match drifts when the mix shifts (e.g. data centres: load factor 0.85 means peak 1.18× the mean, but the model gives
+  them the `fixed` shape, 1.26×); and "peak covered 100%" on the dashboard (no reserve) is not the same test as the model's (15% reserve).
+- *Proposed (not done):* keep both, but derive the model's requirement from the dashboard: per year, factor = dashboard peak × 1.15 ÷
+  the model's highest-timeslice production, so load-factor edits reach the model and the reserve means one thing. Medium 2050 would
+  need ~43.8 GW instead of 40.9 GW (~7% more), so OSeMOSYS results shift: a modeling decision. Open: whether tz-osemosys accepts a
+  reserve factor per year; if not, scale the demand profile instead. The alternative is to leave both as they are and keep 1.45 as the
+  documented link.
+
+## Deferred work (parameter unification)
+
+Left out of the channel / sector unification on purpose (steps above), each with the reason and what it would take. None blocks anything.
+
+1. **Plan rules as a trajectory on the channel, plus the key rename.** Today `SupplyScenario.planParams` holds the rules by group; a rule
+   slider writes the channel's whole curve into `source.capacity`, and `ruleMatches` guesses whether it was edited by hand. The two fuel
+   mix rules are keyed `cleanFuels` / `hydrogen`, while the bands (and sources) they drive are `importClean` / `hydrogenImport`
+   (`fuelShares` in `model/carriers.ts` bridges them). The idea: a `rule` on the source, attached or detached explicitly by an edit, and
+   the fuel shares on the two import sources. *Cost:* a saved-file format change (`planParams` leaves the scenario), about 20 files in both
+   engines, compatibility for saved files and persisted state, new goldens. *Gain:* replaces a heuristic and removes one mapping. Do it only
+   together with another reason to change the scenario format.
+2. **One key, two meanings.** `importFossil` / `importClean` / `hydrogenImport` are both power technologies and the final-use fuel bands;
+   the UI patches it with a "(חשמל)" label suffix (`sourceLabel` in `PlanSupplyColumn`), and `he.scenarioPlan.sources` repeats names that
+   the catalogue and the scenario already hold. Fix: an explicit carrier on the channel; do it with item 1.
+3. **Scores and priority options are not in scenario files.** `priorityStore` (localStorage) holds the edited trilemma scores, weights and
+   options, so the server and exported files never see them. Option: store scores as per-scenario overrides of the catalogue's `trilemma`.
+4. **Compact scenario files.** Presets and saved files still carry fully resolved sources (the catalogue's `defaults` merged in). Storing
+   only the differences would shrink them and allow "reset this field to the default", but both engines would resolve on load and save.
+5. **Demand side.** (a) One carrier shape per sector: electricity has `baseEnergy` / `growthRate` / `curve`, fuels and gas share
+   `nonElectric.growthRate`, and a yearly `series` changes what `growthRate` means. (b) Sub-sector shares exist in both `catalog.json` and the
+   scenario, and the heat sectors' `split` is applied once into the presets. (c) Measures are global only, with no per-sector override.
+   (d) `electrifyOffset` (2.5) duplicates the transport fuels efficiency (0.4) in `energySystem.json`; it matters only for a sector
+   without a series, and no preset has one. All need a demand schema change in both engines.
+6. **Caps.** Clearing a cap in the priority table returns to the catalogue's sample `potentialGW`, so a channel that has one cannot be set
+   to "no cap". The presets also build more than some potentials (fusion about 5 GW against 2 GW). Decide whether a potential is a
+   physical limit (then the presets and auto-fill should respect it) or only a priority-tool default.
+7. **One-time effect.** Caps and start years edited in the priority tab before they moved onto the sources were not migrated; those local
+   edits are ignored now (scores are kept).

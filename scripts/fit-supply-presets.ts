@@ -7,6 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { he } from '../src/i18n/he';
+import { withChannelDefaults } from '../src/data/catalog';
 import { planPresets } from '../src/data/scenarioPlan';
 import { applyPlanRules } from '../src/model/scenarioPlan';
 import { computeDemandSeries, computeSeries, type DemandSeries } from '../src/model/series';
@@ -58,7 +59,10 @@ function main() {
   for (const dp of DemandPresetSchema.options) {
     const demand = computeDemandSeries(DemandFileSchema.parse(read(`src/data/scenarios/demand-${dp}.json`)).data);
     for (const pp of SupplyPresetSchema.options) {
-      const policy = SupplyFileSchema.parse(read(`src/data/policies/supply-${pp}.json`)).data;
+      // A policy template lists only what the policy varies; the channel's static fields come from the catalogue.
+      const file = read(`src/data/policies/supply-${pp}.json`);
+      file.data.sources = file.data.sources.map(withChannelDefaults);
+      const policy = SupplyFileSchema.parse(file).data;
       const adjusted = applyPlanRules({ ...policy, planParams: planPresets[pp] }, demand.totals);
       const name = `${he.plan.supplyPresets[pp].label} · ${he.plan.demandPresets[dp].label} (ערכי דוגמה)`;
       const fitted: SupplyScenario = { ...adjusted, id: `preset-supply-${dp}-${pp}`, name, preset: pp, demandPreset: dp };
