@@ -167,7 +167,7 @@ backend/                 The Python server (see "Python backend" below)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (export-goldens.ts,
-                         export-schema.ts, fit-supply-presets.ts, migrate-data-v2.ts: the one-off v1 → SI data conversion, kept for record)
+                         export-schema.ts, fit-supply-presets.ts)
 ```
 
 ## Data flow
@@ -780,8 +780,7 @@ operating life, capacity factor), which overrides its kind's values in `energySy
 `build.py`, `solve.py`) and is edited in the sector's ⚙ gear (only sectors whose carrier mix the model chooses: heat / cooling,
 industrial heat, transport). The presets carry none, so results are unchanged. This gives sectors what supply channels already had:
 their model parameters live in the scenario and are editable.
-Planned next: rules as a trajectory kind on the channel (with the `cleanFuels` / `hydrogen` key rename), one demand
-carrier shape, scenario overrides written by the gear.
+What was left out of the unification on purpose is listed under **Deferred work** at the end of this file.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
@@ -813,3 +812,32 @@ Not bugs: choices that were deferred on purpose. Decide them before changing the
   need ~43.8 GW instead of 40.9 GW (~7% more), so OSeMOSYS results shift: a modeling decision. Open: whether tz-osemosys accepts a
   reserve factor per year; if not, scale the demand profile instead. The alternative is to leave both as they are and keep 1.45 as the
   documented link.
+
+## Deferred work (parameter unification)
+
+Left out of the channel / sector unification on purpose (steps above), each with the reason and what it would take. None blocks anything.
+
+1. **Plan rules as a trajectory on the channel, plus the key rename.** Today `SupplyScenario.planParams` holds the rules by group; a rule
+   slider writes the channel's whole curve into `source.capacity`, and `ruleMatches` guesses whether it was edited by hand. The two fuel
+   mix rules are keyed `cleanFuels` / `hydrogen`, while the bands (and sources) they drive are `importClean` / `hydrogenImport`
+   (`fuelShares` in `model/carriers.ts` bridges them). The idea: a `rule` on the source, attached or detached explicitly by an edit, and
+   the fuel shares on the two import sources. *Cost:* a saved-file format change (`planParams` leaves the scenario), about 20 files in both
+   engines, compatibility for saved files and persisted state, new goldens. *Gain:* replaces a heuristic and removes one mapping. Do it only
+   together with another reason to change the scenario format.
+2. **One key, two meanings.** `importFossil` / `importClean` / `hydrogenImport` are both power technologies and the final-use fuel bands;
+   the UI patches it with a "(חשמל)" label suffix (`sourceLabel` in `PlanSupplyColumn`), and `he.scenarioPlan.sources` repeats names that
+   the catalogue and the scenario already hold. Fix: an explicit carrier on the channel; do it with item 1.
+3. **Scores and priority options are not in scenario files.** `priorityStore` (localStorage) holds the edited trilemma scores, weights and
+   options, so the server and exported files never see them. Option: store scores as per-scenario overrides of the catalogue's `trilemma`.
+4. **Compact scenario files.** Presets and saved files still carry fully resolved sources (the catalogue's `defaults` merged in). Storing
+   only the differences would shrink them and allow "reset this field to the default", but both engines would resolve on load and save.
+5. **Demand side.** (a) One carrier shape per sector: electricity has `baseEnergy` / `growthRate` / `curve`, fuels and gas share
+   `nonElectric.growthRate`, and a yearly `series` changes what `growthRate` means. (b) Sub-sector shares exist in both `catalog.json` and the
+   scenario, and the heat sectors' `split` is applied once into the presets. (c) Measures are global only, with no per-sector override.
+   (d) `electrifyOffset` (2.5) duplicates the transport fuels efficiency (0.4) in `energySystem.json`; it matters only for a sector
+   without a series, and no preset has one. All need a demand schema change in both engines.
+6. **Caps.** Clearing a cap in the priority table returns to the catalogue's sample `potentialGW`, so a channel that has one cannot be set
+   to "no cap". The presets also build more than some potentials (fusion about 5 GW against 2 GW). Decide whether a potential is a
+   physical limit (then the presets and auto-fill should respect it) or only a priority-tool default.
+7. **One-time effect.** Caps and start years edited in the priority tab before they moved onto the sources were not migrated; those local
+   edits are ignored now (scores are kept).

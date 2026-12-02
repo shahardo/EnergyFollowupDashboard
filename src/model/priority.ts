@@ -85,7 +85,7 @@ export interface IdealOptions {
   retireBelow: number;
   /** השנה שבה הצי הקיים של ערוץ שמושבת מוקדם מגיע לאפס. */
   retireByYear: number;
-  /** תקרת ההספק הכולל לכל ערוץ (W); null או חסר = בלי תקרה. גובר על maxPower של התרחיש (ראו capsOf). */
+  /** Cap on each channel's total power (W); null or missing = none. Replaces the scenario's own maxPower (see capsOf). */
   maxPower: Record<string, number | null>;
   /** טווח שנות ההתחלה לכל ערוץ (רק בנייה חדשה; הצי הקיים לא מושפע). ערוץ שלא מופיע: בלי מגבלה. */
   startYears?: Record<string, StartYearRange>;

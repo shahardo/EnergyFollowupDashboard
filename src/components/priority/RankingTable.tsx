@@ -32,8 +32,8 @@ const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 const numOrNull = (v: string | number): number | null => (v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
- * טבלת הדירוג: שורה לכל ערוץ, לפי הציון. הציונים והיישימות ניתנים לעריכה (נשמרים בחנות התעדוף), והתקרה ושנות ההתחלה
- * נכתבות למקור בתרחיש ההיצע הפעיל;
+ * The ranking table: one row per channel, by merit. The scores and feasibility are editable (saved in the priority
+ * store); the cap and the start years are written to the source in the active supply scenario;
  * בצד: הצי הקיים, ההספק בשנת האופק בעקומה האידאלית, ומצב הערוץ (נבנה / מושבת מוקדם / מתחת לסף).
  */
 export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, baseYear, horizonYear }: Props) {
