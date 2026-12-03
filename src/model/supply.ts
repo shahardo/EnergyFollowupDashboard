@@ -1,5 +1,5 @@
 import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
-import { roundPower } from './math';
+import { pchip, roundPower } from './math';
 import { energyOf } from './units';
 
 /** הייצור של מקור אחד בשנה אחת: הספק מותקן (W), אנרגיה (J) והספק יציב (W). */
@@ -62,6 +62,32 @@ export function computeSupply(scenario: SupplyScenario, years: number[]): Supply
 export function setCapacityAt(points: CapacityPoint[], year: number, power: number): CapacityPoint[] {
   const exists = points.some((p) => p.year === year);
   const next = exists ? points.map((p) => (p.year === year ? { year, power } : p)) : [...points, { year, power }];
+  return next.sort((a, b) => a.year - b.year);
+}
+
+/**
+ * Sets the power (W) at one of the panel's visible years, and re-derives the anchors in between that the panel does not
+ * show (the yearly points of a rule curve): their values come from the monotone cubic (PCHIP) through the visible years'
+ * values (the edited one, and the others as they are now), so they never overshoot the visible values around them.
+ * Visible years that have an anchor, and anchors outside the visible range, keep their values; a hidden value is
+ * rounded to the power step. UI editing helper (the engines don't use it).
+ */
+export function setAnchorSmooth(
+  points: CapacityPoint[],
+  visibleYears: number[],
+  year: number,
+  power: number,
+): CapacityPoint[] {
+  const ys = visibleYears.map((y) => (y === year ? power : interpolateCapacity(points, y)));
+  const visible = new Set(visibleYears);
+  const first = visibleYears[0];
+  const last = visibleYears[visibleYears.length - 1];
+  const next = points.map((p) => {
+    if (p.year === year) return { year, power };
+    if (visible.has(p.year) || p.year < first || p.year > last) return p;
+    return { year: p.year, power: roundPower(pchip(visibleYears, ys, p.year)) };
+  });
+  if (!points.some((p) => p.year === year)) next.push({ year, power });
   return next.sort((a, b) => a.year - b.year);
 }
 

@@ -1,10 +1,11 @@
-import { Divider, NumberInput, SegmentedControl, SimpleGrid, Stack, Text } from '@mantine/core';
+import { NumberInput, SegmentedControl, SimpleGrid, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { END_USE_CARRIERS, endUseDefaults, endUseValue, withEndUse } from '../../data/endUse';
 import type { EndUseSpec, SectorDemand } from '../../schema';
 import { round2 } from '../../model/math';
 import { fromPct, fromTWh, toPct, toTWh } from '../../model/units';
 import { numOr } from './inputs';
+import { ParamTabs, type ParamTab } from './ParamTabs';
 
 interface Props {
   sector: SectorDemand;
@@ -23,15 +24,17 @@ const END_USE_FIELDS = [
 ] as const satisfies readonly { field: keyof EndUseSpec; label: string; scale: number; step: number }[];
 
 /**
- * The sector's parameters behind its ⚙ gear: base value, curve, efficiency, load factor, sub-sector growth, and (for a
- * sector whose carrier mix the OSeMOSYS model chooses) its end-use technologies, which override the kind's defaults.
+ * The sector's parameters in the panel behind its three-dots button, in tabs: base value, curve, efficiency and load
+ * factor; sub-sector growth; and (for a sector whose carrier mix the OSeMOSYS model chooses) its end-use technologies,
+ * which override the kind's defaults. A tab shows only when the sector has something in it.
  */
 export function SectorDetails({ sector, baseYear, horizonYear, onChange }: Props) {
   const t = he.demand;
   const midYear = sector.sMidYear ?? Math.round((baseYear + horizonYear) / 2);
   const endUse = endUseDefaults(sector.key);
-  return (
-    <Stack gap="xs" py="xs">
+  const subSectors = sector.subSectors?.length ? sector.subSectors : undefined;
+  const generalTab = (
+    <Stack gap="xs">
       {sector.series && (
         <Text size="xs" c="dimmed">
           {he.workbook.seriesNote}
@@ -91,78 +94,87 @@ export function SectorDetails({ sector, baseYear, horizonYear, onChange }: Props
         value={sector.loadFactor}
         onChange={(v) => onChange({ loadFactor: Math.min(1, Math.max(0.05, numOr(v, sector.loadFactor))) })}
       />
-      {sector.subSectors?.length ? (
-        <div>
-          <Text size="xs" fw={500} mb={2}>
-            {t.subSectors}
-          </Text>
-          <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
-            {sector.subSectors.map((sub) => (
-              <NumberInput
-                key={sub.key}
-                size="xs"
-                label={sub.label}
-                description={t.subShare(`${Math.round(sub.elecShare * 100)}%`)}
-                aria-label={t.subGrowthThumb(sub.label)}
-                step={0.5}
-                decimalScale={2}
-                placeholder={String(round2(toPct(sector.growthRate)))}
-                value={sub.growthRate === undefined ? '' : round2(toPct(sub.growthRate))}
-                onChange={(v) =>
-                  onChange({
-                    subSectors: sector.subSectors!.map((x) =>
-                      x.key === sub.key
-                        ? { ...x, growthRate: v === '' ? undefined : fromPct(numOr(v, toPct(sector.growthRate))) }
-                        : x,
-                    ),
-                  })
-                }
-              />
-            ))}
-          </SimpleGrid>
-        </div>
-      ) : null}
-      {endUse && (
-        <>
-          <Divider label={t.endUse} labelPosition="right" mt={4} />
-          {END_USE_CARRIERS.map((carrier) => (
-            <div key={carrier}>
-              <Text size="xs" fw={500} mb={2}>
-                {he.plan.carriers[carrier]}
-              </Text>
-              <SimpleGrid cols={3} spacing="xs" verticalSpacing={4}>
-                {END_USE_FIELDS.map(({ field, label, scale, step }) => {
-                  const own = sector.endUse?.[carrier]?.[field];
-                  const def = endUse[carrier][field];
-                  const integer = field === 'operatingLife';
-                  return (
-                    <NumberInput
-                      key={field}
-                      size="xs"
-                      label={label}
-                      min={0}
-                      step={step}
-                      decimalScale={integer ? 0 : 3}
-                      placeholder={def === undefined ? '' : String(Number((def * scale).toPrecision(6)))}
-                      value={own === undefined ? '' : Number((own * scale).toPrecision(6))}
-                      onChange={(v) =>
-                        onChange({
-                          endUse: withEndUse(
-                            sector.endUse,
-                            carrier,
-                            field,
-                            typeof v === 'number' ? endUseValue(field, v / scale) : undefined,
-                          ),
-                        })
-                      }
-                    />
-                  );
-                })}
-              </SimpleGrid>
-            </div>
-          ))}
-        </>
-      )}
     </Stack>
   );
+
+  const subSectorsTab = subSectors && (
+    <Stack gap="xs">
+      <Text size="xs" fw={500}>
+        {t.subSectors}
+      </Text>
+      <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
+        {subSectors.map((sub) => (
+          <NumberInput
+            key={sub.key}
+            size="xs"
+            label={sub.label}
+            description={t.subShare(`${Math.round(sub.elecShare * 100)}%`)}
+            aria-label={t.subGrowthThumb(sub.label)}
+            step={0.5}
+            decimalScale={2}
+            placeholder={String(round2(toPct(sector.growthRate)))}
+            value={sub.growthRate === undefined ? '' : round2(toPct(sub.growthRate))}
+            onChange={(v) =>
+              onChange({
+                subSectors: subSectors.map((x) =>
+                  x.key === sub.key
+                    ? { ...x, growthRate: v === '' ? undefined : fromPct(numOr(v, toPct(sector.growthRate))) }
+                    : x,
+                ),
+              })
+            }
+          />
+        ))}
+      </SimpleGrid>
+    </Stack>
+  );
+
+  const endUseTab = endUse && (
+    <Stack gap="xs">
+      <Text size="xs" c="dimmed">
+        {t.endUse}
+      </Text>
+      {END_USE_CARRIERS.map((carrier) => (
+        <div key={carrier}>
+          <Text size="xs" fw={500} mb={2}>
+            {he.plan.carriers[carrier]}
+          </Text>
+          <SimpleGrid cols={3} spacing="xs" verticalSpacing={4}>
+            {END_USE_FIELDS.map(({ field, label, scale, step }) => {
+              const own = sector.endUse?.[carrier]?.[field];
+              const def = endUse[carrier][field];
+              const integer = field === 'operatingLife';
+              return (
+                <NumberInput
+                  key={field}
+                  size="xs"
+                  label={label}
+                  min={0}
+                  step={step}
+                  decimalScale={integer ? 0 : 3}
+                  placeholder={def === undefined ? '' : String(Number((def * scale).toPrecision(6)))}
+                  value={own === undefined ? '' : Number((own * scale).toPrecision(6))}
+                  onChange={(v) =>
+                    onChange({
+                      endUse: withEndUse(
+                        sector.endUse,
+                        carrier,
+                        field,
+                        typeof v === 'number' ? endUseValue(field, v / scale) : undefined,
+                      ),
+                    })
+                  }
+                />
+              );
+            })}
+          </SimpleGrid>
+        </div>
+      ))}
+    </Stack>
+  );
+
+  const tabs: ParamTab[] = [{ value: 'general', label: t.tabs.general, content: generalTab }];
+  if (subSectors) tabs.push({ value: 'subSectors', label: t.tabs.subSectors, content: subSectorsTab });
+  if (endUse) tabs.push({ value: 'endUse', label: t.tabs.endUse, content: endUseTab });
+  return <ParamTabs tabs={tabs} />;
 }

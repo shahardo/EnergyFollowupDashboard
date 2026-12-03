@@ -27,12 +27,23 @@ interface Props {
    * false: סליידר רגיל מהמינימום (למשל אחוז הפחתה), עם פס מילוי בצבע.
    */
   centered?: boolean;
-  /** אם ניתן: כפתור גלגל שיניים שפותח את children. */
+  /** If given: a three-dots button that opens `children` in a light panel. */
   gear?: { open: boolean; onToggle: () => void; label: string };
   children?: ReactNode;
 }
 
-/** מצב גלגל השיניים של רשימת שורות: לכל היותר שורה אחת פתוחה. מחזיר את ה-gear של כל שורה. */
+/** Three dots: horizontal when the panel is closed, turned vertical (by CSS) while it is open. */
+function DotsIcon() {
+  return (
+    <svg className={classes.dots} width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <circle cx="2.5" cy="7" r="1.5" fill="currentColor" />
+      <circle cx="7" cy="7" r="1.5" fill="currentColor" />
+      <circle cx="11.5" cy="7" r="1.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** The open-panel state of a list of rows: at most one row is open. Returns each row's `gear` prop. */
 export function useSingleGear() {
   const [open, setOpen] = useState<string | null>(null);
   return (key: string, label: string) => ({
@@ -107,24 +118,25 @@ export function CenteredSlider({
           </div>
         )}
         {detail !== 'low' && (
-          <div>
+          <div className={classes.openerCell} data-open={gear?.open || undefined}>
             {gear && (
               <ActionIcon
-                variant={gear.open ? 'light' : 'subtle'}
-                color="gray"
+                className={classes.opener}
+                data-open={gear.open || undefined}
+                variant="transparent"
                 size="sm"
                 aria-label={gear.label}
                 aria-expanded={gear.open}
                 onClick={gear.onToggle}
               >
-                ⚙
+                <DotsIcon />
               </ActionIcon>
             )}
           </div>
         )}
         {gear && detail !== 'low' && (
-          <Collapse in={gear.open} className={classes.details}>
-            {children}
+          <Collapse in={gear.open} transitionDuration={250} className={classes.details}>
+            <div className={`${classes.panel} ${classes.joined}`}>{children}</div>
           </Collapse>
         )}
       </div>

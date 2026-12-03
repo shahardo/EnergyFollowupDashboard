@@ -1,0 +1,29 @@
+/* Panel colours, shared with CenteredSlider.module.css (.panel, .burger) */
+.list {
+  --panel-bg: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  --panel-line: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+.list::before {
+  border-color: var(--panel-line);
+}
+
+.tab {
+  flex: 0 0 auto;
+  padding: 5px 14px;
+  font-size: var(--mantine-font-size-xs);
+  white-space: nowrap;
+  border-color: transparent;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Active tab: outlined on three sides, open at the bottom so it joins the content below */
+.list .tab[data-active] {
+  background: var(--panel-bg);
+  border-color: var(--panel-line);
+  border-bottom-color: var(--panel-bg);
+  color: var(--mantine-color-text);
+  font-weight: 600;
+}

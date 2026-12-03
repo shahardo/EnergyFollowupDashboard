@@ -1,10 +1,12 @@
-import { ActionIcon, Button, Divider, Group, NumberInput, SimpleGrid, Slider, Stack, Text } from '@mantine/core';
+import { Group, NumberInput, SimpleGrid, Slider, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
+import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
 import { fromGW, fromPct, toGW, toPct } from '../../model/units';
-import type { CapacityPoint, SupplySource } from '../../schema';
+import type { SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { numOr } from './inputs';
+import { ParamTabs } from './ParamTabs';
 
 interface Props {
   source: SupplySource;
@@ -14,54 +16,36 @@ interface Props {
   onChange: (patch: Partial<SupplySource>) => void;
 }
 
-/** הטווח של סליידר נקודת עוגן (GW). */
+/** The range of an anchor-point slider (GW). */
 const MAX_GW = 60;
 
-/** המרות התצוגה של הנתונים הכלכליים: $/W ↔ $/kW, $/J ↔ $/MWh, kg/J ↔ g/kWh. */
+/** Display conversions of the economic data: $/W ↔ $/kW, $/J ↔ $/MWh, kg/J ↔ g/kWh. */
 const PER_KW = 1e3;
 const J_PER_MWH = 3.6e9;
 const G_PER_KWH = 3.6e9;
 
-const byYear = (points: CapacityPoint[]) => [...points].sort((a, b) => a.year - b.year);
-
-/** השנה הפנויה הראשונה מ-from (ואם אין, אחורה ממנה) בטווח, או null כשכל השנים תפוסות. */
-function freeYear(taken: Set<number>, from: number, minYear: number, maxYear: number): number | null {
-  for (let y = from; y <= maxYear; y++) if (!taken.has(y)) return y;
-  for (let y = from - 1; y >= minYear; y--) if (!taken.has(y)) return y;
-  return null;
-}
+/** The anchor-point years the panel offers: the base year and every 5 years up to the horizon (2025, 30, … 50). */
+const ANCHOR_STEP_YEARS = 5;
 
 /** The trilemma axes in the order of the priority table's columns. */
 const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 
 /**
- * The channel's parameters behind its ⚙ gear: anchor points, CF, credit, cap, retire year, start years, economics, and
- * the trilemma scores and feasibility (the same values the priority table edits).
+ * The channel's parameters in the panel behind its three-dots button, in tabs: installed-capacity anchor points, model
+ * parameters (CF, credit, cap, retire / start years), economics (also for OSeMOSYS), and the trilemma scores and
+ * feasibility (the same values the priority table edits).
  */
 export function SourceDetails({ source, color, minYear, maxYear, onChange }: Props) {
   const t = he.supply;
   const score = useScoreOf()(source.key);
   const setScore = usePriorityStore((s) => s.setScore);
   const anchors = source.capacity;
-  // בזמן הקלדת שנה הסדר לא משתנה (כדי שהשדה לא יקפוץ לשורה אחרת); ממיינים כשיוצאים מהשדה.
-  const setAnchors = (capacity: CapacityPoint[]) => onChange({ capacity });
-  const sortAnchors = () => {
-    const sorted = byYear(anchors);
-    if (sorted.some((p, i) => p !== anchors[i])) setAnchors(sorted);
-  };
-
-  const last = anchors.reduce<CapacityPoint | undefined>((a, p) => (!a || p.year > a.year ? p : a), undefined);
-  const nextYear = freeYear(
-    new Set(anchors.map((p) => p.year)),
-    clamp((last?.year ?? minYear) + 5, minYear, maxYear),
-    minYear,
-    maxYear,
+  const anchorYears = Array.from(
+    { length: Math.floor((maxYear - minYear) / ANCHOR_STEP_YEARS) + 1 },
+    (_, i) => minYear + i * ANCHOR_STEP_YEARS,
   );
-  const addAnchor = () => {
-    if (nextYear !== null) setAnchors(byYear([...anchors, { year: nextYear, power: last?.power ?? 0 }]));
-  };
 
-  /** שדה כלכלי: מוצג ביחידת התצוגה (ערך SI × scale), ונשמר ב-SI. ריק = לא מוגדר. */
+  /** An economic field: shown in the display unit (SI value × scale) and stored in SI. Empty = not set. */
   const econ = (
     field:
       | 'capitalCost'
@@ -94,64 +78,50 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
     );
   };
 
-  return (
-    <Stack gap="xs" py="xs">
+  const anchorsTab = (
+    <Stack gap="xs">
       <Text size="xs" fw={500}>
         {t.anchors}
       </Text>
-      {anchors.map((a, i) => (
-        <Group key={i} gap="xs" wrap="nowrap" align="center">
-          <NumberInput
-            size="xs"
-            w={76}
-            aria-label={t.year}
-            min={minYear}
-            max={maxYear}
-            value={a.year}
-            onChange={(v) =>
-              setAnchors(
-                anchors.map((p, j) =>
-                  j === i ? { ...p, year: Math.round(clamp(numOr(v, p.year), minYear, maxYear)) } : p,
-                ),
-              )
-            }
-            onBlur={sortAnchors}
-          />
-          <Slider
-            style={{ flex: 1 }}
-            thumbLabel={`${source.label} ${a.year} GW`}
-            min={0}
-            max={MAX_GW}
-            step={0.1}
-            value={toGW(a.power)}
-            color={color}
-            label={(v) => `${v} GW`}
-            onChange={(gw) => setAnchors(anchors.map((p, j) => (j === i ? { ...p, power: fromGW(gw) } : p)))}
-          />
-          <Text size="xs" w={52} ta="end" style={{ direction: 'ltr' }}>
-            {toGW(a.power).toFixed(1)} GW
-          </Text>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={t.removeAnchor}
-            disabled={anchors.length <= 1}
-            onClick={() => setAnchors(anchors.filter((_, j) => j !== i))}
-          >
-            ✕
-          </ActionIcon>
-        </Group>
-      ))}
-      <Button
-        size="compact-xs"
-        variant="light"
-        onClick={addAnchor}
-        disabled={nextYear === null}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        + {t.addAnchor}
-      </Button>
+      <Text size="xs" c="dimmed">
+        {t.anchorsNote}
+      </Text>
+      {anchorYears.map((year) => {
+        const power = interpolateCapacity(anchors, year);
+        const isAnchor = anchors.some((p) => p.year === year);
+        return (
+          <Group key={year} gap="xs" wrap="nowrap" align="center">
+            <Text size="xs" fw={500} w={40} style={{ direction: 'ltr', fontVariantNumeric: 'tabular-nums' }}>
+              {year}
+            </Text>
+            <Slider
+              style={{ flex: 1 }}
+              thumbLabel={`${source.label} ${year} GW`}
+              min={0}
+              max={MAX_GW}
+              step={0.1}
+              value={Math.min(MAX_GW, toGW(power))}
+              color={color}
+              label={(v) => `${v} GW`}
+              onChange={(gw) => onChange({ capacity: setAnchorSmooth(anchors, anchorYears, year, fromGW(gw)) })}
+            />
+            <Text
+              size="xs"
+              w={52}
+              ta="end"
+              c={isAnchor ? undefined : 'dimmed'}
+              style={{ direction: 'ltr', fontVariantNumeric: 'tabular-nums' }}
+            >
+              {toGW(power).toFixed(1)} GW
+            </Text>
+          </Group>
+        );
+      })}
+    </Stack>
+  );
+
+  const modelTab = (
+    <Stack gap="xs">
       <Group grow gap="xs">
         <NumberInput
           size="xs"
@@ -184,16 +154,27 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         value={source.maxPower === undefined ? '' : toGW(source.maxPower)}
         onChange={(v) => onChange({ maxPower: typeof v === 'number' ? fromGW(Math.max(0, v)) : undefined })}
       />
-      <NumberInput
-        size="xs"
-        label={t.retireYear}
-        min={minYear}
-        max={2100}
-        allowDecimal={false}
-        value={source.retireYear ?? ''}
-        onChange={(v) => onChange({ retireYear: typeof v === 'number' ? Math.round(v) : undefined })}
-      />
-      <Divider label={t.economics} labelPosition="right" mt={4} />
+      <SimpleGrid cols={3} spacing="xs" verticalSpacing={4}>
+        <NumberInput
+          size="xs"
+          label={t.retireYear}
+          min={minYear}
+          max={2100}
+          allowDecimal={false}
+          value={source.retireYear ?? ''}
+          onChange={(v) => onChange({ retireYear: typeof v === 'number' ? Math.round(v) : undefined })}
+        />
+        {econ('earliestYear', t.earliestYear, 1, 1)}
+        {econ('realisticYear', t.realisticYear, 1, 1)}
+      </SimpleGrid>
+    </Stack>
+  );
+
+  const economicsTab = (
+    <Stack gap="xs">
+      <Text size="xs" c="dimmed">
+        {t.economics}
+      </Text>
       <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
         {econ('capitalCost', t.capitalCost, PER_KW, 10)}
         {econ('fixedCost', t.fixedCost, PER_KW, 1)}
@@ -201,15 +182,20 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         {econ('operatingLife', t.operatingLife, 1, 1)}
         {source.inputFuel !== undefined && econ('efficiency', t.efficiency, 100, 1)}
         {econ('emissionFactor', t.emissionFactor, G_PER_KWH, 1)}
-        {econ('earliestYear', t.earliestYear, 1, 1)}
-        {econ('realisticYear', t.realisticYear, 1, 1)}
       </SimpleGrid>
       {source.inputFuel && (
         <Text size="xs" c="dimmed">
           {t.inputFuel(source.inputFuel)}
         </Text>
       )}
-      <Divider label={t.trilemma} labelPosition="right" mt={4} />
+    </Stack>
+  );
+
+  const trilemmaTab = (
+    <Stack gap="xs">
+      <Text size="xs" c="dimmed">
+        {t.trilemma}
+      </Text>
       <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
         {SCORE_AXES.map((a) => (
           <NumberInput
@@ -238,5 +224,16 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         />
       </SimpleGrid>
     </Stack>
+  );
+
+  return (
+    <ParamTabs
+      tabs={[
+        { value: 'anchors', label: t.tabs.anchors, content: anchorsTab },
+        { value: 'model', label: t.tabs.model, content: modelTab },
+        { value: 'economics', label: t.tabs.economics, content: economicsTab },
+        { value: 'trilemma', label: t.tabs.trilemma, content: trilemmaTab },
+      ]}
+    />
   );
 }
