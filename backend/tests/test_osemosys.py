@@ -228,6 +228,23 @@ def test_new_build_per_year_is_capped():
     assert use and all(max(t["capacity_additional_max"].values()) < 1e5 for t in use)
 
 
+def test_end_use_fleets_run_at_their_average_yearly_use():
+    """Switching end-use fleets may run at full capacity in a timeslice, but over a year at most capacityFactor, so an
+    existing fleet (gas boilers) can't take over another carrier's share without new build."""
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    use = [t for tid, t in techs(build_model_dict(d, s, "free")).items() if tid.startswith("USE_")]
+    switching = [t for t in use if "residual_capacity" in t]
+    assert switching
+    for t in switching:
+        commodity, tag = t["id"][4:].rsplit("_", 1)
+        kind = next(v["kind"] for v in sector_commodities().values() if v["commodity"] == commodity)
+        carrier = {"ELEC": "electricity", "FUEL": "fuels", "GAS": "gas"}[tag]
+        cf = energy_system()["endUse"][kind][carrier].get("capacityFactor", 1.0)
+        assert t.get("availability_factor", 1.0) == pytest.approx(cf), t["id"]
+    # fixed kinds hold every carrier at the dashboard's value and need no limit
+    assert all("availability_factor" not in t for t in use if "residual_capacity" not in t)
+
+
 def test_history_years_hold_the_dashboard():
     """Up to historyUntil every enabled source's capacity is the dashboard's and the carrier split is held."""
     d, s = demand_preset("medium"), supply_preset("medium", "declared")

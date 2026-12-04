@@ -9,6 +9,8 @@ dependencies = [
   "pandas<3",
   "pyyaml",
   "fastapi",
+  # 1.46 made get_logger's arguments keyword-only, which breaks FastAPI's telemetry (TypeError on every request)
+  "opentelemetry-api<1.46",
   "uvicorn[standard]",
   "tz-osemosys==0.4.1",
   "highspy==1.14.0",

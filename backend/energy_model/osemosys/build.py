@@ -238,8 +238,12 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
                 t["activity_annual_min"] = {str(y): values.get(y, 0.0) * eff / J_PER_PJ for y in years}
             else:
                 t.update(_economics(spec))
-                # הצי נמדד לפי השימוש השנתי הממוצע (capacityFactor), אבל בכל פרק זמן הוא יכול לפעול במלואו
+                # The fleet is sized by its average yearly use (capacityFactor). In any one timeslice it may run at full
+                # capacity (to cover the peak), but over the year at most capacityFactor: a boiler serves only its own
+                # building, so the existing gas boilers can't take over heat from the oil boilers without new build.
                 cf = spec.get("capacityFactor", 1.0)
+                if cf < 1:
+                    t["availability_factor"] = cf
                 life = spec.get("operatingLife") or 1
                 fleet = values.get(base, 0.0) * eff / (cf * SECONDS_PER_YEAR) / W_PER_GW
                 t["residual_capacity"] = {str(y): fleet * max(0.0, 1 - (y - base) / life) for y in years}
