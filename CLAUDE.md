@@ -515,7 +515,10 @@ and at most `energySystem.maxAnnualBuild[key]` W per year after it (sample value
 (2026) are held at the dashboard: every enabled source's capacity = its curve and every switching end-use technology's
 activity = the scenario's carrier split; the planning reserve is 0 through them and then ramps from 1 to `reserveMargin`
 over `reserveMarginRampYears` (5), since build is capped. Switching end-use fleets add at most `maxAnnualSwitch` (per kind)
-× the fleet their peak useful demand needs per year (≈ stock turnover), so the mix can't flip within a year;
+× the fleet their peak useful demand needs per year (≈ stock turnover), so the mix can't flip within a year, and each
+runs at most its `capacityFactor` over a year (OSeMOSYS `availability_factor`; full capacity within a timeslice, for the
+peak), so an existing fleet sized for the peak (gas boilers at 0.3) can't triple its yearly use and take another carrier's
+share without new build;
 disabled sources can't be built; `capped` adds `maxPower` as `capacity_gross_max`; `follow` puts the dashboard curve in
 `capacity_gross_min` (the base year stays the fleet; a curve that rises before `earliestYear` moves that limit back). **Fuels:** `IMP_<commodity>` imports priced per J (some from an
 earliest year); the end-use `Fuels` carrier comes from `BLD_OilProducts` / `BLD_CleanFuel` / `BLD_Hydrogen` with combustion
