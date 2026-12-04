@@ -125,10 +125,10 @@ src/
     charts/hover.ts      stackBands, pickHovered (which band / line is under the pointer: bolds its tooltip row)
     charts/scale.ts      niceAxisMax (round axis top + interval), seriesMax (highest drawn point); sharedScale.ts: SharedScaleProvider +
                          useSharedScale (charts with the same unit inside one provider share the Y-axis top)
-    controls/            CenteredSlider (+ .module.css, useSingleGear: one open gear per list), inputs.tsx (numOr, ColorSquare),
+    controls/            CenteredSlider (+ .module.css, useSingleGear: one open panel per list; the row's ⋯ three-dots button (horizontal when closed, rotating to vertical when open), a light-gray rounded rectangle, opens a very light gray outlined panel with Collapse's gradual transition; while open the button is the panel's square corner tab, and the panel is pulled up 4px (`.details` margin-top) so its top outline lies under the button: no seam), ParamTabs (+ .module.css: the tabs of that panel, real outlined tabs on one line; a single tab means no tab bar), inputs.tsx (numOr, ColorSquare),
                          Disclosure (+ .module.css: a collapsible section behind a rotating-triangle handle),
                          Slider.module.css (global slider style),
-                         SectorDetails (gear content: base value, curve, efficiency, load factor, sub-sector growth and, for sectors whose carrier mix the model chooses, the end-use technologies per carrier), SourceDetails (gear content: anchors, CF, credit, cap, retire / start years, economics and the trilemma scores, i.e. every per-channel parameter), AutoFillPanel, ProjectEditor,
+                         SectorDetails (panel content, in tabs: ביקוש (base value, curve, efficiency, load factor), תתי-מגזרים (sub-sector growth) and, for sectors whose carrier mix the model chooses, שימוש סופי (the end-use technologies per carrier); tabs with nothing in them are left out), SourceDetails (panel content, in four tabs: הספק (the installed GW at 2025, 30, … 50: a fixed row per 5-year year, `setAnchorSmooth` on edit: sets that year and re-derives the stored anchors between the visible years by a monotone cubic (PCHIP, `pchip` in math.ts: no overshoot) through the six values (UI helper, not in the Python engine); dimmed when interpolated; no add / remove), פרמטר (CF, credit, cap, retire / start years), כלכלה (economics, also for OSeMOSYS) and טרילמה (scores and feasibility): every per-channel parameter), AutoFillPanel, ProjectEditor,
                          GroupCell (+ .module.css: a group row (half width, `HalfRow`) with its items indented below in two columns; SummaryRow: a row without
                          a slider); GroupLevelControl (a panel's collapse-all / expand-all dots), DetailDot;
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
@@ -575,7 +575,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   result (TWh in the horizon year) shows at the side. Sector rows control growth %, source rows the
   installed GW in the horizon year (`scaleCapacityFrom`: every anchor from 2030 to the horizon scales by the same
   factor, so 2030 and 2050 move proportionally; earlier points stay; a 2030 point is added if missing). Reduction sliders (`centered={false}`) start at 0.
-  Detailed parameters (anchor years, CF, credit, curve, LF…) are hidden behind the ⚙ gear.
+  Detailed parameters (anchor years, CF, credit, curve, LF…) are hidden behind the ⋯ three-dots button, in a tabbed panel.
 - In RTL, the left arrow key increases a slider value (min is on the right).
 - Zustand selectors must return stable values (state fields or store actions). A selector that
   builds a new function or object each call causes an infinite render loop (React error #185).

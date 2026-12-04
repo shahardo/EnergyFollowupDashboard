@@ -1,4 +1,4 @@
-/* שורה: שם | ציר עם ידית | ערך בצד | גלגל שיניים */
+/* Row: name | axis with thumb | side value | three-dots button */
 .row {
   display: grid;
   grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 5.5rem 1.75rem;
@@ -87,4 +87,75 @@
 
 .details {
   grid-column: 1 / -1;
+  /* the 2px row gap plus 2px, so the panel's top outline sits under the open button (which is above it, z-index 1) */
+  margin-top: -4px;
+}
+
+/* The button's grid cell: when open, the button drops to the cell's bottom edge, against the panel */
+.openerCell {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.openerCell[data-open] {
+  align-items: flex-end;
+}
+
+/* The three-dots button: three dots in a very light gray rounded rectangle */
+.opener {
+  --panel-bg: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  --panel-line: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  position: relative;
+  width: 1.75rem;
+  height: 1.375rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--mantine-color-gray-7);
+  background: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+  transition: background-color 150ms ease;
+}
+
+.opener:hover {
+  background: light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+}
+
+/* Open: the button becomes the corner tab of the panel below it, with the same fill and outline */
+.opener[data-open] {
+  z-index: 1;
+  background: var(--panel-bg);
+  border-color: var(--panel-line);
+  border-bottom-color: transparent;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* ...while the panel is pulled up (see .details) so its top outline lies under the button's body: no seam */
+
+/* The parameter panel (Collapse animates its height): very light gray, outlined */
+.panel {
+  padding: 8px 12px 12px;
+  border-radius: 8px;
+  background: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+/* The opener sits at the row's inline-end, so the panel's corner under it is square */
+.panel.joined {
+  border-start-end-radius: 0;
+}
+
+/* The dots turn from horizontal to vertical when the panel opens */
+.dots {
+  transition: transform 250ms ease;
+}
+
+.opener[data-open] .dots {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots {
+    transition: none;
+  }
 }
