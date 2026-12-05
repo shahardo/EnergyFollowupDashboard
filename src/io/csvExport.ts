@@ -91,8 +91,16 @@ export function demandCsv(points: DemandPoint[], measured: MeasuredTotal[], sect
 }
 
 /** Supply table: one row per year, one column per source, then the gap, coverage and renewable share (TWh, GW, %). */
-export function supplyCsv(gap: GapPoint[], points: SupplyPoint[], sources: SupplySource[]): string {
+export function supplyCsv(
+  gap: GapPoint[],
+  points: SupplyPoint[],
+  sources: SupplySource[],
+  /** Optional fuel and direct-gas bands (final energy), appended as TWh columns after the electricity columns. */
+  fuels?: { points: SupplyPoint[]; label: (key: string) => string },
+): string {
   const twh = new Map(points.map((p) => [`${p.year}|${p.source}`, toTWh(p.energy)]));
+  const fuelKeys = fuels ? [...new Set(fuels.points.map((p) => p.source))] : [];
+  const fuelTwh = new Map((fuels?.points ?? []).map((p) => [`${p.year}|${p.source}`, toTWh(p.energy)]));
   const header = [
     'שנה',
     ...sources.map((s) => `${s.label} (TWh)`),
@@ -104,6 +112,7 @@ export function supplyCsv(gap: GapPoint[], points: SupplyPoint[], sources: Suppl
     'ביקוש שיא (GW)',
     'פער שיא (GW)',
     'מתחדשות (%)',
+    ...fuelKeys.map((k) => `${fuels!.label(k)} (TWh)`),
   ];
   const rows = gap.map((g) => [
     g.year,
@@ -116,6 +125,7 @@ export function supplyCsv(gap: GapPoint[], points: SupplyPoint[], sources: Suppl
     toGW(g.peakDemand),
     toGW(g.peakGap),
     toPct(g.renewableShare),
+    ...fuelKeys.map((k) => fuelTwh.get(`${g.year}|${k}`) ?? 0),
   ]);
   return toCsv([header, ...rows]);
 }

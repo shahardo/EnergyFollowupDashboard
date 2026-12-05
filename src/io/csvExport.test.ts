@@ -29,6 +29,16 @@ describe('csv', () => {
     const s = supplyCsv(computeGap(totals, sp, baselineSupply), sp, baselineSupply.sources).split('\r\n');
     expect(s[0]).toContain('"סה""כ היצע (TWh)"');
     expect(s).toHaveLength(26 + 2);
+
+    // Fuel and direct-gas bands are appended as extra TWh columns.
+    const fuels = [{ year: 2025, source: 'gasDirect', power: 0, energy: 3.6e15, firmPower: 0 }];
+    const withFuels = supplyCsv(computeGap(totals, sp, baselineSupply), sp, baselineSupply.sources, {
+      points: fuels,
+      label: (k) => `L-${k}`,
+    }).split('\r\n');
+    expect(withFuels[0].endsWith(',L-gasDirect (TWh)')).toBe(true);
+    expect(withFuels[1].endsWith(',1')).toBe(true);
+    expect(withFuels[2].endsWith(',0')).toBe(true);
   });
   it('builds a tasks table', () => {
     const rows = projectsCsv(baselineProjects.projects, baselineProjects.asOf, (k) => k).split('\r\n');

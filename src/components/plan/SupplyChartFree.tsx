@@ -8,7 +8,7 @@ import { flattenGroups } from '../../model/groups';
 import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
 import { computeSupply } from '../../model/supply';
 import { toGW } from '../../model/units';
-import { useNonElectric } from '../../store/usePlanSeries';
+import { useNonElectric, usePlanSupply } from '../../store/usePlanSeries';
 import { useCompareStore } from '../../store/compareStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useSeries } from '../../store/useSeries';
@@ -49,11 +49,13 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
   const demand = useDemandStore((s) => s.scenario);
   const planParams = planParamsOf(scenario);
   const nePoints = useNonElectric();
+  const storedPlan = usePlanSupply();
   // In toe and emissions modes: the non-electric demand (shown in the demand chart) is supplied by the clean-fuel, hydrogen
   // and fossil imports (fuels, by the fuel mix) and by natural gas (direct gas, a band of its own as in the limited mode).
   const nonElecFuel = useMemo(() => {
     const byKey = new Map<string, number[]>();
-    if (units !== 'toe' && units !== 'co2') return byKey;
+    // Like the limited mode: TWh and GW show electricity only; fuels and direct gas go in the other modes (BCM: the gas).
+    if (units === 'twh' || isPowerUnits(units)) return byKey;
     const m = measureNonElectric(demand, nePoints, years);
     const pts = fuelSupplyPoints(
       m.fuels.map((f) => ({ year: f.year, energy: f.netEnergy })),
@@ -129,7 +131,12 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
         title={title}
         titleControls={titleControls}
         fileStem={`${scenario.name}-supply`}
-        csv={() => supplyCsv(gap, supplyPoints, scenario.sources)}
+        csv={() =>
+          supplyCsv(gap, supplyPoints, scenario.sources, {
+            points: storedPlan.fuels,
+            label: (key) => he.scenarioPlan.sources[key] ?? key,
+          })
+        }
         toPng={() => chartRef.current?.toPng() ?? null}
         compareName={compareScenario?.name}
         controls={controls}
