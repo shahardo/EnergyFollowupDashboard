@@ -5,6 +5,7 @@ import { supplyCsv } from '../../io/csvExport';
 import { FUEL_KEYS, fuelSupplyPoints, measureNonElectric } from '../../model/carriers';
 import { factorsOf } from '../../model/fuel';
 import { flattenGroups } from '../../model/groups';
+import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
 import { computeSupply } from '../../model/supply';
 import { toGW } from '../../model/units';
 import { useNonElectric } from '../../store/usePlanSeries';
@@ -15,7 +16,7 @@ import { useSupplyStore } from '../../store/supplyStore';
 import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
-import { colorFor, shadesOf, sourceColors } from '../charts/palette';
+import { carrierColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
 import { EnergyUnitSelect } from '../charts/EnergyUnitSelect';
 import { StackedAreaChart } from '../charts/StackedAreaChart';
 import { sourceCategoryGroups, supplyCarrierGroups } from './supplyGroups';
@@ -48,13 +49,14 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
   const demand = useDemandStore((s) => s.scenario);
   const planParams = planParamsOf(scenario);
   const nePoints = useNonElectric();
-  // In toe and emissions modes: non-electric fuel demand (shown in the demand chart) is supplied by clean-fuel, hydrogen and fossil imports.
+  // In toe and emissions modes: the non-electric demand (shown in the demand chart) is supplied by the clean-fuel, hydrogen
+  // and fossil imports (fuels, by the fuel mix) and by natural gas (direct gas, a band of its own as in the limited mode).
   const nonElecFuel = useMemo(() => {
     const byKey = new Map<string, number[]>();
     if (units !== 'toe' && units !== 'co2') return byKey;
     const m = measureNonElectric(demand, nePoints, years);
     const pts = fuelSupplyPoints(
-      m.fuels.map((f, i) => ({ year: f.year, energy: f.netEnergy + m.gas[i].netEnergy })),
+      m.fuels.map((f) => ({ year: f.year, energy: f.netEnergy })),
       planParams,
       demand.horizonYear,
     );
@@ -64,6 +66,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
         pts.filter((p) => p.source === key).map((p) => fuelValue(units, key, p.energy, energyUnit)),
       );
     }
+    byKey.set(GAS_DIRECT_KEY, m.gas.map((g) => fuelValue(units, GAS_DIRECT_KEY, g.netEnergy, energyUnit)));
     return byKey;
   }, [units, demand, nePoints, years, planParams, energyUnit]);
   // The demand line (J) is converted to the display unit by each year's supply mix.
@@ -75,29 +78,28 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
   const stacked = useMemo(() => {
     const power = (s: (typeof scenario.sources)[number]) =>
       supplyPoints.filter((p) => p.source === s.key).map((p) => (s.enabled ? valueOf(p) : 0));
-    if (supplyView === 'carriers') {
-      const electric = scenario.sources.filter((s) => s.enabled).map((s) => ({ key: s.key, name: s.label, values: power(s) }));
-      const fuels = FUEL_KEYS.map((k) => ({ key: k, name: he.scenarioPlan.sources[k] ?? k, values: nonElecFuel.get(k) ?? [] }));
-      return flattenGroups(supplyCarrierGroups(electric, fuels), expandedSet, shadesOf);
-    }
+    // A source that is also a fuel band (fossil import…) is named "(electricity)" here, like in the limited mode.
+    const nameOf = (s: (typeof scenario.sources)[number]) =>
+      (FUEL_KEYS as readonly string[]).includes(s.key) ? he.scenarioPlan.powerLabel(s.label) : s.label;
+    const fuelBand = (key: string) => ({ key, name: he.scenarioPlan.sources[key] ?? key, values: nonElecFuel.get(key) ?? [] });
+    const fuels = FUEL_KEYS.map(fuelBand);
+    const gas = [fuelBand(GAS_DIRECT_KEY)];
+    // In BCM mode only gas sources go into the electricity stack.
     const bands = scenario.sources
-      // In BCM mode only gas sources go into the stack; a fuel source with non-electric fuels goes in even when disabled for power.
-      .filter(
-        (s) =>
-          (s.enabled && (units !== 'bcm' || factors(s.key).burnsGas)) ||
-          (nonElecFuel.get(s.key)?.some((v) => v > 0) ?? false),
-      )
-      .map((s) => {
-        const fuel = nonElecFuel.get(s.key);
-        const pw = power(s);
-        return {
-          key: s.key,
-          name: s.label,
-          color: colorFor(sourceColors, s.key, scenario.sources.indexOf(s)),
-          values: fuel ? pw.map((v, i) => v + fuel[i]) : pw,
-        };
-      });
-    return flattenGroups(sourceCategoryGroups(bands), expandedSet, shadesOf);
+      .filter((s) => s.enabled && (units !== 'bcm' || factors(s.key).burnsGas))
+      .map((s) => ({
+        key: s.key,
+        name: nameOf(s),
+        color: colorFor(sourceColors, s.key, scenario.sources.indexOf(s)),
+        values: power(s),
+      }));
+    if (supplyView === 'carriers') return flattenGroups(supplyCarrierGroups(bands, fuels, gas), expandedSet, shadesOf);
+    const groups = [
+      ...sourceCategoryGroups(bands),
+      { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels, children: fuels },
+      { key: `src:${GAS_DIRECT_KEY}`, name: he.scenarioPlan.sources[GAS_DIRECT_KEY], color: sourceColors.gasDirect, children: gas },
+    ];
+    return flattenGroups(groups, expandedSet, shadesOf);
   }, [scenario, supplyPoints, valueOf, units, nonElecFuel, factors, supplyView, expandedSet]);
   // The gap isn't colored: it stays white, between the top of the stack and the demand line.
   const line = useMemo(
