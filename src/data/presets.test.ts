@@ -75,6 +75,17 @@ describe('scenario presets', () => {
       for (const p of SUPPLY_PRESETS)
         for (const k of PLAN_RULE_KEYS) expect(ruleMatches(supplyPresets[d][p], k, 2025, 2050), `${d}/${p}/${k}`).toBe(true);
   });
+  it('the demand-limited gas of an unedited preset is its stored gas (toggling the mode changes no band)', () => {
+    for (const d of DEMAND_PRESETS)
+      for (const p of SUPPLY_PRESETS) {
+        const s = supplyPresets[d][p];
+        const filled = fillGas(s, net(d), { historyUntil: HISTORY_UNTIL }).scenario;
+        const power = (x: typeof s) => yearRange(2025, 2050).map((y) => interpolateCapacity(x.sources.find((q) => q.key === 'gas')!.capacity, y));
+        const a = power(filled);
+        const b = power(s);
+        a.forEach((v, i) => expect(Math.abs(v - b[i]), `${d}/${p} ${2025 + i}`).toBeLessThan(1));
+      }
+  });
   it('no preset goes over a source maxPower', () => {
     for (const d of DEMAND_PRESETS)
       for (const p of SUPPLY_PRESETS)

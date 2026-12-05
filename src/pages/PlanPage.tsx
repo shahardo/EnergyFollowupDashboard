@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { cumulativeGasBcm, gasFleet, peakGasFleet } from '../model/kpis';
+import { GAS_DIRECT_KEY } from '../model/scenarioPlan';
 import { toGW, toPct, toTWh } from '../model/units';
 import { Alert, Grid, SimpleGrid, Stack } from '@mantine/core';
 import { KpiCard } from '../components/layout/KpiCard';
@@ -6,12 +9,16 @@ import { DemandColumn } from '../components/plan/DemandColumn';
 import { SupplyColumn } from '../components/plan/SupplyColumn';
 import { he } from '../i18n/he';
 import { useDemandStore } from '../store/demandStore';
+import { useModeSupply } from '../store/usePlanSeries';
 import { useSeries } from '../store/useSeries';
 import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore } from '../store/uiStore';
-import { fmt, fmtPct, ltr } from '../utils/format';
+import { fmt, fmtPct } from '../utils/format';
 
-/** דף התכנון: גרף הביקוש וגרף ההיצע זה לצד זה, וכל אחד עם הפאנל שלו מתחתיו. */
+/**
+ * The plan page: KPI cards on top, then the demand chart and the supply chart side by side, each with its panel below.
+ * The supply KPIs follow the free / demand-limited switch of the supply chart.
+ */
 export function PlanPage() {
   const demandName = useDemandStore((s) => s.scenario.name);
   const supplyRef = useSupplyStore((s) => s.scenario.demandScenarioRef);
@@ -24,7 +31,21 @@ export function PlanPage() {
     .map((year) => ({ g: gap.find((x) => x.year === year), m: measured.find((x) => x.year === year) }))
     .filter((r): r is { g: (typeof gap)[number]; m: (typeof measured)[number] | undefined } => !!r.g);
   const s = he.supply;
-  const okColor = (share: number) => (share >= 1 ? 'teal' : share >= 0.9 ? 'orange' : 'red');
+  const { years } = useSeries();
+  const mode = useModeSupply();
+  const t = he.plan;
+  // Gas KPIs: the installed gas-burning fleet (peak over the whole period with its year), and the gas used from the
+  // base year through each card year: burnt for power plus direct gas.
+  const { scenario: modeScenario, points: modePoints, plan: modePlan } = mode;
+  const gas = useMemo(() => {
+    const fleet = gasFleet(modeScenario, years);
+    const direct = modePlan.fuels.filter((p) => p.source === GAS_DIRECT_KEY);
+    return {
+      peak: peakGasFleet(fleet),
+      at: (year: number) => fleet.find((p) => p.year === year)?.power ?? 0,
+      bcm: (year: number) => cumulativeGasBcm(modeScenario, modePoints, direct, year),
+    };
+  }, [modeScenario, modePoints, modePlan, years]);
 
   return (
     <Stack gap="md">
@@ -48,26 +69,30 @@ export function PlanPage() {
           values={rows.map(({ g }) => ({ year: g.year, value: `${fmt(toGW(g.peakDemand))} GW` }))}
         />
         <KpiCard
-          label={s.coverage}
-          values={rows.map(({ g }) => ({
+          label={t.gasCapacity}
+          values={rows.map(({ g }, i) => ({
             year: g.year,
-            value: fmtPct(toPct(g.coverage)),
-            color: okColor(g.coverage),
-            hint: g.gapEnergy > 0 ? `${s.gapShort}: ${ltr(`${fmt(toTWh(g.gapEnergy))} TWh`)}` : s.noGap,
+            value: `${fmt(toGW(gas.at(g.year)))} GW`,
+            hint:
+              i === rows.length - 1 && gas.peak
+                ? t.gasCapacityPeak(fmt(toGW(gas.peak.power)), gas.peak.year)
+                : undefined,
           }))}
         />
         <KpiCard
-          label={s.peakCoverage}
-          values={rows.map(({ g }) => ({
+          label={t.gasCumulative}
+          values={rows.map(({ g }, i) => ({
             year: g.year,
-            value: fmtPct(toPct(g.peakCoverage)),
-            color: okColor(g.peakCoverage),
-            hint: g.peakGap > 0 ? `${s.gapShort}: ${ltr(`${fmt(toGW(g.peakGap))} GW`)}` : s.noGap,
+            value: `${fmt(gas.bcm(g.year))} BCM`,
+            hint: i === 0 ? t.gasCumulativeFrom(years[0]) : undefined,
           }))}
         />
         <KpiCard
           label={s.renewable}
-          values={rows.map(({ g }) => ({ year: g.year, value: fmtPct(toPct(g.renewableShare)) }))}
+          values={rows.map(({ g }) => ({
+            year: g.year,
+            value: fmtPct(toPct(mode.gap.find((x) => x.year === g.year)?.renewableShare ?? g.renewableShare)),
+          }))}
         />
       </SimpleGrid>
       <SharedScaleProvider>

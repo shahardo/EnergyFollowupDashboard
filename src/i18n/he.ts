@@ -7,7 +7,6 @@ export const he = {
   sampleData: 'ערכי דוגמה. יש לאמת מול מקורות רשמיים לפני קבלת החלטות.',
   tabs: {
     plan: 'תרחישי ביקוש ואספקה',
-    scenarios: 'תכנון תרחישים',
     tracking: 'מעקב ביצוע',
     trilemma: 'טרילמת האנרגיה',
     priority: 'תעדוף ערוצים',
@@ -163,6 +162,32 @@ export const he = {
     channel: 'ערוץ אספקה',
     finalEnergy: 'אנרגיה סופית',
   },
+  /** The toggle in the supply chart card: free supply or supply limited to the demand. */
+  supplyLimit: {
+    label: 'היצע:',
+    ariaLabel: 'מצב ההיצע',
+    free: 'חופשי',
+    limited: 'מוגבל לביקוש',
+    freeHint: 'כל מקור מספק מה שהעקומה שלו נותנת; הפער מהביקוש נשאר לבן.',
+    limitedHint:
+      'כל נשא נחתך בביקוש שלו (חשמל, דלקים, גז ישיר) והעודף נחתך מלמעלה. הגז ויבוא הדלקים הפוסיליים משלימים את החסר, והגז בונה לכל היותר בקצב הבנייה המרבי שלו. החישוב אינו נכתב לתרחיש.',
+    shortfall: (years: string) => `חסר היצע ב-${years}: קצב בניית הגז לא מספיק כדי לכסות את הביקוש.`,
+    apply: 'החלת עקומת הגז על התרחיש',
+    applyHint: 'כותב לתרחיש את עקומת הגז שחושבה, כדי שתהיה זמינה גם במצב החופשי.',
+    residualNote: 'משלים, לפי קצב הבנייה',
+    undo: 'ביטול',
+    undoHint: 'מחזיר את התרחיש למצבו לפני העריכה האחרונה של כלל, של סליידר הספק או של התאמה אוטומטית.',
+  },
+  /** The coverage panel under the supply parameters (free mode): the numbers that used to be KPI cards. */
+  coverage: {
+    title: 'כיסוי הביקוש',
+    energy: 'כיסוי אנרגטי',
+    peak: 'כיסוי שיא',
+    covered: 'הביקוש מכוסה בכל שנה.',
+    shortYears: 'שנים שבהן ההיצע לא מכסה:',
+    energyShort: 'אנרגיה',
+    peakShort: 'שיא',
+  },
   /** Two detail levels: groups (main sectors, supply categories, carriers) that expand into their items. */
   groups: {
     categories: {
@@ -237,6 +262,10 @@ export const he = {
     savingHint: 'צריכה פחותה: התנהגות ושימור.',
     reductionThumb: (label: string) => `${label}: אחוז הפחתה`,
     netDemand: 'ביקוש נטו',
+    gasCapacity: 'הספק תחנות גז מרבי',
+    gasCapacityPeak: (gw: string, year: number) => `שיא: ⁦${gw} GW⁩ ב-${year}`,
+    gasCumulative: 'צריכת גז מצטברת',
+    gasCumulativeFrom: (year: number) => `מ-${year}, כולל שימוש ישיר`,
     reductionBold: 'הדגשת שטח ההתייעלות והחיסכון בגרף',
     reductionBoldHint: 'כשלא מסומן, הפסים בהירים ועדינים כדי שהמגזרים שמתחת ייראו; קו הביקוש נטו נשאר בולט.',
     grossHint: (twh: string) => `ברוטו: \u2066${twh} TWh\u2069`,
@@ -458,7 +487,29 @@ export const he = {
     noCap: 'ללא תקרה',
     economics: 'נתונים כלכליים וטכניים (גם למודל OSeMOSYS)',
     /** Tabs of the channel's parameter panel (the three-dots button). */
-    tabs: { anchors: 'הספק', model: 'פרמטר', economics: 'כלכלה', trilemma: 'טרילמה' },
+    tabs: { anchors: 'מסלול', model: 'פרמטר', economics: 'כלכלה', trilemma: 'טרילמה' },
+    /** The build-out rule of a channel (the "מסלול" tab). */
+    rule: {
+      modeLabel: 'מסלול ההספק',
+      rule: 'כלל',
+      points: 'נקודות',
+      edited: 'מותאם',
+      reapply: 'החל כלל מחדש',
+      attachedNote: 'העקומה נבנית מהכלל: הצי הקיים ועליו מה שהכלל בונה.',
+      detachedNote: 'העקומה נערכה בנקודות, ולכן הכלל לא פעיל. "החל כלל מחדש" כותב את העקומה מהכלל.',
+      start: 'שנת התחלה',
+      initial: 'הספק בסוף שנת ההתחלה (GW)',
+      rate: 'תוספת שנתית (GW/שנה)',
+      rampYears: 'שנות קשת',
+      total: 'תקרת הבנייה (GW)',
+      noTotal: 'ללא תקרה',
+      residual: 'משלים את מה שנשאר',
+      residualNote: 'ההספק מחושב כך שהביקוש יכוסה, ואינו עולה מהר מקצב הבנייה המרבי. אין כלל לערוך.',
+      share: (year: number) => `חלק מהדלקים ב-${year} (%)`,
+      shareStart: 'שנת התחלה',
+    },
+    maxBuildRate: 'קצב בנייה מרבי (GW/שנה)',
+    noRate: 'ללא הגבלה',
     capitalCost: 'עלות הון ($/kW)',
     fixedCost: 'עלות קבועה ($/kW לשנה)',
     variableCost: 'עלות משתנה ($/MWh, בלי דלק)',

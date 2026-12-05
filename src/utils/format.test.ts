@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeHtml, fmtPct, ltr } from './format';
+import { escapeHtml, fmtPct, ltr, yearRuns } from './format';
 
 describe('fmtPct', () => {
   it('rounds to a whole percent', () => {
@@ -18,5 +18,16 @@ describe('text helpers', () => {
   });
   it('escapeHtml neutralises markup', () => {
     expect(escapeHtml('<img src=x onerror="a()">&\'')).toBe('&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;');
+  });
+});
+
+describe('yearRuns', () => {
+  it('collapses consecutive years into ranges', () => {
+    expect(yearRuns([2031, 2032, 2033, 2036])).toBe('2031–2033, 2036');
+  });
+  it('sorts, drops duplicates and handles empty and single', () => {
+    expect(yearRuns([2040, 2038, 2039, 2039])).toBe('2038–2040');
+    expect(yearRuns([])).toBe('');
+    expect(yearRuns([2030])).toBe('2030');
   });
 });

@@ -3,6 +3,9 @@ import { interpolateCapacity } from './supply';
 
 /** The power channels a rule can build, bottom to top in the scenario stack. */
 export const POWER_RULE_KEYS = ['solar', 'solar30', 'solar40', 'importElectricity', 'geothermal', 'fusion'] as const;
+/** Whether a source key is a fuel band (its rule is a share of the fuel demand, not a capacity). */
+export const isFuelRuleKey = (key: string): boolean => (FUEL_RULE_KEYS as readonly string[]).includes(key);
+
 /** The fuel bands whose rule is a share of the fuel demand (fraction units), not a capacity. */
 export const FUEL_RULE_KEYS = ['importClean', 'hydrogenImport'] as const;
 /** The channels computed to fill what the others leave (their rule mode is `residual`). */
@@ -24,6 +27,49 @@ export function ruleCapacity(rule: SourceRule, year: number): number {
   }
   return rule.total === undefined ? built : Math.min(built, rule.total);
 }
+
+/** The sum of the ramp factors of `rate` from the start year to `year`: what one W/yr of rate has built by then. */
+export function rateFactor(rule: SourceRule, year: number): number {
+  let sum = 0;
+  for (let t = rule.start; t <= year; t++) sum += rule.rampYears > 0 ? smooth((t - rule.start + 1) / rule.rampYears) : 1;
+  return sum;
+}
+
+/**
+ * The rule with the same shape (start year, ramp) that has built `target` (W, without the existing fleet) by the end of
+ * `year`: `initial`, `rate` and `total` all scale by `target / built`, so every year scales alike. A rule that has built
+ * nothing by then (rate 0) takes its `rate` from the target instead. The main slider of a rule channel uses it.
+ */
+export function retargetRule(rule: SourceRule, year: number, target: number): SourceRule {
+  const built = ruleCapacity(rule, year);
+  if (built > 0) {
+    const k = Math.max(0, target) / built;
+    return {
+      ...rule,
+      initial: rule.initial * k,
+      rate: rule.rate * k,
+      ...(rule.total === undefined ? {} : { total: rule.total * k }),
+    };
+  }
+  const factor = rateFactor(rule, year);
+  return {
+    ...rule,
+    rate: factor > 0 ? Math.max(0, target - rule.initial) / factor : rule.rate,
+    ...(rule.total !== undefined && target > rule.total ? { total: target } : {}),
+  };
+}
+
+/**
+ * The rule offered to a channel that has none when the user switches it to rule mode: from its earliest build year (or the
+ * year after the base year), 0.5 GW a year (less when its `maxBuildRate` is lower), immediately at that rate.
+ */
+export function defaultRule(source: Pick<SupplySource, 'earliestYear' | 'maxBuildRate'>, baseYear: number): SourceRule {
+  const rate = Math.min(DEFAULT_RULE_RATE, source.maxBuildRate ?? DEFAULT_RULE_RATE);
+  return rule(Math.max(source.earliestYear ?? 0, baseYear + 1), 0, rate, 0);
+}
+
+/** The rate (W/yr) of a default rule: 0.5 GW a year. */
+const DEFAULT_RULE_RATE = 5e8;
 
 /** A rule with its keys in schema order (the saved files and both engines write them in this order). */
 const rule = (start: number, initial: number, rate: number, rampYears: number, total?: number): SourceRule => ({
@@ -70,9 +116,10 @@ export function rulesFromPlanParams(
  * tab's sliders, the fuel mix): undefined when a rule is missing (the channel's points are the truth).
  */
 export function planParamsFromRules(sources: SupplySource[]): ScenarioPlanParams | undefined {
+  // A detached rule (points mode) keeps its fields, so it still stands for its group.
   const ruleOf = (key: string) => {
     const r = sources.find((s) => s.key === key)?.rule;
-    return r?.mode === 'rule' ? r : undefined;
+    return r && r.mode !== 'residual' ? r : undefined;
   };
   const [solar, solar30, solar40, imp, geothermal, fusion, clean, hydrogen] = [
     ...POWER_RULE_KEYS,

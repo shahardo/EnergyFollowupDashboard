@@ -1,7 +1,21 @@
 # Development plan: one unified planning tab
 
-Status: **phase 1 (model) done on branch `unified-supply-phase1`; phases 2 and 3 not started.** Written 2026-12-05, after PR #34
+Status: **phase 1 (model) done on branch `unified-supply-phase1`; phase 2 (unified tab) done on `unified-supply-phase2`; phase 3 not started.** Written 2026-12-05, after PR #34
 (the tabbed three-dots parameter panel) was merged.
+
+### Phase 2 notes (what differs from the text below)
+
+- **Main slider** of a rule channel rescales the whole rule (`retargetRule`: `initial`, `rate`, `total` by the same factor) instead of
+  solving `rate` alone, so a rule with a `total` (electricity import) also lands on the target. One undoable store action,
+  `setHorizonPower`, serves the channel and the group sliders.
+- **Fuel shares** still go through the per-group `ScenarioPlanParams` view; `withPlanParams` gained an `only` list so a fuel edit
+  rewrites only the fuel rules (a power rule edited beyond `{base, slope}` would otherwise be lost). A detached rule (points mode) keeps
+  its fields and stays detached. `ruleMatches` is no longer used by the UI (phase 3 removes it).
+- **Auto-adjust** is not changed: it does not treat rule channels as fixed; a channel it changes is detached ("מותאם").
+- **Gas in the limited mode** keeps its row (slider off, ⋯ panel open for `maxBuildRate`); the computed curve is written only by the
+  "החלת עקומת הגז על התרחיש" button. A header **ביטול** button (both modes) undoes the last rule / slider / apply edit.
+- **KPIs** are in `model/kpis.ts` (UI-only, no Python twin). `/scenarios` opens the plan tab in the limited mode.
+- Rule curves are still not capped by `maxBuildRate` (see phase 1 notes).
 
 ### Phase 1 notes (what differs from the text below)
 

@@ -26,6 +26,13 @@ const TRILEMMA_VIEWS: TrilemmaView[] = ['2d', '3d'];
 /** Supply chart view (all tabs): by supply channel (source), or by final energy (electricity, fuels, gas). */
 export type SupplyView = 'sources' | 'carriers';
 const SUPPLY_VIEWS: SupplyView[] = ['sources', 'carriers'];
+/**
+ * How the supply chart treats the supply: `free` = every source delivers what its curve gives and the gap stays white;
+ * `limited` = supply limited to the demand (each carrier is cut at its demand, gas and the fossil import fill the rest
+ * within their build rate). A display setting: it writes nothing to the scenario.
+ */
+export type SupplyLimit = 'free' | 'limited';
+const SUPPLY_LIMITS: SupplyLimit[] = ['free', 'limited'];
 /** Reference years for the progress percentages in the tracking tab. */
 export const TRACKING_YEARS = [2035, 2040, 2050] as const;
 /** One reference year out of TRACKING_YEARS. */
@@ -45,6 +52,8 @@ interface UiState {
   trilemmaView: TrilemmaView;
   /** The view in the supply charts, across all tabs: shared, so the choice is the same everywhere. */
   supplyView: SupplyView;
+  /** Free or demand-limited supply (the toggle in the supply chart card). */
+  supplyLimit: SupplyLimit;
   /** Reference year for the tracking cards: counts tasks planned to finish by its end. */
   trackingYear: TrackingYear;
   /** The efficiency and saving bands in the demand chart: true = bold, false = light and faint. */
@@ -65,6 +74,7 @@ interface UiState {
   setPlanView: (v: PlanView) => void;
   setTrilemmaView: (v: TrilemmaView) => void;
   setSupplyView: (v: SupplyView) => void;
+  setSupplyLimit: (v: SupplyLimit) => void;
   setTrackingYear: (y: TrackingYear) => void;
   setReductionBold: (v: boolean) => void;
   /** Expands a collapsed group or collapses an expanded one. */
@@ -84,6 +94,7 @@ export const useUiStore = create<UiState>()(
       planView: 'carriers',
       trilemmaView: '2d',
       supplyView: 'sources',
+      supplyLimit: 'free',
       trackingYear: 2035,
       reductionBold: true,
       expanded: [],
@@ -96,6 +107,7 @@ export const useUiStore = create<UiState>()(
       setPlanView: (planView) => set({ planView }),
       setTrilemmaView: (trilemmaView) => set({ trilemmaView }),
       setSupplyView: (supplyView) => set({ supplyView }),
+      setSupplyLimit: (supplyLimit) => set({ supplyLimit }),
       setTrackingYear: (trackingYear) => set({ trackingYear }),
       setReductionBold: (reductionBold) => set({ reductionBold }),
       setExpandedKeys: (keys, open) =>
@@ -121,6 +133,7 @@ export const useUiStore = create<UiState>()(
         planView: st.planView,
         trilemmaView: st.trilemmaView,
         supplyView: st.supplyView,
+        supplyLimit: st.supplyLimit,
         trackingYear: st.trackingYear,
         reductionBold: st.reductionBold,
         expanded: st.expanded,
@@ -137,6 +150,7 @@ export const useUiStore = create<UiState>()(
           ...(p.planView && PLAN_VIEWS.includes(p.planView) ? { planView: p.planView } : {}),
           ...(p.trilemmaView && TRILEMMA_VIEWS.includes(p.trilemmaView) ? { trilemmaView: p.trilemmaView } : {}),
           ...(p.supplyView && SUPPLY_VIEWS.includes(p.supplyView) ? { supplyView: p.supplyView } : {}),
+          ...(p.supplyLimit && SUPPLY_LIMITS.includes(p.supplyLimit) ? { supplyLimit: p.supplyLimit } : {}),
           ...(p.trackingYear && TRACKING_YEARS.includes(p.trackingYear) ? { trackingYear: p.trackingYear } : {}),
           ...(typeof p.reductionBold === 'boolean' ? { reductionBold: p.reductionBold } : {}),
           ...(Array.isArray(p.expanded) && p.expanded.every((k) => typeof k === 'string')

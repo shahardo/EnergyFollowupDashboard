@@ -4,7 +4,7 @@ import { baselineSupply, demandPresets, SUPPLY_PRESETS } from '../data/baseline'
 import { defaultPlanParams as p, planParamsOf, planPresets, withPlanParams } from '../data/scenarioPlan';
 import type { ScenarioPlanParams, SupplyScenario } from '../schema';
 import { linearShare } from './math';
-import { planParamsFromRules, ruleCapacity, rulesFromPlanParams } from './rules';
+import { planParamsFromRules, retargetRule, ruleCapacity, rulesFromPlanParams } from './rules';
 import { applyRule, fillGas, planSupply, refillGas, ruleMatches } from './scenarioPlan';
 import { computeDemandSeries } from './series';
 import { computeSupply, interpolateCapacity } from './supply';
@@ -185,5 +185,28 @@ describe('gas filler with a build rate', () => {
     expect(refillGas(gasOnly(GW(1)), need([10, 10, 14, 14]), opts)).toEqual(
       fillGas(gasOnly(GW(1)), need([10, 10, 14, 14]), opts).scenario,
     );
+  });
+});
+
+describe('retargetRule (the main slider of a rule channel)', () => {
+  const rules = rulesFromPlanParams(p, { baseYear: 2025, horizonYear: 2050 });
+  const target = 2050;
+  for (const key of ['solar', 'solar30', 'importElectricity', 'geothermal', 'fusion']) {
+    it(`${key}: lands on the target at the horizon and keeps its shape`, () => {
+      const rule = rules[key];
+      const built = ruleCapacity(rule, target);
+      const next = retargetRule(rule, target, built * 1.5);
+      expect(ruleCapacity(next, target)).toBeCloseTo(built * 1.5, 3);
+      // Every earlier year scales by the same factor, and the start year and ramp stay.
+      expect(ruleCapacity(next, 2040)).toBeCloseTo(ruleCapacity(rule, 2040) * 1.5, 3);
+      expect(next.start).toBe(rule.start);
+      expect(next.rampYears).toBe(rule.rampYears);
+    });
+  }
+
+  it('takes the rate from the target when the rule has built nothing', () => {
+    const idle = { ...rules.solar, rate: 0 };
+    const next = retargetRule(idle, target, GW(10));
+    expect(ruleCapacity(next, target)).toBeCloseTo(GW(10), 3);
   });
 });

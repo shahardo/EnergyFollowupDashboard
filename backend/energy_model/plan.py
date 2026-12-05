@@ -197,7 +197,8 @@ def plan_params_from_rules(sources: list[dict]) -> dict | None:
 
     def rule(key: str) -> dict | None:
         r = by_key.get(key)
-        return r if r and r["mode"] == "rule" else None
+        # A detached rule (points mode) keeps its fields, so it still stands for its group.
+        return r if r and r["mode"] != "residual" else None
 
     names = (*PLAN_RULE_KEYS, *FUEL_RULE_KEYS)
     rules = {k: rule(k) for k in names}

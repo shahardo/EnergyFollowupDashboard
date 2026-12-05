@@ -1,21 +1,25 @@
-import { Checkbox, Stack } from '@mantine/core';
+import { Checkbox, Stack, Text } from '@mantine/core';
 import { useMemo, type ReactNode } from 'react';
 import { supplyPresets } from '../../data/baseline';
 import { catalog, categoryOf } from '../../data/catalog';
 import { he } from '../../i18n/he';
 import { round2 } from '../../model/math';
+import { isFuelRuleKey } from '../../model/rules';
 import { centeredRange } from '../../model/sliderRange';
-import { interpolateCapacity, SCALE_FROM_YEAR, scaleCapacityFrom, sourceCapacity, sourceEnergy } from '../../model/supply';
+import { interpolateCapacity, sourceCapacity, sourceEnergy } from '../../model/supply';
 import { fromGW, toGW, toTWh } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
+import { useModeSupply } from '../../store/usePlanSeries';
+import { useSeries } from '../../store/useSeries';
 import { useUiStore, type SupplyView } from '../../store/uiStore';
 import { fmt } from '../../utils/format';
 import { carrierColors, categoryColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
 import { CenteredSlider, useSingleGear } from '../controls/CenteredSlider';
 import { DisclosureHandle } from '../controls/Disclosure';
-import { GroupCell, HalfRow, SummaryRow } from '../controls/GroupCell';
+import { GroupCell, HalfRow } from '../controls/GroupCell';
 import { SourceDetails } from '../controls/SourceDetails';
+import { FuelRows } from './FuelRows';
 
 interface Props {
   view: SupplyView;
@@ -35,6 +39,11 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   const scenario = useSupplyStore((s) => s.scenario);
   const updateSource = useSupplyStore((s) => s.updateSource);
   const updateSources = useSupplyStore((s) => s.updateSources);
+  const setHorizonPower = useSupplyStore((s) => s.setHorizonPower);
+  const limited = useUiStore((s) => s.supplyLimit === 'limited');
+  const { totals } = useSeries();
+  // In the demand-limited mode the gas is computed, not edited: its row shows the computed curve and its slider is off.
+  const shown = useModeSupply().scenario;
   const active = useSupplyStore((s) => s.active);
   const demandPreset = useSupplyStore((s) => s.demandPreset);
   const expanded = useUiStore((s) => s.expanded);
@@ -43,6 +52,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   const t = he.plan;
   const g = he.groups;
   const open = useMemo(() => new Set(expanded), [expanded]);
+  const target = (v: number) => fromGW(round2(v));
   const presetBase = supplyPresets[demandPreset][active];
 
   /** The scenario's sources by category, in catalogue category order (unknown keys last, each on its own). */
@@ -63,11 +73,15 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   const live = (xs: SupplySource[]) => xs.filter((s) => s.enabled && !retired(s));
 
   /** One source's row (as before the grouping): enable checkbox, horizon-GW slider, details behind ⚙. */
-  const sourceRow = (s: SupplySource, color: string, handle?: ReactNode) => {
+  const sourceRow = (src: SupplySource, color: string, handle?: ReactNode) => {
+    const s = limited && src.key === 'gas' ? (shown.sources.find((x) => x.key === 'gas') ?? src) : src;
+    const computed = s !== src;
     const value = gwAt(s);
     const baseSrc = presetBase.sources.find((b) => b.key === s.key);
     const base = baseSrc ? gwAt(baseSrc) : value;
     const isRetired = retired(s);
+    // A channel whose curve was edited by hand is off its rule: "מותאם".
+    const edited = src.rule?.mode === 'points' && !isFuelRuleKey(src.key);
     return (
       <CenteredSlider
         key={s.key}
@@ -86,20 +100,22 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
         color={color}
         value={value}
         range={centeredRange(base, 5, 0)}
-        disabled={!s.enabled || isRetired}
-        onChange={(v) =>
-          updateSource(s.key, {
-            capacity: scaleCapacityFrom(s.capacity, SCALE_FROM_YEAR, horizonYear, fromGW(round2(v))),
-          })
-        }
+        disabled={!s.enabled || isRetired || computed}
+        onChange={(v) => setHorizonPower({ [s.key]: target(v) }, horizonYear, totals)}
         thumbLabel={t.capacityThumb(s.label, horizonYear)}
         formatValue={(v) => `${v.toFixed(1)} GW`}
         sideValue={isRetired ? t.retiredIn(s.retireYear!) : `${fmt(twhAt(s), 0)} TWh`}
-        sideNote={isRetired ? undefined : `${fmt(value, 1)} GW`}
+        sideNote={
+          isRetired
+            ? undefined
+            : [`${fmt(value, 1)} GW`, computed ? he.supplyLimit.residualNote : edited ? he.supply.rule.edited : '']
+                .filter(Boolean)
+                .join(' · ')
+        }
         gear={gear(s.key, t.details(s.label))}
       >
         <SourceDetails
-          source={s}
+          source={src}
           color={color}
           minYear={baseYear}
           maxYear={horizonYear}
@@ -121,14 +137,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
     const scale = (v: number) => {
       if (value <= 0) return;
       const k = v / value;
-      updateSources(
-        Object.fromEntries(
-          on.map((s) => [
-            s.key,
-            { capacity: scaleCapacityFrom(s.capacity, SCALE_FROM_YEAR, horizonYear, fromGW(round2(gwAt(s) * k))) },
-          ]),
-        ),
-      );
+      setHorizonPower(Object.fromEntries(on.map((s) => [s.key, target(gwAt(s) * k)])), horizonYear, totals);
     };
     return (
       <CenteredSlider
@@ -182,15 +191,25 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
     );
   };
 
+  const heading = (text: string) => (
+    <Text size="sm" fw={700} mt="xs">
+      {text}
+    </Text>
+  );
+  const c = g.supplyCarriers;
+
   if (view === 'sources') {
     return (
-      <Stack gap={0}>{categories.map(categoryCell)}</Stack>
+      <Stack gap={0}>
+        {heading(t.carriers.electricity)}
+        <Stack gap={0}>{categories.map(categoryCell)}</Stack>
+        <FuelRows gear={gear} />
+      </Stack>
     );
   }
 
-  // Final-energy view: electricity → categories → sources; fuels and direct gas are set on the scenario-planning tab.
+  // Final-energy view: electricity → categories → sources, then the fuel and direct-gas rows.
   const ekey = 'scarrier:electricity';
-  const c = g.supplyCarriers;
   return (
     <Stack gap={0}>
       <GroupCell
@@ -200,12 +219,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
       >
         {categories.map(categoryCell)}
       </GroupCell>
-      <HalfRow>
-        <SummaryRow leading={spacer} color={carrierColors.fuels} label={c.fuels} note={g.mixElsewhere} />
-      </HalfRow>
-      <HalfRow>
-        <SummaryRow leading={spacer} color={carrierColors.gas} label={c.gas} note={g.mixElsewhere} />
-      </HalfRow>
+      <FuelRows gear={gear} />
     </Stack>
   );
 }
