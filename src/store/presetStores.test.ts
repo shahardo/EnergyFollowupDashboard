@@ -104,7 +104,7 @@ describe('supply store presets', () => {
 describe('supply store: scenario-planning rules', () => {
   it('rewrites only that source and gas, keeps other edits, and follows the menus', async () => {
     const { computeDemandSeries } = await import('../model/series');
-    const { planPresets } = await import('../data/scenarioPlan');
+    const { planPresets, planParamsOf } = await import('../data/scenarioPlan');
     const sup = useSupplyStore.getState;
     useDemandStore.getState().select('medium');
     sup().select('declared');
@@ -114,16 +114,17 @@ describe('supply store: scenario-planning rules', () => {
     const gas0 = sup().scenario.sources.find((s) => s.key === 'gas')!.capacity;
     sup().setPlanParam('solar', { slope: 2e9 }, totals);
     const sc = sup().scenario;
-    expect(sc.planParams!.solar.slope).toBe(2e9);
+    expect(sc.planParams).toBeUndefined();
+    expect(planParamsOf(sc).solar.slope).toBe(2e9);
     expect(sc.sources.find((s) => s.key === 'wind')!.capacity).toEqual([{ year: 2025, power: 3e9 }]);
     const solar2050 = sc.sources.find((s) => s.key === 'solar')!.capacity.at(-1)!.power;
     expect(solar2050 / 1e9).toBeCloseTo(planPresets.declared.solar.base / 1e9 + 50, 1);
     expect(sc.sources.find((s) => s.key === 'gas')!.capacity).not.toEqual(gas0);
     sup().select('tested');
-    expect(sup().scenario.planParams).toEqual(planPresets.tested);
+    expect(planParamsOf(sup().scenario)).toEqual(planPresets.tested);
     sup().select('declared');
     sup().reset();
-    expect(sup().scenario.planParams).toEqual(planPresets.declared);
+    expect(planParamsOf(sup().scenario)).toEqual(planPresets.declared);
   });
 });
 

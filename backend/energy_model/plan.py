@@ -5,7 +5,17 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from .core import INF, POWER_STEP, SECONDS_PER_YEAR, linear_share, round_power, round_up_power, year_range
+from .core import (
+    INF,
+    POWER_STEP,
+    SECONDS_PER_YEAR,
+    js_round,
+    linear_share,
+    round_power,
+    round_up_power,
+    year_range,
+)
+from .data import BASE_YEAR, plan_presets
 from .demand import apply_measures, series_at
 from .supply import compute_supply, interpolate_capacity
 
@@ -122,44 +132,131 @@ def fuel_supply_points(fuels: list[dict], params: dict, horizon_year: int) -> li
     return out
 
 
-# ── כללי התכנון ──────────────────────────────────────────────────────────
+# ── Build-out rules ──────────────────────────────────────────────────────
+
+#: The fuel bands whose rule is a share of the fuel demand (fraction units), not a capacity.
+FUEL_RULE_KEYS = ("importClean", "hydrogenImport")
 
 
 def _smooth(x: float) -> float:
     return 0.0 if x <= 0 else 1.0 if x >= 1 else x * x * (3 - 2 * x)
 
 
-def ramp_capacity(p: dict, year: int) -> float:
-    """הספק של מקור "קשת": קצב שעולה בקשת חלקה לאורך rampYears ואז rateGW בשנה."""
-    gw = 0.0
-    for y in range(int(p["start"]), int(year) + 1):
-        gw += p["rate"] * (_smooth((y - p["start"] + 1) / p["rampYears"]) if p["rampYears"] > 0 else 1)
-    return gw
+def rule_capacity(rule: dict, year: int) -> float:
+    """What a rule-mode rule has built by the end of `year` (W, or a fraction), without the existing fleet."""
+    if rule["mode"] != "rule" or year < rule["start"]:
+        return 0.0
+    built = rule["initial"]
+    for t in range(int(rule["start"]), int(year) + 1):
+        ramp = _smooth((t - rule["start"] + 1) / rule["rampYears"]) if rule["rampYears"] > 0 else 1
+        built += rule["rate"] * ramp
+    total = rule.get("total")
+    return built if total is None else min(built, total)
 
 
-def plan_capacity(key: str, p: dict, year: int, base_year: int) -> float:
-    """הספק (GW) של מקור חשמל בשנה לפי הכלל שלו."""
-    if key == "solar":
-        return p["solar"]["base"] + p["solar"]["slope"] * max(0, year - base_year)
-    if key in ("solar30", "solar40"):
-        return p[key]["slope"] * max(0, year - p[key]["start"] + 1)
-    if key == "importElectricity":
-        q = p["importElectricity"]
-        anchors = [{"year": q["start"] - 1, "power": 0}]
-        for k in range(int(q["steps"])):
-            anchors.append({"year": q["start"] + k * q["stepYears"], "power": q["step"] * (k + 1)})
-        return interpolate_capacity(anchors, year)
-    if key in ("geothermal", "fusion"):
-        return ramp_capacity(p[key], year)
-    raise KeyError(key)
+def _rule(start: int, initial: float, rate: float, ramp_years: float, total: float | None = None) -> dict:
+    """A rule with its keys in schema order (the saved files are compared byte for byte with the TypeScript ones)."""
+    out = {"mode": "rule", "start": start, "initial": initial, "rate": rate, "rampYears": ramp_years}
+    if total is not None:
+        out["total"] = total
+    return out
 
 
-def plan_curve(key: str, p: dict, base_year: int, horizon_year: int) -> list[dict]:
-    """עקומת הכלל: נקודה לכל שנה, מעוגלת ל-0.01 GW."""
-    return [
-        {"year": y, "power": round_power(plan_capacity(key, p, y, base_year))}
-        for y in year_range(base_year, horizon_year)
-    ]
+def _residual_rule() -> dict:
+    return {"mode": "residual", "start": 0, "initial": 0, "rate": 0, "rampYears": 0}
+
+
+def rules_from_plan_params(p: dict, base_year: int, horizon_year: int) -> dict:
+    """The rules a `planParams` stands for, by source key (twin of rulesFromPlanParams)."""
+
+    def share(q: dict) -> dict:
+        # share · linearShare(year, start, horizon): 0 in the start year, then equal steps up to `share` at the horizon.
+        if horizon_year <= q["start"]:
+            return _rule(q["start"], q["share"], 0, 0, q["share"])
+        return _rule(q["start"] + 1, 0, q["share"] / (horizon_year - q["start"]), 0, q["share"])
+
+    imp = p["importElectricity"]
+    import_rate = imp["step"] / imp["stepYears"]
+    return {
+        "solar": _rule(base_year + 1, 0, p["solar"]["slope"], 0),
+        "solar30": _rule(p["solar30"]["start"], 0, p["solar30"]["slope"], 0),
+        "solar40": _rule(p["solar40"]["start"], 0, p["solar40"]["slope"], 0),
+        "importElectricity": _rule(imp["start"], imp["step"] - import_rate, import_rate, 0, imp["steps"] * imp["step"]),
+        "geothermal": _rule(p["geothermal"]["start"], 0, p["geothermal"]["rate"], p["geothermal"]["rampYears"]),
+        "fusion": _rule(p["fusion"]["start"], 0, p["fusion"]["rate"], p["fusion"]["rampYears"]),
+        "importClean": share(p["cleanFuels"]),
+        "hydrogenImport": share(p["hydrogen"]),
+        "gas": _residual_rule(),
+        "importFossil": _residual_rule(),
+    }
+
+
+def plan_params_from_rules(sources: list[dict]) -> dict | None:
+    """The inverse of `rules_from_plan_params`; None when a rule is missing (twin of planParamsFromRules)."""
+    by_key = {s["key"]: s.get("rule") for s in sources}
+
+    def rule(key: str) -> dict | None:
+        r = by_key.get(key)
+        return r if r and r["mode"] == "rule" else None
+
+    names = (*PLAN_RULE_KEYS, *FUEL_RULE_KEYS)
+    rules = {k: rule(k) for k in names}
+    if any(r is None for r in rules.values()):
+        return None
+    solar_src = next(s for s in sources if s["key"] == "solar")
+    base_year = min(c["year"] for c in solar_src["capacity"])
+    imp = rules["importElectricity"]
+    step = imp["initial"] + imp["rate"]
+
+    def share(r: dict) -> dict:
+        start = r["start"] - 1 if r["rate"] > 0 or r["initial"] == 0 else r["start"]
+        return {"start": start, "share": r.get("total") or 0}
+
+    return {
+        "solar": {
+            "base": interpolate_capacity(solar_src["capacity"], base_year),
+            "slope": rules["solar"]["rate"],
+        },
+        "solar30": {"start": rules["solar30"]["start"], "slope": rules["solar30"]["rate"]},
+        "solar40": {"start": rules["solar40"]["start"], "slope": rules["solar40"]["rate"]},
+        "importElectricity": {
+            "start": imp["start"],
+            "step": step,
+            "stepYears": max(1, int(js_round(step / imp["rate"]))) if imp["rate"] > 0 else 5,
+            "steps": max(1, int(js_round((imp.get("total") if imp.get("total") is not None else step) / step)))
+            if step > 0
+            else 1,
+        },
+        "geothermal": {k: rules["geothermal"][k] for k in ("start", "rate", "rampYears")},
+        "fusion": {k: rules["fusion"][k] for k in ("start", "rate", "rampYears")},
+        "cleanFuels": share(rules["importClean"]),
+        "hydrogen": share(rules["hydrogenImport"]),
+    }
+
+
+def scenario_years(s: dict) -> tuple[int, int]:
+    """A supply scenario's first year and its horizon (at least 2050), from its capacity points."""
+    years = [c["year"] for x in s["sources"] for c in x["capacity"]]
+    return (min(years) if years else BASE_YEAR), max([2050, *years])
+
+
+def with_plan_params(s: dict, params: dict) -> dict:
+    """The scenario with the rules `params` stand for written onto its sources."""
+    rules = rules_from_plan_params(params, *scenario_years(s))
+    return {**s, "sources": [{**x, "rule": rules[x["key"]]} if x["key"] in rules else x for x in s["sources"]]}
+
+
+def upgrade_legacy_plan_params(s: dict) -> dict:
+    """A scenario with a legacy `planParams` gets per-source rules from it and loses it (twin of upgradeSupply)."""
+    if not s.get("planParams"):
+        return s
+    rest = {k: v for k, v in s.items() if k != "planParams"}
+    return with_plan_params(rest, s["planParams"])
+
+
+def plan_params_of(s: dict) -> dict:
+    """The plan rules of a supply scenario as `planParams`: a legacy one wins, else from the sources' rules."""
+    return s.get("planParams") or plan_params_from_rules(s["sources"]) or plan_presets()[s.get("preset") or "declared"]
 
 
 def _with_curve(s: dict, key: str, capacity: list[dict]) -> dict:
@@ -175,16 +272,33 @@ def _cap_of(s: dict, key: str) -> float:
     return INF if cap is None else cap
 
 
-def _rule_curve(s: dict, key: str, base: int, horizon: int) -> list[dict]:
+def _builds_capacity(src: dict | None) -> bool:
+    """Whether a source is a power channel in rule mode (the fuel bands' rules are shares, not capacity)."""
+    return bool(src and src.get("rule") and src["rule"]["mode"] == "rule" and src["key"] not in FUEL_RULE_KEYS)
+
+
+def rule_curve_of(s: dict, key: str, base: int, horizon: int) -> list[dict]:
+    """One point a year: the source's fleet (its capacity in the base year) plus its rule's build, rounded, capped."""
+    src = next((x for x in s["sources"] if x["key"] == key), None)
+    if not _builds_capacity(src):
+        return src["capacity"] if src else []
+    fleet = interpolate_capacity(src["capacity"], base)
     cap = _cap_of(s, key)
-    return [{"year": c["year"], "power": min(c["power"], cap)} for c in plan_curve(key, s["planParams"], base, horizon)]
+    return [
+        {"year": y, "power": min(round_power(fleet + rule_capacity(src["rule"], y)), cap)}
+        for y in year_range(base, horizon)
+    ]
 
 
-def refill_gas(scenario: dict, totals: list[dict]) -> dict:
-    """הגז משלים את מה ששאר המקורות משאירים: max(TWh חסר / (CF·8.76), שיא חסר / credit), כלפי מעלה."""
+def fill_gas(scenario: dict, totals: list[dict], history_until: int | None = None) -> tuple[dict, list[dict]]:
+    """The gas fills what the other sources leave; with a `maxBuildRate` it may not rise faster after the history years.
+
+    Returns (scenario, shortfall): `shortfall` lists {year, power} for the years the rate leaves below their need.
+    A twin of fillGas (backward pass for early build, forward cap, falls free).
+    """
     gas = next((s for s in scenario["sources"] if s["key"] == GAS_KEY), None)
     if not gas or not totals:
-        return scenario
+        return scenario, []
     years = [t["year"] for t in totals]
     others = compute_supply({**scenario, "sources": [s for s in scenario["sources"] if s["key"] != GAS_KEY]}, years)
     by_year: dict[int, dict] = {}
@@ -192,49 +306,68 @@ def refill_gas(scenario: dict, totals: list[dict]) -> dict:
         v = by_year.setdefault(p["year"], {"energy": 0.0, "firm": 0.0})
         v["energy"] += p["energy"]
         v["firm"] += p["firmPower"]
-    curve = []
+    need = []
     for t in totals:
         o = by_year.get(t["year"], {"energy": 0.0, "firm": 0.0})
         gw = max(
             max(0.0, t["energy"] - o["energy"]) / (max(gas["capacityFactor"], 1e-6) * SECONDS_PER_YEAR),
             max(0.0, t["peak"] - o["firm"]) / max(gas["capacityCredit"], 1e-6),
         )
-        curve.append({"year": t["year"], "power": round_up_power(gw)})
-    return _with_curve(scenario, GAS_KEY, curve)
+        need.append(round_up_power(gw))
+    power = list(need)
+    shortfall: list[dict] = []
+    if gas.get("maxBuildRate") is not None:
+        rate = math.floor(gas["maxBuildRate"] / POWER_STEP + 1e-6) * POWER_STEP
+        last = -INF if history_until is None else history_until
+        locked = max(1, sum(1 for y in years if y <= last))
+        for i in range(len(need) - 2, locked - 1, -1):
+            power[i] = max(need[i], power[i + 1] - rate)
+        for i in range(locked, len(need)):
+            cap = power[i - 1] + rate
+            if power[i] > cap:
+                power[i] = cap
+            if need[i] > power[i]:
+                shortfall.append({"year": years[i], "power": need[i] - power[i]})
+    curve = [{"year": y, "power": power[i]} for i, y in enumerate(years)]
+    return _with_curve(scenario, GAS_KEY, curve), shortfall
 
 
-def apply_plan_rule(scenario: dict, key: str, totals: list[dict]) -> dict:
-    """מחיל כלל של מקור אחד (עד ה-maxGW שלו) וממלא מחדש בגז."""
-    if not scenario.get("planParams") or not totals:
+def refill_gas(scenario: dict, totals: list[dict], history_until: int | None = None) -> dict:
+    """`fill_gas` without the shortfall."""
+    return fill_gas(scenario, totals, history_until)[0]
+
+
+def apply_rule(scenario: dict, key: str, totals: list[dict], history_until: int | None = None) -> dict:
+    """Applies one power channel's rule (fleet + rule, up to its maxPower) and refills the gas."""
+    if not totals or not _builds_capacity(next((x for x in scenario["sources"] if x["key"] == key), None)):
         return scenario
     base, horizon = totals[0]["year"], totals[-1]["year"]
-    return refill_gas(_with_curve(scenario, key, _rule_curve(scenario, key, base, horizon)), totals)
+    return refill_gas(_with_curve(scenario, key, rule_curve_of(scenario, key, base, horizon)), totals, history_until)
 
 
-def apply_plan_rules(scenario: dict, totals: list[dict]) -> dict:
-    """מחיל את כל הכללים ואז ממלא בגז (בניית התרחישים המוכנים)."""
-    if not scenario.get("planParams") or not totals:
+def apply_rules(scenario: dict, totals: list[dict], history_until: int | None = None) -> dict:
+    """Applies every power channel's rule and then fills with gas (building the ready-made scenarios)."""
+    if not totals:
         return scenario
     base, horizon = totals[0]["year"], totals[-1]["year"]
     s = scenario
-    for key in PLAN_RULE_KEYS:
-        s = _with_curve(s, key, _rule_curve(scenario, key, base, horizon))
-    return refill_gas(s, totals)
+    for src in scenario["sources"]:
+        if _builds_capacity(src):
+            s = _with_curve(s, src["key"], rule_curve_of(scenario, src["key"], base, horizon))
+    return refill_gas(s, totals, history_until)
 
 
 def rule_matches(scenario: dict, key: str, base_year: int, horizon_year: int) -> bool:
-    """האם העקומה של מקור עדיין שווה לכלל שלו (עד 0.01 GW)."""
+    """Whether a source's curve still equals its rule's (within 0.01 GW), or was edited by hand."""
     src = next((s for s in scenario["sources"] if s["key"] == key), None)
-    if not src or not scenario.get("planParams"):
+    if not _builds_capacity(src):
         return True
     if not src["enabled"]:
         return False
+    fleet = interpolate_capacity(src["capacity"], base_year)
     cap = _cap_of(scenario, key)
     return all(
-        abs(
-            interpolate_capacity(src["capacity"], y)
-            - min(cap, plan_capacity(key, scenario["planParams"], y, base_year))
-        )
+        abs(interpolate_capacity(src["capacity"], y) - min(cap, fleet + rule_capacity(src["rule"], y)))
         <= 1.1 * POWER_STEP
         for y in year_range(base_year, horizon_year)
     )

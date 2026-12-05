@@ -8,8 +8,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { he } from '../src/i18n/he';
 import { withChannelDefaults } from '../src/data/catalog';
-import { planPresets } from '../src/data/scenarioPlan';
-import { applyPlanRules } from '../src/model/scenarioPlan';
+import { HISTORY_UNTIL } from '../src/data/history';
+import { planPresets, withPlanParams } from '../src/data/scenarioPlan';
+import { applyRules } from '../src/model/scenarioPlan';
 import { computeDemandSeries, computeSeries, type DemandSeries } from '../src/model/series';
 import {
   DemandFileSchema,
@@ -63,7 +64,7 @@ function main() {
       const file = read(`src/data/policies/supply-${pp}.json`);
       file.data.sources = file.data.sources.map(withChannelDefaults);
       const policy = SupplyFileSchema.parse(file).data;
-      const adjusted = applyPlanRules({ ...policy, planParams: planPresets[pp] }, demand.totals);
+      const adjusted = applyRules(withPlanParams(policy, planPresets[pp]), demand.totals, { historyUntil: HISTORY_UNTIL });
       const name = `${he.plan.supplyPresets[pp].label} · ${he.plan.demandPresets[dp].label} (ערכי דוגמה)`;
       const fitted: SupplyScenario = { ...adjusted, id: `preset-supply-${dp}-${pp}`, name, preset: pp, demandPreset: dp };
       write(`src/data/scenarios/supply-${dp}-${pp}.json`, fitted);

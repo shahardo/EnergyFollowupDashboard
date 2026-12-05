@@ -12,9 +12,9 @@ import argparse
 import sys
 
 from . import schema
-from .data import DEMAND_PRESETS, SUPPLY_PRESETS, data_dir, demand_preset, plan_presets, policy_template
+from .data import DEMAND_PRESETS, SUPPLY_PRESETS, data_dir, demand_preset, history_until, plan_presets, policy_template
 from .jsjson import stringify
-from .plan import apply_plan_rules
+from .plan import apply_rules, with_plan_params
 from .supply import compute_demand_series, compute_series
 
 #: התוויות של התרחישים, כמו ב-he.ts (plan.supplyPresets / plan.demandPresets).
@@ -53,7 +53,7 @@ def fit(level: str, policy: str) -> dict:
     demand = compute_demand_series(demand_preset(level))
     # כמו SupplyFileSchema.parse בסקריפט ה-TypeScript: סדר השדות הוא סדר הסכמה.
     template = schema.dump(schema.SupplyScenario.model_validate(policy_template(policy)))
-    adjusted = apply_plan_rules({**template, "planParams": plan_presets()[policy]}, demand["totals"])
+    adjusted = apply_rules(with_plan_params(template, plan_presets()[policy]), demand["totals"], history_until())
     name = f"{SUPPLY_LABELS[policy]} · {DEMAND_LABELS[level]} (ערכי דוגמה)"
     return {**adjusted, "id": f"preset-supply-{level}-{policy}", "name": name, "preset": policy, "demandPreset": level}
 

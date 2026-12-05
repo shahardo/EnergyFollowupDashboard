@@ -11,7 +11,7 @@
       {"key": "gas", "enabled": true, "capacity": [{"year": 2025, "power": 12000000000}, {"year": 2035, "power": 14000000000}, {"year": 2050, "power": 14000000000}]},
       {"key": "lng", "enabled": false, "capacity": [{"year": 2025, "power": 0}, {"year": 2035, "power": 2000000000}]},
       {"key": "gasCcs", "enabled": false, "capacity": [{"year": 2025, "power": 0}]},
-      {"key": "coal", "enabled": true, "capacity": [{"year": 2025, "power": 4800000000}], "retireYear": 2028},
+      {"key": "coal", "enabled": true, "capacity": [{"year": 2025, "power": 4800000000}], "retireYear": 2030},
       {"key": "solar", "enabled": true, "capacity": [{"year": 2025, "power": 6000000000}, {"year": 2030, "power": 15000000000}, {"year": 2050, "power": 40000000000}], "maxPower": 70000000000},
       {"key": "solarRooftop", "enabled": false, "capacity": [{"year": 2025, "power": 0}]},
       {"key": "solar30", "enabled": false, "capacity": [{"year": 2025, "power": 0}]},

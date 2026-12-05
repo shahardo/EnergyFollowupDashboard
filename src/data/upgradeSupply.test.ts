@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fromGW as GW } from '../model/units';
 import type { SupplyScenario } from '../schema';
 import { baselineSupply } from './baseline';
+import { planParamsOf, planPresets } from './scenarioPlan';
 import { upgradeSupply } from './upgradeSupply';
 
 const old: SupplyScenario = {
@@ -68,7 +69,22 @@ describe('upgradeSupply: scenario-planning fields', () => {
     const old = { ...rest, sources: baselineSupply.sources.filter((s) => s.key !== 'solar30' && s.key !== 'solar40') };
     const up = upgradeSupply(old);
     expect(up.sources.map((s) => s.key)).toEqual(baselineSupply.sources.map((s) => s.key));
-    expect(up.planParams).toEqual(baselineSupply.planParams);
+    expect(up.planParams).toBeUndefined();
+    expect(planParamsOf(up)).toEqual(planParamsOf(baselineSupply));
+  });
+  it('converts a legacy planParams into per-source rules and drops it', () => {
+    const legacy = { ...baselineSupply, planParams: planPresets.tested };
+    const up = upgradeSupply({
+      ...legacy,
+      sources: legacy.sources.map(({ rule: _r, ...s }) => {
+        void _r;
+        return s;
+      }),
+    });
+    expect(up.planParams).toBeUndefined();
+    expect(planParamsOf(up)).toEqual(planPresets.tested);
+    expect(up.sources.find((s) => s.key === 'gas')!.rule!.mode).toBe('residual');
+    expect(upgradeSupply(up)).toBe(up);
   });
 });
 

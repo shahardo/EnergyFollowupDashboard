@@ -177,10 +177,12 @@ def history_until() -> int:
     return int(energy_system().get("historyUntil") or 0)
 
 
-def max_annual_build(key: str) -> float:
-    """The most new capacity of a source per year (GW), from `energySystem.maxAnnualBuild`."""
-    caps = energy_system().get("maxAnnualBuild") or {}
-    value = caps.get(key, caps.get("default"))
+def max_annual_build(src: dict) -> float:
+    """The most new capacity of a source per year (GW): its own `maxBuildRate`, else `energySystem.maxAnnualBuild`."""
+    value = src.get("maxBuildRate")
+    if value is None:
+        caps = energy_system().get("maxAnnualBuild") or {}
+        value = caps.get(src["key"], caps.get("default"))
     return UNBOUNDED if value is None else value / W_PER_GW
 
 
@@ -343,7 +345,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
         # follow: עקומת הדשבורד יכולה להקדים את earliestYear; אז הבנייה מותרת משנת העלייה הראשונה שלה
         rise = next((int(y) for y, v in t["capacity_gross_min"].items() if v > fleet + 1e-9), None)
         start = start if rise is None else min(start, rise)
-    cap = max_annual_build(src["key"])
+    cap = max_annual_build(src)
     adds = _no_build_before(start, years, cap)
     if mode == "follow":
         # The dashboard curve's own yearly rise is always allowed, plus replacing what was built one operating life

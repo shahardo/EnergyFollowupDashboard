@@ -1,88 +1,80 @@
-import type { CapacityPoint, ScenarioPlanParams, SupplyScenario } from '../schema';
+import type { CapacityPoint, ScenarioPlanParams, SourceRule, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
 import { fuelSupplyPoints } from './carriers';
 import { POWER_STEP, roundPower, roundUpPower } from './math';
+import { FUEL_RULE_KEYS, POWER_RULE_KEYS, ruleCapacity } from './rules';
 import { computeSupply, interpolateCapacity, type SupplyPoint } from './supply';
 import { SECONDS_PER_YEAR } from './units';
 import { yearRange } from './years';
 
-/** מקורות החשמל שהכללים קובעים, מלמטה למעלה בערימה. */
-export const PLAN_RULE_KEYS = ['solar', 'solar30', 'solar40', 'importElectricity', 'geothermal', 'fusion'] as const;
-/** מקור חשמל שהכללים קובעים. */
+/** The power channels a rule builds, bottom to top in the stack. */
+export const PLAN_RULE_KEYS = POWER_RULE_KEYS;
+/** A power channel a rule builds. */
 export type PlanRuleKey = (typeof PLAN_RULE_KEYS)[number];
-/** המקור שמשלים את מה שנשאר. */
+/** The channel that fills what the others leave. */
 export const GAS_KEY = 'gas';
 /** מפתח הגז הטבעי בשימוש ישיר (לא לייצור חשמל). */
 export const GAS_DIRECT_KEY = 'gasDirect';
 
-/** האם קבוצת פרמטרים היא כלל של מקור חשמל (ולא תמהיל דלקים). */
+/** Whether a key is a power channel built by a rule (not a fuel mix). */
 export const isRuleKey = (key: string): key is PlanRuleKey => (PLAN_RULE_KEYS as readonly string[]).includes(key);
 
-/** מעבר חלק 0 → 1 (smoothstep): ה"קשת" שבה מקור נכנס לפני שהוא מתייצב על קצב קבוע. */
-const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-
-/**
- * הספק מותקן (W) של מקור "קשת": משנת ההתחלה קצב הבנייה עולה בקשת חלקה לאורך rampYears שנים,
- * ואז נשאר rate (W) בשנה. ההספק הוא סכום הבנייה עד השנה (כולל).
- */
-export function rampCapacity(p: { start: number; rate: number; rampYears: number }, year: number): number {
-  let w = 0;
-  for (let y = p.start; y <= year; y++) w += p.rate * (p.rampYears > 0 ? smooth((y - p.start + 1) / p.rampYears) : 1);
-  return w;
-}
-
-/**
- * הספק מותקן (W) של מקור חשמל בשנה, לפי כללי התכנון:
- * סולארי: הבסיס ועוד slope בכל שנה; סולארי 30% / 40%: slope בכל שנה משנת ההתחלה (כולל);
- * יבוא חשמל: step בשנת ההתחלה ועוד step כל stepYears (לינארי ביניהן), עד steps מדרגות;
- * גיאותרמיה והיתוך: קשת ואז קצב קבוע (rampCapacity).
- */
-export function planCapacity(key: PlanRuleKey, p: ScenarioPlanParams, year: number, baseYear: number): number {
-  switch (key) {
-    case 'solar':
-      return p.solar.base + p.solar.slope * Math.max(0, year - baseYear);
-    case 'solar30':
-    case 'solar40':
-      return p[key].slope * Math.max(0, year - p[key].start + 1);
-    case 'importElectricity': {
-      const { start, step, stepYears, steps } = p.importElectricity;
-      const anchors = [{ year: start - 1, power: 0 }];
-      for (let k = 0; k < steps; k++) anchors.push({ year: start + k * stepYears, power: step * (k + 1) });
-      return interpolateCapacity(anchors, year);
-    }
-    case 'geothermal':
-    case 'fusion':
-      return rampCapacity(p[key], year);
-  }
-}
-
-/** עקומת ההספק של מקור לפי הכלל שלו: נקודה לכל שנה, משנת הבסיס עד שנת האופק (מעוגל ל-0.01 GW, ב-W). */
-export function planCurve(key: PlanRuleKey, p: ScenarioPlanParams, baseYear: number, horizonYear: number): CapacityPoint[] {
-  return yearRange(baseYear, horizonYear).map((year) => ({ year, power: roundPower(planCapacity(key, p, year, baseYear)) }));
-}
-
-/** מחליף את העקומה של מקור אחד (ומפעיל אותו). */
+/** Replaces one source's curve (and enables it). */
 const withCurve = (s: SupplyScenario, key: string, capacity: CapacityPoint[]): SupplyScenario => ({
   ...s,
   sources: s.sources.map((x) => (x.key === key ? { ...x, capacity, enabled: true } : x)),
 });
 
-/** תקרת ההספק של מקור בתרחיש (W; Infinity כשאין). */
+/** A source's total capacity cap in the scenario (W; Infinity when none). */
 const capOf = (s: SupplyScenario, key: string) => s.sources.find((x) => x.key === key)?.maxPower ?? Infinity;
 
-/** עקומת הכלל של מקור בתרחיש, חסומה בתקרה שלו (maxPower). */
-const ruleCurve = (s: SupplyScenario, key: PlanRuleKey, base: number, horizon: number): CapacityPoint[] => {
-  const cap = capOf(s, key);
-  return planCurve(key, s.planParams!, base, horizon).map((c) => ({ year: c.year, power: Math.min(c.power, cap) }));
-};
+/** Whether a source is a power channel in rule mode (the fuel bands' rules are shares, not capacity). */
+const buildsCapacity = (src: SupplySource | undefined): src is SupplySource & { rule: SourceRule } =>
+  !!src?.rule && src.rule.mode === 'rule' && !(FUEL_RULE_KEYS as readonly string[]).includes(src.key);
 
 /**
- * הגז הטבעי משלים את מה שכל שאר המקורות הפעילים משאירים, בכל שנה: באנרגיה ובשיא,
- * max(אנרגיה חסרה / (CF · שנה), שיא חסר / credit), מעוגל כלפי מעלה ל-0.01 GW.
+ * The curve a source's rule gives: one point a year from `base` to `horizon`, each the source's existing fleet (its
+ * capacity in the base year) plus what the rule has built, rounded to 0.01 GW and capped by `maxPower`.
  */
-export function refillGas(scenario: SupplyScenario, totals: DemandTotal[]): SupplyScenario {
+export function ruleCurveOf(s: SupplyScenario, key: string, base: number, horizon: number): CapacityPoint[] {
+  const src = s.sources.find((x) => x.key === key);
+  if (!buildsCapacity(src)) return src?.capacity ?? [];
+  const fleet = interpolateCapacity(src.capacity, base);
+  const cap = capOf(s, key);
+  return yearRange(base, horizon).map((year) => ({
+    year,
+    power: Math.min(roundPower(fleet + ruleCapacity(src.rule, year)), cap),
+  }));
+}
+
+/** Options of the gas filler. */
+export interface GasFillOptions {
+  /** The last history year: up to it the gas follows the need freely; the build rate applies after it. */
+  historyUntil?: number;
+}
+
+/** A year in which the gas build rate leaves the demand uncovered, and by how much (W of gas). */
+export interface GasShortfall {
+  year: number;
+  power: number;
+}
+
+/** The gas filler's result: the scenario with the gas curve written, and the years that fall short. */
+export interface GasFill {
+  scenario: SupplyScenario;
+  shortfall: GasShortfall[];
+}
+
+/**
+ * The gas fills what every other enabled source leaves, in energy and in peak:
+ * `need = max(energy gap / (CF · year), peak gap / credit)`, rounded up to 0.01 GW.
+ * With a `maxBuildRate` on the gas source the curve may not rise faster than that per year after the history years:
+ * a backward pass builds early enough for a later need, a forward pass caps each year at the previous one plus the
+ * rate (falls are free, as retirements). A year that the cap leaves below its need is a shortfall.
+ */
+export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: GasFillOptions = {}): GasFill {
   const gas = scenario.sources.find((s) => s.key === GAS_KEY);
-  if (!gas || totals.length === 0) return scenario;
+  if (!gas || totals.length === 0) return { scenario, shortfall: [] };
   const years = totals.map((t) => t.year);
   const others = computeSupply({ ...scenario, sources: scenario.sources.filter((s) => s.key !== GAS_KEY) }, years);
   const byYear = new Map<number, { energy: number; firm: number }>();
@@ -92,47 +84,73 @@ export function refillGas(scenario: SupplyScenario, totals: DemandTotal[]): Supp
     v.firm += p.firmPower;
     byYear.set(p.year, v);
   }
-  const curve = totals.map((t) => {
+  const need = totals.map((t) => {
     const o = byYear.get(t.year) ?? { energy: 0, firm: 0 };
-    const power = Math.max(
-      Math.max(0, t.energy - o.energy) / (Math.max(gas.capacityFactor, 1e-6) * SECONDS_PER_YEAR),
-      Math.max(0, t.peak - o.firm) / Math.max(gas.capacityCredit, 1e-6),
+    return roundUpPower(
+      Math.max(
+        Math.max(0, t.energy - o.energy) / (Math.max(gas.capacityFactor, 1e-6) * SECONDS_PER_YEAR),
+        Math.max(0, t.peak - o.firm) / Math.max(gas.capacityCredit, 1e-6),
+      ),
     );
-    return { year: t.year, power: roundUpPower(power) };
   });
-  return withCurve(scenario, GAS_KEY, curve);
+  const power = [...need];
+  const shortfall: GasShortfall[] = [];
+  if (gas.maxBuildRate !== undefined) {
+    // The rate on the 0.01 GW grid, so rounding never lets a rise exceed it.
+    const rate = Math.floor(gas.maxBuildRate / POWER_STEP + 1e-6) * POWER_STEP;
+    const locked = Math.max(1, years.filter((y) => y <= (opts.historyUntil ?? -Infinity)).length);
+    for (let i = need.length - 2; i >= locked; i--) power[i] = Math.max(need[i], power[i + 1] - rate);
+    for (let i = locked; i < need.length; i++) {
+      const cap = power[i - 1] + rate;
+      if (power[i] > cap) power[i] = cap;
+      if (need[i] > power[i]) shortfall.push({ year: years[i], power: need[i] - power[i] });
+    }
+  }
+  const curve = years.map((year, i) => ({ year, power: power[i] }));
+  return { scenario: withCurve(scenario, GAS_KEY, curve), shortfall };
 }
+
+/** `fillGas` without the shortfall: the scenario with the gas curve refilled. */
+export const refillGas = (scenario: SupplyScenario, totals: DemandTotal[], opts: GasFillOptions = {}): SupplyScenario =>
+  fillGas(scenario, totals, opts).scenario;
 
 /** שנות הבסיס והאופק של הביקוש. */
 const span = (totals: DemandTotal[]) => ({ base: totals[0].year, horizon: totals[totals.length - 1].year });
 
 /**
- * מחיל כלל של מקור אחד על תרחיש ההיצע: העקומה של המקור נכתבת מחדש לפי planParams (עד ה-maxPower שלו),
- * והגז ממלא מחדש.
- * שאר המקורות (גם כאלה שנערכו ידנית) לא משתנים.
+ * Applies one power channel's rule to the supply scenario: its curve is rewritten (fleet + rule, up to its `maxPower`)
+ * and the gas is refilled. Other sources, also hand-edited ones, are kept. A channel not in rule mode is left as it is.
  */
-export function applyPlanRule(scenario: SupplyScenario, key: PlanRuleKey, totals: DemandTotal[]): SupplyScenario {
-  if (!scenario.planParams || totals.length === 0) return scenario;
+export function applyRule(
+  scenario: SupplyScenario,
+  key: string,
+  totals: DemandTotal[],
+  opts: GasFillOptions = {},
+): SupplyScenario {
+  if (totals.length === 0 || !buildsCapacity(scenario.sources.find((x) => x.key === key))) return scenario;
   const { base, horizon } = span(totals);
-  return refillGas(withCurve(scenario, key, ruleCurve(scenario, key, base, horizon)), totals);
+  return refillGas(withCurve(scenario, key, ruleCurveOf(scenario, key, base, horizon)), totals, opts);
 }
 
-/** מחיל את כל הכללים (ששת מקורות החשמל) ואז ממלא בגז. משמש לבניית התרחישים המוכנים. */
-export function applyPlanRules(scenario: SupplyScenario, totals: DemandTotal[]): SupplyScenario {
-  if (!scenario.planParams || totals.length === 0) return scenario;
+/** Applies every power channel's rule and then fills with gas (building the ready-made scenarios). */
+export function applyRules(scenario: SupplyScenario, totals: DemandTotal[], opts: GasFillOptions = {}): SupplyScenario {
+  if (totals.length === 0) return scenario;
   const { base, horizon } = span(totals);
   let s = scenario;
-  for (const key of PLAN_RULE_KEYS) s = withCurve(s, key, ruleCurve(scenario, key, base, horizon));
-  return refillGas(s, totals);
+  for (const src of scenario.sources) {
+    if (buildsCapacity(src)) s = withCurve(s, src.key, ruleCurveOf(scenario, src.key, base, horizon));
+  }
+  return refillGas(s, totals, opts);
 }
 
-/** האם העקומה של מקור עדיין שווה לכלל שלו (בסטייה של עד 0.01 GW), או שנערכה ידנית. */
+/** Whether a source's curve still equals its rule's (within 0.01 GW), or was edited by hand. */
 export function ruleMatches(scenario: SupplyScenario, key: PlanRuleKey, baseYear: number, horizonYear: number): boolean {
   const src = scenario.sources.find((s) => s.key === key);
-  if (!src || !scenario.planParams) return true;
+  if (!buildsCapacity(src)) return true;
   if (!src.enabled) return false;
+  const fleet = interpolateCapacity(src.capacity, baseYear);
   const cap = capOf(scenario, key);
-  const rule = (y: number) => Math.min(cap, planCapacity(key, scenario.planParams!, y, baseYear));
+  const rule = (y: number) => Math.min(cap, fleet + ruleCapacity(src.rule, y));
   return yearRange(baseYear, horizonYear).every(
     (y) => Math.abs(interpolateCapacity(src.capacity, y) - rule(y)) <= 1.1 * POWER_STEP,
   );

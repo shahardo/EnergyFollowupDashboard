@@ -68,7 +68,8 @@ src/
                          withChannelDefaults; endUse.ts: the end-use defaults of a sector's kind, endUseValue / withEndUse for the sector gear); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
-                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, the authoring input of
+                         the fit; planParamsOf: the legacy view derived from the sources' rules; withPlanParams, scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
                          defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
                          policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
@@ -90,8 +91,12 @@ src/
     fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
                          measureNonElectric (same measures as electricity), fuelShares / fuelSupplyPoints (clean / hydrogen / fossil)
-    scenarioPlan.ts      planCapacity, rampCapacity, planCurve, refillGas, applyPlanRule / applyPlanRules (write rule curves into a supply
-                         scenario, gas fills the rest), ruleMatches, planSupply (the "תכנון תרחישים" chart data, curtailed at demand)
+    rules.ts             the common build-out rule (`SourceRule` on a supply source): ruleCapacity (initial + rate from the start year, smoothstep
+                         ramp, capped by total), rulesFromPlanParams / planParamsFromRules (the exact mapping from / to the legacy per-group
+                         `ScenarioPlanParams`, which the scenario-planning tab still speaks), POWER / FUEL / RESIDUAL key lists
+    scenarioPlan.ts      ruleCurveOf, applyRule / applyRules (write rule curves into a supply scenario, gas fills the rest), fillGas / refillGas
+                         (the gas filler: obeys the gas source's `maxBuildRate` after the history years, returns the shortfall years),
+                         ruleMatches, planSupply (the "תכנון תרחישים" chart data, curtailed at demand)
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
@@ -258,13 +263,16 @@ the active slot; `setScenario` (open / duplicate) writes to the slot named by th
 (and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 6 (state from
 before the workbook presets with their reductions drops its scenarios and starts from the current presets, keeping `active`;
 earlier: 3),
-supply 4 (older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
+supply 6 (5 → 6 only moves `planParams` onto the sources, through `upgradeSupply` in `merge`; older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
 projects 4 (a version-3 list is kept and gets the sample tasks of sources that have none). Slider centres come from the active preset. Presets
 carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
-**Supply presets are generated**: `scripts/fit-supply-presets.ts` (`npm run fit:supply`) takes each policy template, sets
-`planParams = planPresets[policy]` and runs `applyPlanRules` against each demand's net totals: the six rule sources (solar,
-solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves (yearly points, capped at `maxPower`), the
-other sources keep the template curves, and gas fills the rest (`refillGas`, energy and peak). `src/data/presets.test.ts` checks every preset covers its demand every year and
+**Supply presets are generated**: `scripts/fit-supply-presets.ts` (`npm run fit:supply`) takes each policy template, writes
+`planPresets[policy]` onto its sources as per-source `rule`s (`withPlanParams`) and runs `applyRules` against each demand's net
+totals: the six rule sources (solar, solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves
+(yearly points, capped at `maxPower`), the other sources keep the template curves, and gas fills the rest (`fillGas`, energy and
+peak) **without rising faster than its `maxBuildRate` (1.5 GW/yr) after `historyUntil`**; every preset must cover its demand with
+that limit (to make the high-demand ones fit, the reference policy enables LNG import: 2 GW by 2030, 4 GW by 2035, and the
+declared policy retires coal in 2030, not 2028). `src/data/presets.test.ts` checks every preset covers its demand every year and
 stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` (what a policy varies) or the catalogue's `defaults` (what a channel is) and re-run.
 
 **Legends** (`StackedAreaChart`): two plain ECharts legends under the plot (first `ceil(n/2)` names, then the rest).
@@ -426,9 +434,13 @@ electricity demand and electricity + fuels, each with a short end label (`tag`,
 ECharts `endLabel`, overlaps shifted; the grid's right margin grows to fit), and the solid total line tagged "+ גז = כולל":
 direct gas is the top band, so the total line is the gas bound and gas has no line of its own. A bound that coincides
 with another (fuels in BCM) is dropped. The supply chart card has the **same policy menu as the
-plan tab's supply chart** (`ScenarioSelect`, same selection). The rule params live in the supply scenario
-(`SupplyScenario.planParams`, optional; `upgradeSupply` fills it from the preset, `planParamsOf` falls back to
-`planPresets[preset]`), so they follow both menus, are saved in files and reset with the slot. A rule slider calls
+plan tab's supply chart** (`ScenarioSelect`, same selection). The rules live on the supply sources
+(`SupplySource.rule`: `mode` rule / points / residual, `start`, `initial`, `rate`, `rampYears`, `total`; W or, for the fuel bands
+`importClean` / `hydrogenImport`, fractions; gas and fossil import are `residual`; `maxBuildRate` W/yr is a separate source field, a catalogue
+default copied from `energySystem.maxAnnualBuild`), so they follow both menus, are saved in files and reset with the slot. The tab still
+speaks the per-group `ScenarioPlanParams` through `planParamsOf` (derived from the rules) and `withPlanParams` (written back);
+a legacy `SupplyScenario.planParams` in an old file or persisted state is converted by `upgradeSupply` and dropped. See
+`docs/UNIFIED-SUPPLY-TAB-PLAN.md` (the plan to merge the two planning tabs; phase 1, the model, is done). A rule slider calls
 `supplyStore.setPlanParam(group, patch, totals)`: for an electricity rule it rewrites that source's curve (`applyPlanRule`)
 and refills gas; other sources (also ones edited in the plan tab) are kept; fuel-share sliders change only `planParams`.
 So a new-tab slider shows at once in the plan tab, and a plan-tab edit / auto-adjust / file open shows at once here; a rule
@@ -510,7 +522,7 @@ hydrogen, `STO_<key>` for storage, which only adds firm capacity) with its own e
 (timeslice capacity factors keeping the source's yearly CF; no profile = dispatchable up to
 `dispatchableAvailability`), `earliestYear`; the reserve-margin tag is its `capacityCredit`. The base-year fleet is
 `residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`,
-and at most `energySystem.maxAnnualBuild[key]` W per year after it (sample values; solar 1.2 GW/yr; `default` for the rest;
+and at most the source's `maxBuildRate` W per year after it (the catalogue default, copied from `energySystem.maxAnnualBuild`: sample values; solar 1.2 GW/yr, gas 1.5; `maxAnnualBuild` stays the fallback for a source without one;
 `follow` always allows the dashboard curve's own yearly rise). **History lock:** years up to `energySystem.historyUntil`
 (2026) are held at the dashboard: every enabled source's capacity = its curve and every switching end-use technology's
 activity = the scenario's carrier split; the planning reserve is 0 through them and then ramps from 1 to `reserveMargin`
@@ -675,7 +687,7 @@ in the window) detects its `kind` and loads it into the matching store.
 **v1 files still open:** `scenarioFiles.ts` validates a `energy-dashboard/v1` file with the old schemas
 (`src/schema/v1.ts`) and converts it with `src/io/migrateV1.ts` (TWh → J, GW → W, MW → W, % → fractions, field renames;
 sources get their economics from the matching preset through `upgradeSupply`); persisted v1 state is migrated the same way
-(persist versions: supply 5, projects 5, priority 2; demand state from before version 6 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
+(persist versions: supply 6, projects 5, priority 2; demand state from before version 6 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
 
 Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J), `growthPct` / `efficiencyPct` →
 `growthRate` / `efficiencyRate`, `nonElectric { fuels, gas, growthRate }`, measures `{ efficiency, saving }` (0..0.4),

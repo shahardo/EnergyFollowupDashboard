@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_DEMAND_PRESET, DEFAULT_SUPPLY_PRESET, DEMAND_PRESETS, SUPPLY_PRESETS, supplyPresets } from '../data/baseline';
-import { planPresets } from '../data/scenarioPlan';
+import { HISTORY_UNTIL } from '../data/history';
+import { planParamsOf, withPlanParams } from '../data/scenarioPlan';
 import { upgradeSupply } from '../data/upgradeSupply';
 import type { DemandTotal } from '../model/demand';
 import { migrateSupplyV1 } from '../io/migrateV1';
-import { applyPlanRule, isRuleKey } from '../model/scenarioPlan';
+import { applyRule, isRuleKey } from '../model/scenarioPlan';
 import { SupplyScenarioSchemaV1 } from '../schema/v1';
 import {
   DemandPresetSchema,
@@ -90,7 +91,7 @@ const patchActive =
 /** חנות תרחישי ההיצע (נשמרת ב-localStorage, גרסה 3). עוקבת אחרי תרחיש הביקוש הנבחר. */
 export const useSupplyStore = create<SupplyState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       demandPreset: useDemandStore.getState().active,
       active: DEFAULT_SUPPLY_PRESET,
       scenarios: initialScenarios(),
@@ -127,23 +128,17 @@ export const useSupplyStore = create<SupplyState>()(
       setPlanParams: (patches, totals) =>
         set(
           patchActive((sc) => {
-            const params = sc.planParams ?? planPresets[sc.preset ?? DEFAULT_SUPPLY_PRESET];
+            const params = planParamsOf(sc);
             const groups = Object.keys(patches) as PlanParamGroup[];
             const planParams = { ...params };
             for (const g of groups) Object.assign(planParams, { [g]: { ...params[g], ...patches[g] } });
-            let next: SupplyScenario = { ...sc, planParams };
-            for (const g of groups) if (isRuleKey(g)) next = applyPlanRule(next, g, totals);
+            // The groups are written as per-source rules; each changed power rule rewrites its curve, then gas refills.
+            let next = withPlanParams(sc, planParams);
+            for (const g of groups) if (isRuleKey(g)) next = applyRule(next, g, totals, { historyUntil: HISTORY_UNTIL });
             return next;
           }),
         ),
-      setPlanParam: (group, patch, totals) =>
-        set(
-          patchActive((sc) => {
-            const params = sc.planParams ?? planPresets[sc.preset ?? DEFAULT_SUPPLY_PRESET];
-            const next = { ...sc, planParams: { ...params, [group]: { ...params[group], ...patch } } };
-            return isRuleKey(group) ? applyPlanRule(next, group, totals) : next;
-          }),
-        ),
+      setPlanParam: (group, patch, totals) => get().setPlanParams({ [group]: patch }, totals),
       setScenario: (s) => {
         const st = useSupplyStore.getState();
         const demandPreset = s.demandPreset ?? st.demandPreset;
@@ -167,8 +162,9 @@ export const useSupplyStore = create<SupplyState>()(
       name: 'energy-dashboard/supply',
       storage: safeJSONStorage,
       // גרסה 4: מקורות חדשים (upgradeSupply ב-merge מוסיף אותם, כבויים).
+      // Version 6: build-out rules on the sources (a legacy `planParams` is converted by upgradeSupply in merge).
       // גרסה 5: יחידות SI (פורמט v2) ונתונים כלכליים; התרחישים מגרסאות קודמות מומרים, ו-upgradeSupply משלים.
-      version: 5,
+      version: 6,
       partialize: (st) => ({ active: st.active, scenarios: st.scenarios }),
       // גרסאות קודמות שמרו תרחיש אחד (1) או שלושה (2): הם נכנסים לשורה של הביקוש הבינוני.
       migrate: (persisted, version) => {

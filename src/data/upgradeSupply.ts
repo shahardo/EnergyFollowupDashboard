@@ -1,6 +1,8 @@
 import type { SupplyScenario, SupplySource } from '../schema';
+import { rulesFromPlanParams } from '../model/rules';
 import { baselineSupply } from './baseline';
 import { mergeByBaseline } from './mergeByBaseline';
+import { scenarioYears } from './scenarioPlan';
 
 const LEGACY_IMPORT = 'import';
 const SPLIT_IMPORT = ['importElectricity', 'importFossil', 'importClean'];
@@ -17,6 +19,8 @@ const ECONOMIC_FIELDS = [
   'earliestYear',
   'realisticYear',
   'profile',
+  'maxBuildRate',
+  'rule',
 ] as const;
 
 /** משלים למקור את השדות הכלכליים שחסרים לו מהמקור באותו מפתח בבסיס; מקור שלא חסר לו כלום חוזר כמו שהוא. */
@@ -28,12 +32,12 @@ function withEconomics(s: SupplySource, base: SupplySource | undefined): SupplyS
 }
 
 /**
- * מעדכן תרחיש אספקה מגרסה קודמת לרשימת המקורות הנוכחית:
- * "יבוא" הישן הופך ל"יבוא חשמל" (עם הערכים שלו), ומקורות שחסרים בתרחיש נוספים
- * בערכי הבסיס שלהם (למשל סולארי 30% / 40%), מקור בלי הנתונים הכלכליים (קובץ v1) מקבל את של הבסיס,
- * ותרחיש בלי planParams מקבל את כללי התכנון של הבסיס. הסדר הוא סדר הבסיס; מקורות שלא מוכרים לבסיס נשארים בסוף.
- * `base` הוא התרחיש המוכן שממנו משלימים (ברירת המחדל: מדיניות מוצהרת).
- * תרחיש שכבר מעודכן חוזר כמו שהוא.
+ * Brings a supply scenario from an earlier version up to the current source list:
+ * the legacy `import` source becomes `importElectricity` (with its values); sources the scenario lacks (e.g. solar 30% /
+ * 40%) are added with the base's values; a source without the economic fields (a v1 file), `maxBuildRate` or a build
+ * rule gets the base's; a legacy `planParams` (rules by group) becomes per-source `rule`s and is dropped.
+ * The order is the base's; sources the base doesn't know stay at the end.
+ * `base` is the preset to complete from (default: the declared policy). An up-to-date scenario is returned as it is.
  */
 export function upgradeSupply(scenario: SupplyScenario, base: SupplyScenario = baselineSupply): SupplyScenario {
   let sources = scenario.sources;
@@ -46,16 +50,18 @@ export function upgradeSupply(scenario: SupplyScenario, base: SupplyScenario = b
     fillPriority = fillPriority.map((k) => (k === LEGACY_IMPORT ? 'importElectricity' : k));
   }
 
+  // A legacy `planParams` (rules by group) becomes the per-source rules; it is then dropped.
+  if (scenario.planParams) {
+    const rules = rulesFromPlanParams(scenario.planParams, scenarioYears({ sources }));
+    sources = sources.map((s) => (rules[s.key] ? { ...s, rule: rules[s.key] } : s));
+  }
   const byKey = new Map(base.sources.map((s) => [s.key, s]));
   const filled = sources.map((s) => withEconomics(s, byKey.get(s.key)));
   if (filled.some((s, i) => s !== sources[i])) sources = filled;
   const merged = mergeByBaseline(sources, base.sources);
-  const needParams = scenario.planParams === undefined && base.planParams !== undefined;
-  if (merged === scenario.sources && !needParams) return scenario;
-  return {
-    ...scenario,
-    sources: merged,
-    fillPriority,
-    ...(needParams ? { planParams: structuredClone(base.planParams!) } : {}),
-  };
+  const dropParams = scenario.planParams !== undefined;
+  if (merged === scenario.sources && !dropParams) return scenario;
+  const rest = { ...scenario };
+  delete rest.planParams;
+  return { ...rest, sources: merged, fillPriority };
 }
