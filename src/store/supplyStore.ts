@@ -1,11 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_DEMAND_PRESET, DEFAULT_SUPPLY_PRESET, DEMAND_PRESETS, SUPPLY_PRESETS, supplyPresets } from '../data/baseline';
-import { planPresets } from '../data/scenarioPlan';
+import { HISTORY_UNTIL } from '../data/history';
+import { planGroupSource, planParamsOf, withPlanParams } from '../data/scenarioPlan';
 import { upgradeSupply } from '../data/upgradeSupply';
 import type { DemandTotal } from '../model/demand';
 import { migrateSupplyV1 } from '../io/migrateV1';
-import { applyPlanRule, isRuleKey } from '../model/scenarioPlan';
+import { defaultRule, isFuelRuleKey, retargetRule } from '../model/rules';
+import { interpolateCapacity, SCALE_FROM_YEAR, scaleCapacityFrom } from '../model/supply';
+import { applyRule, isRuleKey } from '../model/scenarioPlan';
 import { SupplyScenarioSchemaV1 } from '../schema/v1';
 import {
   DemandPresetSchema,
@@ -13,6 +16,7 @@ import {
   SupplyScenarioSchema,
   type DemandPreset,
   type ScenarioPlanParams,
+  type SourceRule,
   type SupplyPreset,
   type SupplyScenario,
   type SupplySource,
@@ -61,6 +65,23 @@ interface SupplyState {
    * אם הוא שייך לתרחיש ביקוש אחר, גם הביקוש עובר אליו.
    */
   setScenario: (s: SupplyScenario) => void;
+  /**
+   * Edits a channel's build-out rule (a patch of its fields; the channel goes to rule mode): its curve is rewritten from the
+   * rule and the gas refilled against `totals` (net demand). Undo restores the scenario from before the edit.
+   */
+  setRule: (key: string, patch: Partial<SourceRule>, totals: DemandTotal[]) => void;
+  /** `setRule` for several channels at once (a group slider). */
+  setRules: (patches: Record<string, Partial<SourceRule>>, totals: DemandTotal[]) => void;
+  /**
+   * Sets channels' installed power (W) at `year` (the horizon): a channel in rule mode keeps its rule's shape and scales it
+   * to land on the target (the existing fleet stays), any other scales its stored points from 2030 on (`scaleCapacityFrom`).
+   * One undoable step; the gas is refilled against `totals`.
+   */
+  setHorizonPower: (targets: Record<string, number>, year: number, totals: DemandTotal[]) => void;
+  /** Attaches a channel to its rule again (or gives it a default one) and rewrites its curve from it. */
+  attachRule: (key: string, totals: DemandTotal[]) => void;
+  /** Detaches a channel from its rule: its stored curve is the truth, and the rule is kept for later. */
+  detachRule: (key: string) => void;
   /** Like setPlanParam for several rule groups at once (a group slider): each rule is applied, then gas refilled. */
   setPlanParams: (patches: Partial<{ [G in PlanParamGroup]: Partial<ScenarioPlanParams[G]> }>, totals: DemandTotal[]) => void;
   rename: (name: string) => void;
@@ -87,10 +108,38 @@ const patchActive =
     return { scenario, scenarios: withSlot(st.scenarios, st.demandPreset, st.active, scenario), previous: null };
   };
 
+/**
+ * Like `patchActive`, but the edit can be undone: the scenario from before the first such edit since the last
+ * other edit is kept (so a slider drag undoes as one step).
+ */
+const patchUndoable =
+  (fn: (s: SupplyScenario) => SupplyScenario) =>
+  (st: SupplyState): Partial<SupplyState> => ({
+    ...patchActive(fn)(st),
+    previous: st.previous ?? st.scenario,
+  });
+
+/** A source whose stored curve is edited directly leaves rule mode: the points are the truth now. */
+const detachIfEdited = (src: SupplySource, patch: Partial<SupplySource>): SupplySource => {
+  const next = { ...src, ...patch };
+  return patch.capacity && next.rule?.mode === 'rule' && !isFuelRuleKey(next.key) ? { ...next, rule: { ...next.rule, mode: 'points' } } : next;
+};
+
+/** `next` with every channel whose curve differs from `prev`'s (an auto-adjust wrote to it) detached from its rule. */
+const detachChanged = (prev: SupplyScenario, next: SupplyScenario): SupplyScenario => ({
+  ...next,
+  sources: next.sources.map((s) => {
+    const before = prev.sources.find((x) => x.key === s.key);
+    return before && before.capacity !== s.capacity && JSON.stringify(before.capacity) !== JSON.stringify(s.capacity)
+      ? detachIfEdited(s, { capacity: s.capacity })
+      : s;
+  }),
+});
+
 /** חנות תרחישי ההיצע (נשמרת ב-localStorage, גרסה 3). עוקבת אחרי תרחיש הביקוש הנבחר. */
 export const useSupplyStore = create<SupplyState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       demandPreset: useDemandStore.getState().active,
       active: DEFAULT_SUPPLY_PRESET,
       scenarios: initialScenarios(),
@@ -104,7 +153,8 @@ export const useSupplyStore = create<SupplyState>()(
             : { demandPreset, scenario: st.scenarios[demandPreset][st.active], previous: null },
         ),
       setFillPriority: (fillPriority) => set(patchActive((sc) => ({ ...sc, fillPriority }))),
-      applyAutoFill: (next) => set((st) => ({ ...patchActive(() => next)(st), previous: st.scenario })),
+      applyAutoFill: (next) =>
+        set((st) => ({ ...patchActive(() => detachChanged(st.scenario, next))(st), previous: st.scenario })),
       undoAutoFill: () =>
         set((st) => {
           const prev = st.previous;
@@ -114,36 +164,80 @@ export const useSupplyStore = create<SupplyState>()(
         set(
           patchActive((sc) => ({
             ...sc,
-            sources: sc.sources.map((s) => (s.key === key ? { ...s, ...patch } : s)),
+            sources: sc.sources.map((s) => (s.key === key ? detachIfEdited(s, patch) : s)),
           })),
         ),
       updateSources: (patches) =>
         set(
           patchActive((sc) => ({
             ...sc,
-            sources: sc.sources.map((s) => (patches[s.key] ? { ...s, ...patches[s.key] } : s)),
+            sources: sc.sources.map((s) => (patches[s.key] ? detachIfEdited(s, patches[s.key]) : s)),
+          })),
+        ),
+      setRules: (patches, totals) =>
+        set(
+          patchUndoable((sc) => {
+            const keys = Object.keys(patches).filter((k) => sc.sources.some((s) => s.key === k));
+            let next: SupplyScenario = {
+              ...sc,
+              sources: sc.sources.map((s) =>
+                patches[s.key] && keys.includes(s.key)
+                  ? { ...s, rule: { ...(s.rule ?? defaultRule(s, totals[0]?.year ?? 2025)), ...patches[s.key], mode: 'rule' } }
+                  : s,
+              ),
+            };
+            for (const k of keys) next = applyRule(next, k, totals, { historyUntil: HISTORY_UNTIL });
+            return next;
+          }),
+        ),
+      setHorizonPower: (targets, year, totals) =>
+        set(
+          patchUndoable((sc) => {
+            const baseYear = totals[0]?.year ?? 2025;
+            const ruled: string[] = [];
+            let next: SupplyScenario = {
+              ...sc,
+              sources: sc.sources.map((s) => {
+                const target = targets[s.key];
+                if (target === undefined) return s;
+                if (s.rule?.mode === 'rule' && !isFuelRuleKey(s.key)) {
+                  ruled.push(s.key);
+                  const fleet = interpolateCapacity(s.capacity, baseYear);
+                  const { initial, rate, total } = retargetRule(s.rule, year, Math.max(0, target - fleet));
+                  return { ...s, rule: { ...s.rule, initial, rate, ...(total === undefined ? {} : { total }) } };
+                }
+                return detachIfEdited(s, { capacity: scaleCapacityFrom(s.capacity, SCALE_FROM_YEAR, year, target) });
+              }),
+            };
+            for (const k of ruled) next = applyRule(next, k, totals, { historyUntil: HISTORY_UNTIL });
+            return next;
+          }),
+        ),
+      setRule: (key, patch, totals) => get().setRules({ [key]: patch }, totals),
+      attachRule: (key, totals) => get().setRules({ [key]: {} }, totals),
+      detachRule: (key) =>
+        set(
+          patchUndoable((sc) => ({
+            ...sc,
+            sources: sc.sources.map((s) =>
+              s.key === key && s.rule?.mode === 'rule' ? { ...s, rule: { ...s.rule, mode: 'points' } } : s,
+            ),
           })),
         ),
       setPlanParams: (patches, totals) =>
         set(
-          patchActive((sc) => {
-            const params = sc.planParams ?? planPresets[sc.preset ?? DEFAULT_SUPPLY_PRESET];
+          patchUndoable((sc) => {
+            const params = planParamsOf(sc);
             const groups = Object.keys(patches) as PlanParamGroup[];
             const planParams = { ...params };
             for (const g of groups) Object.assign(planParams, { [g]: { ...params[g], ...patches[g] } });
-            let next: SupplyScenario = { ...sc, planParams };
-            for (const g of groups) if (isRuleKey(g)) next = applyPlanRule(next, g, totals);
+            // The groups are written as per-source rules; each changed power rule rewrites its curve, then gas refills.
+            let next = withPlanParams(sc, planParams, groups.map(planGroupSource));
+            for (const g of groups) if (isRuleKey(g)) next = applyRule(next, g, totals, { historyUntil: HISTORY_UNTIL });
             return next;
           }),
         ),
-      setPlanParam: (group, patch, totals) =>
-        set(
-          patchActive((sc) => {
-            const params = sc.planParams ?? planPresets[sc.preset ?? DEFAULT_SUPPLY_PRESET];
-            const next = { ...sc, planParams: { ...params, [group]: { ...params[group], ...patch } } };
-            return isRuleKey(group) ? applyPlanRule(next, group, totals) : next;
-          }),
-        ),
+      setPlanParam: (group, patch, totals) => get().setPlanParams({ [group]: patch }, totals),
       setScenario: (s) => {
         const st = useSupplyStore.getState();
         const demandPreset = s.demandPreset ?? st.demandPreset;
@@ -167,8 +261,9 @@ export const useSupplyStore = create<SupplyState>()(
       name: 'energy-dashboard/supply',
       storage: safeJSONStorage,
       // גרסה 4: מקורות חדשים (upgradeSupply ב-merge מוסיף אותם, כבויים).
+      // Version 6: build-out rules on the sources (a legacy `planParams` is converted by upgradeSupply in merge).
       // גרסה 5: יחידות SI (פורמט v2) ונתונים כלכליים; התרחישים מגרסאות קודמות מומרים, ו-upgradeSupply משלים.
-      version: 5,
+      version: 6,
       partialize: (st) => ({ active: st.active, scenarios: st.scenarios }),
       // גרסאות קודמות שמרו תרחיש אחד (1) או שלושה (2): הם נכנסים לשורה של הביקוש הבינוני.
       migrate: (persisted, version) => {

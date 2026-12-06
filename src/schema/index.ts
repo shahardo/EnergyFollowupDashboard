@@ -167,6 +167,29 @@ export const ScenarioPlanParamsSchema = z.object({
 });
 
 // ---------- היצע ----------
+/**
+ * How a channel's stored capacity curve (or, for the fuel bands, its share of the fuel demand) is produced:
+ * `rule` = built by the rule below, `points` = the stored curve is the truth, `residual` = computed to fill what the other
+ * channels leave (gas, fossil-fuel import). A source without a `rule` is in `points` mode.
+ */
+export const RuleModeSchema = z.enum(['rule', 'points', 'residual']);
+
+/**
+ * A build-out rule: from `start` on, the channel adds `rate` every year (the rate counts in the start year itself,
+ * ramped in by a smoothstep over `rampYears`; 0 = immediately), plus `initial` once in the start year, capped by `total`.
+ * Units: W and W/yr for a power channel, fraction and fraction/yr for the fuel bands (importClean, hydrogenImport).
+ * The channel's existing fleet (its capacity in the first year) is held flat and the rule is added on top.
+ */
+export const SourceRuleSchema = z.object({
+  mode: RuleModeSchema,
+  start: z.number().int(),
+  initial: z.number().min(0),
+  rate: z.number().min(0),
+  rampYears: z.number().min(0),
+  /** Cap on what the rule builds (W or fraction); missing = unbounded. */
+  total: z.number().min(0).optional(),
+});
+
 /** נקודת עוגן של הספק מותקן (W) בשנה מסוימת; בין הנקודות יש אינטרפולציה לינארית. */
 export const CapacityPointSchema = z.object({
   year: z.number().int(),
@@ -211,6 +234,10 @@ export const SupplySourceSchema = z.object({
   realisticYear: z.number().int().optional(),
   /** צורת הזמינות לאורך היום והעונה: שם פרופיל מ-energySystem.json (ברירת מחדל: קבוע). */
   profile: z.string().optional(),
+  /** The most new capacity the channel can add in one year (W/yr): limits the gas filler and the OSeMOSYS build. */
+  maxBuildRate: z.number().nonnegative().optional(),
+  /** The channel's build-out rule (see SourceRuleSchema). Missing = the stored capacity points are the truth. */
+  rule: SourceRuleSchema.optional(),
 });
 
 /** תרחיש היצע: המקורות וסדר ההשלמה האוטומטית (fillPriority, מפתחות מקורות). */
@@ -225,7 +252,10 @@ export const SupplyScenarioSchema = z.object({
   demandScenarioRef: z.string().optional(),
   sources: z.array(SupplySourceSchema),
   fillPriority: z.array(z.string()),
-  /** כללי המילוי של טאב תכנון התרחישים (שיפועים, שנות התחלה, תמהיל הדלקים). אם חסר: של התרחיש המוכן. */
+  /**
+   * Legacy (before the per-source `rule`): the scenario-planning rules by group. Read only to convert an old file or
+   * saved state (`upgradeSupply` turns it into per-source rules and drops it); never written.
+   */
   planParams: ScenarioPlanParamsSchema.optional(),
 });
 
@@ -322,6 +352,7 @@ export type DemandPreset = z.infer<typeof DemandPresetSchema>;
 export type SupplyPreset = z.infer<typeof SupplyPresetSchema>;
 export type CapacityPoint = z.infer<typeof CapacityPointSchema>;
 export type SupplySource = z.infer<typeof SupplySourceSchema>;
+export type SourceRule = z.infer<typeof SourceRuleSchema>;
 export type SupplyScenario = z.infer<typeof SupplyScenarioSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;

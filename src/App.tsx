@@ -11,7 +11,6 @@ import { useUiStore } from './store/uiStore';
 import { OptimizePage } from './pages/OptimizePage';
 import { PlanPage } from './pages/PlanPage';
 import { PriorityPage } from './pages/PriorityPage';
-import { ScenarioPlanPage } from './pages/ScenarioPlanPage';
 import { TrackingPage } from './pages/TrackingPage';
 import { TrilemmaPage } from './pages/TrilemmaPage';
 
@@ -19,6 +18,12 @@ import { TrilemmaPage } from './pages/TrilemmaPage';
 function PyramidRedirect() {
   useEffect(() => useUiStore.getState().setTrilemmaView('3d'), []);
   return <Navigate to="/trilemma" replace />;
+}
+
+/** The old /scenarios tab was merged into the plan tab as its demand-limited supply mode: open the plan in that mode. */
+function ScenariosRedirect() {
+  useEffect(() => useUiStore.getState().setSupplyLimit('limited'), []);
+  return <Navigate to="/plan" replace />;
 }
 
 /**
@@ -90,7 +95,8 @@ function Shell() {
             {/* הכתובות הישנות של מסכי הביקוש וההיצע מפנות לדף התכנון המשולב */}
             <Route path="/demand" element={<Navigate to="/plan" replace />} />
             <Route path="/supply" element={<Navigate to="/plan" replace />} />
-            <Route path="/scenarios" element={<ScenarioPlanPage />} />
+            {/* הטאב "תכנון תרחישים" אוחד עם טאב התכנון: מצב ההיצע "מוגבל לביקוש" */}
+            <Route path="/scenarios" element={<ScenariosRedirect />} />
             <Route path="/priority" element={<PriorityPage />} />
             <Route path="/tracking" element={<TrackingPage />} />
             <Route path="/trilemma" element={<TrilemmaPage />} />

@@ -1,12 +1,16 @@
 import { Group, NumberInput, SimpleGrid, Slider, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
+import { isFuelRuleKey } from '../../model/rules';
 import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
 import { fromGW, fromPct, toGW, toPct } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
+import { useSupplyStore } from '../../store/supplyStore';
+import { useSeries } from '../../store/useSeries';
 import { numOr } from './inputs';
 import { ParamTabs } from './ParamTabs';
+import { RuleEditor } from './RuleEditor';
 
 interface Props {
   source: SupplySource;
@@ -31,7 +35,8 @@ const ANCHOR_STEP_YEARS = 5;
 const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 
 /**
- * The channel's parameters in the panel behind its three-dots button, in tabs: installed-capacity anchor points, model
+ * The channel's parameters in the panel behind its three-dots button, in tabs: the capacity track (a build-out rule, or the
+ * installed-capacity anchor points; `RuleEditor`), model
  * parameters (CF, credit, cap, retire / start years), economics (also for OSeMOSYS), and the trilemma scores and
  * feasibility (the same values the priority table edits).
  */
@@ -39,6 +44,10 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
   const t = he.supply;
   const score = useScoreOf()(source.key);
   const setScore = usePriorityStore((s) => s.setScore);
+  const totals = useSeries().totals;
+  const setRule = useSupplyStore((s) => s.setRule);
+  const attachRule = useSupplyStore((s) => s.attachRule);
+  const detachRule = useSupplyStore((s) => s.detachRule);
   const anchors = source.capacity;
   const anchorYears = Array.from(
     { length: Math.floor((maxYear - minYear) / ANCHOR_STEP_YEARS) + 1 },
@@ -154,6 +163,16 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         value={source.maxPower === undefined ? '' : toGW(source.maxPower)}
         onChange={(v) => onChange({ maxPower: typeof v === 'number' ? fromGW(Math.max(0, v)) : undefined })}
       />
+      <NumberInput
+        size="xs"
+        label={t.maxBuildRate}
+        placeholder={t.noRate}
+        min={0}
+        step={0.1}
+        decimalScale={2}
+        value={source.maxBuildRate === undefined ? '' : toGW(source.maxBuildRate)}
+        onChange={(v) => onChange({ maxBuildRate: typeof v === 'number' ? fromGW(Math.max(0, v)) : undefined })}
+      />
       <SimpleGrid cols={3} spacing="xs" verticalSpacing={4}>
         <NumberInput
           size="xs"
@@ -229,7 +248,22 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
   return (
     <ParamTabs
       tabs={[
-        { value: 'anchors', label: t.tabs.anchors, content: anchorsTab },
+        {
+          value: 'anchors',
+          label: t.tabs.anchors,
+          // A fuel band's rule is a share of the fuel demand (set in the fuels section), not a capacity.
+          content: isFuelRuleKey(source.key) ? (
+            anchorsTab
+          ) : (
+            <RuleEditor
+              source={source}
+              points={anchorsTab}
+              onRule={(patch) => setRule(source.key, patch, totals)}
+              onAttach={() => attachRule(source.key, totals)}
+              onDetach={() => detachRule(source.key)}
+            />
+          ),
+        },
         { value: 'model', label: t.tabs.model, content: modelTab },
         { value: 'economics', label: t.tabs.economics, content: economicsTab },
         { value: 'trilemma', label: t.tabs.trilemma, content: trilemmaTab },

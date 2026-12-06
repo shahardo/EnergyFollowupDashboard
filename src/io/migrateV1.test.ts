@@ -20,7 +20,9 @@ describe('v1 files', () => {
   it('a v1 supply file becomes the v2 preset once the economics are filled in', () => {
     const r = parseScenarioText(JSON.stringify(supplyV1));
     if (r.kind !== 'supply') throw new Error(r.kind);
-    const preset = SupplyFileSchema.parse(sampleSupply).data;
+    const raw = SupplyFileSchema.parse(sampleSupply).data;
+    // The fixture still carries a legacy `planParams`; upgrading turns it into per-source rules.
+    const preset = upgradeSupply(raw, raw);
     expect(r.data.sources[0].capitalCost).toBeUndefined();
     const up = upgradeSupply(r.data, preset);
     expect(up.sources.map((s) => s.key)).toEqual(preset.sources.map((s) => s.key));

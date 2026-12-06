@@ -53,6 +53,11 @@ def with_channel_defaults(source: dict) -> dict:
     return {**defaults, **source}
 
 
+def history_until() -> int:
+    """The last history year (`energySystem.historyUntil`): the gas filler's build rate applies after it."""
+    return int(read_json("energySystem.json").get("historyUntil") or 0)
+
+
 def policy_template(policy: str) -> dict:
     """A policy template (src/data/policies): only what the policy varies; the rest comes from the catalogue."""
     data = read_json(f"policies/supply-{policy}.json")["data"]

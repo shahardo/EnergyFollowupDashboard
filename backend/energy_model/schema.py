@@ -144,6 +144,18 @@ class ScenarioPlanParams(Model):
     hydrogen: Share
 
 
+class SourceRule(Model):
+    """A build-out rule (mirror of SourceRuleSchema): `rate` is added every year from `start` (inclusive), ramped in
+    over `rampYears`, plus `initial` once, capped by `total`. W and W/yr (fractions for the fuel bands)."""
+
+    mode: Literal["rule", "points", "residual"]
+    start: int
+    initial: NonNeg
+    rate: NonNeg
+    rampYears: NonNeg
+    total: NonNeg | None = None
+
+
 class CapacityPoint(Model):
     year: int
     power: NonNeg
@@ -169,6 +181,8 @@ class SupplySource(Model):
     earliestYear: int | None = None
     realisticYear: int | None = None
     profile: str | None = None
+    maxBuildRate: NonNeg | None = None
+    rule: SourceRule | None = None
 
 
 class SupplyScenario(Model):

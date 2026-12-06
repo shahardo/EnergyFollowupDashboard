@@ -9,7 +9,7 @@
     "fillPriority": ["gas", "solar", "storage", "wind", "other"],
     "sources": [
       {"key": "gas", "enabled": true, "capacity": [{"year": 2025, "power": 12000000000}, {"year": 2035, "power": 16000000000}, {"year": 2050, "power": 18000000000}]},
-      {"key": "lng", "enabled": false, "capacity": [{"year": 2025, "power": 0}, {"year": 2035, "power": 2000000000}]},
+      {"key": "lng", "enabled": true, "capacity": [{"year": 2025, "power": 0}, {"year": 2030, "power": 2000000000}, {"year": 2035, "power": 4000000000}]},
       {"key": "gasCcs", "enabled": false, "capacity": [{"year": 2025, "power": 0}]},
       {"key": "coal", "enabled": true, "capacity": [{"year": 2025, "power": 4800000000}], "retireYear": 2030},
       {"key": "solar", "enabled": true, "capacity": [{"year": 2025, "power": 6000000000}, {"year": 2030, "power": 12000000000}, {"year": 2050, "power": 25000000000}]},

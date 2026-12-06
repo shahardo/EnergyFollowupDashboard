@@ -3,10 +3,13 @@ import { fromGW as GW, fromTWh as TWh } from '../model/units';
 import { demandTotals, projectDemand } from '../model/demand';
 import { computeGap } from '../model/gap';
 import { applyMeasures, netTotals } from '../model/measures';
-import { computeSupply } from '../model/supply';
+import { ruleMatches, PLAN_RULE_KEYS, fillGas } from '../model/scenarioPlan';
+import { computeSupply, interpolateCapacity } from '../model/supply';
+import { toGW } from '../model/units';
 import { yearRange } from '../model/years';
 import type { DemandPreset, SupplyPreset } from '../schema';
 import { DEMAND_PRESETS, SUPPLY_PRESETS, demandPresets, supplyPresets } from './baseline';
+import { HISTORY_UNTIL } from './history';
 import { upgradeDemand } from './upgradeDemand';
 import { upgradeSupply } from './upgradeSupply';
 
@@ -47,6 +50,41 @@ describe('scenario presets', () => {
         }
       }
     }
+  });
+  it('the gas never rises faster than its maxBuildRate after the history years, and nothing falls short', () => {
+    for (const d of DEMAND_PRESETS) {
+      const totals = netTotals(
+        applyMeasures(demandTotals(projectDemand(demandPresets[d])), demandPresets[d].measures, 2025, 2050),
+      );
+      for (const p of SUPPLY_PRESETS) {
+        const s = supplyPresets[d][p];
+        const gas = s.sources.find((x) => x.key === 'gas')!;
+        expect(gas.maxBuildRate, `${d}/${p}`).toBeGreaterThan(0);
+        const curve = yearRange(2025, 2050).map((y) => interpolateCapacity(gas.capacity, y));
+        for (let i = 1; i < curve.length; i++) {
+          if (2025 + i > HISTORY_UNTIL) {
+            expect(toGW(curve[i] - curve[i - 1]), `${d}/${p} ${2025 + i}`).toBeLessThanOrEqual(toGW(gas.maxBuildRate!) + 1e-9);
+          }
+        }
+        expect(fillGas(s, totals, { historyUntil: HISTORY_UNTIL }).shortfall, `${d}/${p}`).toEqual([]);
+      }
+    }
+  });
+  it('every rule channel of a preset is on its rule (the stored curve is what the rule gives)', () => {
+    for (const d of DEMAND_PRESETS)
+      for (const p of SUPPLY_PRESETS)
+        for (const k of PLAN_RULE_KEYS) expect(ruleMatches(supplyPresets[d][p], k, 2025, 2050), `${d}/${p}/${k}`).toBe(true);
+  });
+  it('the demand-limited gas of an unedited preset is its stored gas (toggling the mode changes no band)', () => {
+    for (const d of DEMAND_PRESETS)
+      for (const p of SUPPLY_PRESETS) {
+        const s = supplyPresets[d][p];
+        const filled = fillGas(s, net(d), { historyUntil: HISTORY_UNTIL }).scenario;
+        const power = (x: typeof s) => yearRange(2025, 2050).map((y) => interpolateCapacity(x.sources.find((q) => q.key === 'gas')!.capacity, y));
+        const a = power(filled);
+        const b = power(s);
+        a.forEach((v, i) => expect(Math.abs(v - b[i]), `${d}/${p} ${2025 + i}`).toBeLessThan(1));
+      }
   });
   it('no preset goes over a source maxPower', () => {
     for (const d of DEMAND_PRESETS)

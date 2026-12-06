@@ -6,7 +6,8 @@ import math
 
 import pytest
 
-from energy_model.core import js_round, linear_share, round2, round_power, round_up_power, year_range
+from energy_model.core import SECONDS_PER_YEAR, js_round, linear_share, round2, round_power, round_up_power, year_range
+from energy_model.data import plan_presets, supply_preset
 from energy_model.demand import (
     apply_measures,
     peak_from_energy,
@@ -16,7 +17,15 @@ from energy_model.demand import (
     sub_fuel_share,
 )
 from energy_model.jsjson import js_number, stringify
-from energy_model.plan import fuel_shares, plan_capacity, ramp_capacity
+from energy_model.plan import (
+    fill_gas,
+    fuel_shares,
+    plan_params_from_rules,
+    refill_gas,
+    rule_capacity,
+    rules_from_plan_params,
+    with_plan_params,
+)
 from energy_model.supply import interpolate_capacity, scale_capacity_from, set_capacity_at, source_capacity
 from energy_model.units import from_gw as GW
 from energy_model.units import from_twh as TWh
@@ -113,26 +122,93 @@ def test_supply_helpers():
     assert scaled[1] == {"year": 2030, "power": 17.6e9}
 
 
-def test_plan_rules():
-    p = {
-        "solar": {"base": GW(6), "slope": GW(1)},
-        "solar30": {"start": 2030, "slope": GW(0.5)},
-        "solar40": {"start": 2035, "slope": GW(0.5)},
-        "importElectricity": {"start": 2030, "step": GW(1), "stepYears": 5, "steps": 4},
-        "geothermal": {"start": 2035, "rate": GW(0.2), "rampYears": 10},
-        "fusion": {"start": 2040, "rate": GW(0.5), "rampYears": 5},
-        "cleanFuels": {"start": 2030, "share": 0.2},
-        "hydrogen": {"start": 2040, "share": 0.1},
-    }
-    assert plan_capacity("solar", p, 2035, 2025) == GW(16)
-    assert plan_capacity("solar30", p, 2029, 2025) == 0 and plan_capacity("solar30", p, 2031, 2025) == GW(1)
-    assert plan_capacity("importElectricity", p, 2030, 2025) == GW(1)
-    assert plan_capacity("importElectricity", p, 2060, 2025) == GW(4)
-    assert ramp_capacity(p["fusion"], 2039) == 0
-    assert ramp_capacity({"start": 2040, "rate": 1, "rampYears": 0}, 2042) == 3
+def _legacy_ramp(q: dict, year: int) -> float:
+    """The scenario-planning ramp formula as it was before the common rule."""
+
+    def smooth(x: float) -> float:
+        return 0.0 if x <= 0 else 1.0 if x >= 1 else x * x * (3 - 2 * x)
+
+    return sum(
+        q["rate"] * (smooth((y - q["start"] + 1) / q["rampYears"]) if q["rampYears"] > 0 else 1)
+        for y in range(q["start"], year + 1)
+    )
+
+
+def _legacy_capacity(key: str, p: dict, year: int, base: int) -> float:
+    if key == "solar":
+        return p["solar"]["slope"] * max(0, year - base)
+    if key in ("solar30", "solar40"):
+        return p[key]["slope"] * max(0, year - p[key]["start"] + 1)
+    if key == "importElectricity":
+        q = p[key]
+        anchors = [{"year": q["start"] - 1, "power": 0}] + [
+            {"year": q["start"] + k * q["stepYears"], "power": q["step"] * (k + 1)} for k in range(q["steps"])
+        ]
+        return interpolate_capacity(anchors, year)
+    return _legacy_ramp(p[key], year)
+
+
+@pytest.mark.parametrize("policy", ["reference", "declared", "tested"])
+def test_common_rule_matches_the_old_formulas(policy):
+    p = plan_presets()[policy]
+    rules = rules_from_plan_params(p, 2025, 2050)
+    for key in ("solar", "solar30", "solar40", "importElectricity", "geothermal", "fusion"):
+        for y in range(2025, 2051):
+            assert abs(rule_capacity(rules[key], y) - _legacy_capacity(key, p, y, 2025)) < 1, (key, y)
+    for y in range(2025, 2051):
+        for rule_key, group in (("importClean", "cleanFuels"), ("hydrogenImport", "hydrogen")):
+            q = p[group]
+            old = 0 if y < q["start"] else q["share"] * linear_share(y, q["start"], 2050)
+            assert rule_capacity(rules[rule_key], y) == pytest.approx(old, abs=1e-12)
+    s = with_plan_params(supply_preset("medium", "declared"), p)
+    assert plan_params_from_rules(s["sources"]) == p
     s = fuel_shares(2050, p, 2050)
-    assert s["importClean"] == pytest.approx(0.2) and s["hydrogenImport"] == pytest.approx(0.1)
+    assert s["importClean"] == pytest.approx(p["cleanFuels"]["share"])
     assert math.isclose(sum(s.values()), 1)
+
+
+def test_rule_semantics():
+    imp = rules_from_plan_params(plan_presets()["declared"], 2025, 2050)["importElectricity"]
+    assert [rule_capacity(imp, y) / 1e9 for y in (2029, 2030, 2035, 2040, 2045, 2050)] == [0, 1, 2, 3, 4, 4]
+    assert rule_capacity({"mode": "points", "start": 2030, "initial": 1, "rate": 1, "rampYears": 0}, 2040) == 0
+    rule = {"mode": "rule", "start": 2030, "initial": 1, "rate": 1, "rampYears": 0, "total": 3}
+    assert rule_capacity(rule, 2040) == 3
+
+
+def _gas_only(rate: float | None) -> dict:
+    gas = next(x for x in supply_preset("medium", "declared")["sources"] if x["key"] == "gas")
+    gas = {**gas, "capacity": [{"year": 2025, "power": GW(10)}]}
+    if rate is None:
+        gas.pop("maxBuildRate", None)
+    else:
+        gas["maxBuildRate"] = rate
+    return {"sources": [gas], "fillPriority": []}
+
+
+def _need(gw: list[float]) -> list[dict]:
+    return [{"year": 2025 + i, "energy": GW(g) * 0.55 * SECONDS_PER_YEAR, "peak": 0.0} for i, g in enumerate(gw)]
+
+
+def _curve(s: dict) -> list[float]:
+    return [round(c["power"] / 1e9, 6) for c in s["sources"][0]["capacity"]]
+
+
+def test_gas_filler_with_a_build_rate():
+    s, short = fill_gas(_gas_only(None), _need([10, 10, 14, 20]), 2026)
+    assert _curve(s) == [10, 10, 14, 20] and short == []
+    s, short = fill_gas(_gas_only(GW(1.5)), _need([10, 10, 10, 10, 13]), 2026)  # early build for a later need
+    assert _curve(s) == [10, 10, 10, 11.5, 13] and short == []
+    s, short = fill_gas(_gas_only(GW(1.5)), _need([10, 10, 11, 4, 4]), 2026)  # falls are free
+    assert _curve(s) == [10, 10, 11, 4, 4] and short == []
+    s, _ = fill_gas(_gas_only(GW(1)), _need([10, 15, 15, 15]), 2026)  # the history years follow the need
+    assert _curve(s)[1] == 15
+    s, short = fill_gas(_gas_only(GW(1)), _need([10, 10, 14, 14]), 2026)
+    assert _curve(s) == [10, 10, 11, 12]
+    assert [(x["year"], round(x["power"] / 1e9, 6)) for x in short] == [(2027, 3), (2028, 2)]
+    assert (
+        refill_gas(_gas_only(GW(1)), _need([10, 10, 14, 14]), 2026)
+        == fill_gas(_gas_only(GW(1)), _need([10, 10, 14, 14]), 2026)[0]
+    )
 
 
 @pytest.mark.parametrize(

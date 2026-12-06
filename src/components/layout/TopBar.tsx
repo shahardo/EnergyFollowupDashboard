@@ -22,14 +22,14 @@ export function TopBar() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const tab =
-    (['scenarios', 'priority', 'tracking', 'trilemma', 'optimize'] as const).find((v) =>
+    (['priority', 'tracking', 'trilemma', 'optimize'] as const).find((v) =>
       pathname.startsWith(`/${v}`),
     ) ?? 'plan';
   const apiOnline = useApiStore((s) => s.status === 'online');
 
   const detail = useUiStore((s) => s.detail);
   const setDetail = useUiStore((s) => s.setDetail);
-  const charts = tab === 'plan' || tab === 'scenarios';
+  const charts = tab === 'plan';
   const actions = useScenarioActions();
   const [confirmReset, setConfirmReset] = useState<ScenarioKind | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -57,7 +57,6 @@ export function TopBar() {
       >
         <Tabs.List>
           <Tabs.Tab value="plan">{he.tabs.plan}</Tabs.Tab>
-          <Tabs.Tab value="scenarios">{he.tabs.scenarios}</Tabs.Tab>
           <Tabs.Tab value="priority">{he.tabs.priority}</Tabs.Tab>
           <Tabs.Tab value="tracking">{he.tabs.tracking}</Tabs.Tab>
           <Tabs.Tab value="trilemma">{he.tabs.trilemma}</Tabs.Tab>

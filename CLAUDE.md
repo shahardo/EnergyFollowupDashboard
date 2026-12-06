@@ -68,7 +68,8 @@ src/
                          withChannelDefaults; endUse.ts: the end-use defaults of a sector's kind, endUseValue / withEndUse for the sector gear); energySystem.json: the rest of the OSeMOSYS input (timeslices, profiles,
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
-                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, planParamsOf); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, the authoring input of
+                         the fit; planParamsOf: the legacy view derived from the sources' rules; withPlanParams, scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
                          defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
                          policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
@@ -90,8 +91,12 @@ src/
     fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
                          measureNonElectric (same measures as electricity), fuelShares / fuelSupplyPoints (clean / hydrogen / fossil)
-    scenarioPlan.ts      planCapacity, rampCapacity, planCurve, refillGas, applyPlanRule / applyPlanRules (write rule curves into a supply
-                         scenario, gas fills the rest), ruleMatches, planSupply (the "תכנון תרחישים" chart data, curtailed at demand)
+    rules.ts             the common build-out rule (`SourceRule` on a supply source): ruleCapacity (initial + rate from the start year, smoothstep
+                         ramp, capped by total), rulesFromPlanParams / planParamsFromRules (the exact mapping from / to the legacy per-group
+                         `ScenarioPlanParams`, which the scenario-planning tab still speaks), POWER / FUEL / RESIDUAL key lists
+    scenarioPlan.ts      ruleCurveOf, applyRule / applyRules (write rule curves into a supply scenario, gas fills the rest), fillGas / refillGas
+                         (the gas filler: obeys the gas source's `maxBuildRate` after the history years, returns the shortfall years),
+                         ruleMatches (to go in phase 3), planSupply (the limited mode's chart data, curtailed at demand)
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
@@ -104,7 +109,7 @@ src/
     pyramid.ts           groundPoint, project (orthographic: yaw about a pivot + pitch above the horizon; DEFAULT_VIEW = YAW 20°,
                          PITCH atan ½), viewDir, normalizeYaw, clampPitch (0..80°), buildPyramid (faces, culling, yaw-relative light)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
-  store/                 Zustand stores (demand, supply (also setPlanParam for the scenario-planning rules), projects, ui, compare, priority: weights, options, edited trilemma
+  store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
                          scores and caps; useScoreOf) + useSeries (derived data, memoised at module
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
                          same module-level memo)
@@ -135,7 +140,7 @@ src/
     plan/                demandSeries.ts (useDemandChart: the demand chart's series for both tabs: sectors / carriers view, fuel scope),
                          demandGroups.ts (demandGroups, topSectors, demandGroupKeys), supplyGroups.ts (sourceCategoryGroups, categoryTotals,
                          supplyCarrierGroups, supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
-                         PlanSupplyColumn (the new tab's supply chart + rule sliders), DemandColumn, SupplyColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
+                         SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
                          chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron),
                          unitSeries.ts (unitInfo, ratioOf, useUnitFactor, modeNote), MeasuresPanel
@@ -149,7 +154,7 @@ src/
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters)
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
-  pages/                 PlanPage (demand + supply side by side; /demand and /supply redirect here), ScenarioPlanPage (/scenarios), PriorityPage (/priority), TrackingPage,
+  pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin
@@ -258,13 +263,16 @@ the active slot; `setScenario` (open / duplicate) writes to the slot named by th
 (and `demandPreset` for supply, which also switches the demand), else to the active one. Persist versions: demand 6 (state from
 before the workbook presets with their reductions drops its scenarios and starts from the current presets, keeping `active`;
 earlier: 3),
-supply 4 (older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
+supply 6 (5 → 6 only moves `planParams` onto the sources, through `upgradeSupply` in `merge`; older supply state goes into the medium-demand row; 3 → 4 only adds the new sources through `upgradeSupply`),
 projects 4 (a version-3 list is kept and gets the sample tasks of sources that have none). Slider centres come from the active preset. Presets
 carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
-**Supply presets are generated**: `scripts/fit-supply-presets.ts` (`npm run fit:supply`) takes each policy template, sets
-`planParams = planPresets[policy]` and runs `applyPlanRules` against each demand's net totals: the six rule sources (solar,
-solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves (yearly points, capped at `maxPower`), the
-other sources keep the template curves, and gas fills the rest (`refillGas`, energy and peak). `src/data/presets.test.ts` checks every preset covers its demand every year and
+**Supply presets are generated**: `scripts/fit-supply-presets.ts` (`npm run fit:supply`) takes each policy template, writes
+`planPresets[policy]` onto its sources as per-source `rule`s (`withPlanParams`) and runs `applyRules` against each demand's net
+totals: the six rule sources (solar, solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves
+(yearly points, capped at `maxPower`), the other sources keep the template curves, and gas fills the rest (`fillGas`, energy and
+peak) **without rising faster than its `maxBuildRate` (1.5 GW/yr) after `historyUntil`**; every preset must cover its demand with
+that limit (to make the high-demand ones fit, the reference policy enables LNG import: 2 GW by 2030, 4 GW by 2035, and the
+declared policy retires coal in 2030, not 2028). `src/data/presets.test.ts` checks every preset covers its demand every year and
 stays under `maxPower`. Don't hand-edit `scenarios/supply-*.json`; edit `policies/` (what a policy varies) or the catalogue's `defaults` (what a channel is) and re-run.
 
 **Legends** (`StackedAreaChart`): two plain ECharts legends under the plot (first `ceil(n/2)` names, then the rest).
@@ -294,7 +302,7 @@ that panel's groups, the medium one expands them (`uiStore.setExpandedKeys`, onl
 `supplyGroupKeys`, or the scenario tab's solar group); the matching button is highlighted, neither when mixed. The priority
 and optimisation charts have no panel, so `GroupToggles` sits under them: each group on its own line (colour + name), and opening its triangle lists the item names indented below, like the panels. CSV / טבלה exports stay per item.
 
-**Shared Y scale**: `PlanPage` and `ScenarioPlanPage` wrap the demand + supply charts in `SharedScaleProvider`. Each
+**Shared Y scale**: `PlanPage` wraps the demand + supply charts in `SharedScaleProvider`. Each
 `StackedAreaChart` reports its `seriesMax` under its unit and uses `niceAxisMax` of the largest one with the same unit
 (`yAxis min 0 / max / interval`), so both charts have the same top. Charts in different units (BCM / tCO₂eq supply vs.
 the demand chart in שעט"ן) keep their own scale; a chart outside a provider (the priority tab) scales itself.
@@ -307,11 +315,11 @@ followed by a small `Select` instead of a fixed title suffix, its width computed
 **מגזר** (per-sector stack) or **מקור אנרגיה**
 (collapses to the electricity / fuels / gas carrier bands, `carrierColors`, as `useDemandChart`'s `view='carriers'` already
 did). Supply (`uiStore.supplyView`, default `sources`): **ערוץ אספקה** (today's per-source stack) or **אנרגיה סופית** (the
-same three carrier bands, summed on the fly in `SupplyColumn` / `PlanSupplyColumn` — not a stored series). Both settings
-are persisted and shared by every tab (plan and scenario-planning), so picking a view in one chart shows it in the
+same three carrier bands, summed on the fly in `SupplyChartFree` / `SupplyChartLimited` — not a stored series). Both settings
+are persisted and shared by every tab (every chart), so picking a view in one chart shows it in the
 matching chart elsewhere too; there is no separate "תצוגה" control in the top bar.
 
-**Units** (`uiStore.units`, default `toe`, top-bar `UnitsControl`, plan and scenario-planning tabs; charts only, CSV/sliders/KPIs stay TWh/GW): a radio group in one
+**Units** (`uiStore.units`, default `toe`, top-bar `UnitsControl`, plan tab; charts only, CSV/sliders/KPIs stay TWh/GW): a radio group in one
 light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
 (BCM, teal), **פליטות** (tCO₂eq, grape); captions and button text use the category colour (`--unit-*` in `UnitsControl.module.css`).
 `twh` energy, `gw` installed GW vs. peak, `gweff` effective (firm) GW = installed × capacity credit vs. peak (`isPowerUnits` in `uiStore` covers both), `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
@@ -326,7 +334,7 @@ tCO₂eq modes the **demand chart shows שעט"ן**. **שעט"ן is final energy
 the demand chart's net line and never moves with the supply mix; plant losses are not counted (`sourceMtoe` /
 `PRIMARY_EFFICIENCY` remain in `fuel.ts` but the charts don't use them). BCM / tCO₂eq still use `fuelRatios` (the mix).
 **Total-energy unit menu** (`uiStore.energyUnit`: `mtoe` default / `pj` / `twh`, persisted, shared by every tab): every
-**total-energy** chart (the plan / scenario-planning charts in `toe` mode, the demand chart also in BCM / tCO₂eq mode, and the
+**total-energy** chart (the plan charts in `toe` mode, the demand chart also in BCM / tCO₂eq mode, and the
 optimisation tab's final-energy chart) shows `EnergyUnitSelect` (`components/charts/`) in place of its Y-axis name:
 `StackedAreaChart`'s `unitMenu` prop places it over the axis-name spot and draws the ECharts axis name transparent;
 `useChartPng(…, showAxisName)` makes the name visible just for the PNG. The `toe` mode's factor and label come from
@@ -411,39 +419,48 @@ missing `nonElectric` from the preset and renames the legacy label "תחבורה
 demand chart shows שעט"ן (toe / BCM / tCO₂eq modes), **every** sector's fuels and direct gas go in (fuel Mtoe = TWh × 0.086,
 `FuelScope = 'all'`), combined with its electricity into one stacked layer; transport alone still splits into "תחבורה חשמל" +
 "תחבורה דלקים" since it's the one sector shown broken out. The supply chart (toe / CO₂) adds the same combined non-electric
-demand to the יבוא דלקים נקיים / מימן / פוסיליים bands (shown even when disabled for power), split by the new tab's fuel-mix
+demand to the יבוא דלקים נקיים / מימן / פוסיליים bands (shown even when disabled for power), split by the fuel-mix
 params; its demand line includes them. The demand parameter panel gives every sector with non-electric demand a second
 slider, right below its electricity growth slider, for its own `nonElectric.growthRate` (no side note, unlike the electricity
 slider's vs.-base delta). `FuelScope` is `'none'` (TWh/GW, the "חשמל" unit group: electricity only) or `'all'` (toe mode
 only); `DemandColumn` is shared as-is by both tabs (no prop), so this panel is identical there too.
 
-**Scenario planning** (`pages/ScenarioPlanPage.tsx`, second tab "תכנון תרחישים", `/scenarios`): the plan tab's
-`DemandColumn` (shared demand store, identical to the plan tab's) on the right, `PlanSupplyColumn` on the left. **Both
-tabs share one supply**: the active `supplyStore` slot. Each chart's own view selector (see **View selector** above)
-controls its stacking here too, shared with the plan tab. In toe/bcm/co2 mode (not TWh/GW, the "חשמל" unit group, which
-stay electricity-only like the plan tab) the supply chart draws clear carrier bounds: dashed `bounds` lines for
-electricity demand and electricity + fuels, each with a short end label (`tag`,
-ECharts `endLabel`, overlaps shifted; the grid's right margin grows to fit), and the solid total line tagged "+ גז = כולל":
-direct gas is the top band, so the total line is the gas bound and gas has no line of its own. A bound that coincides
-with another (fuels in BCM) is dropped. The supply chart card has the **same policy menu as the
-plan tab's supply chart** (`ScenarioSelect`, same selection). The rule params live in the supply scenario
-(`SupplyScenario.planParams`, optional; `upgradeSupply` fills it from the preset, `planParamsOf` falls back to
-`planPresets[preset]`), so they follow both menus, are saved in files and reset with the slot. A rule slider calls
-`supplyStore.setPlanParam(group, patch, totals)`: for an electricity rule it rewrites that source's curve (`applyPlanRule`)
-and refills gas; other sources (also ones edited in the plan tab) are kept; fuel-share sliders change only `planParams`.
-So a new-tab slider shows at once in the plan tab, and a plan-tab edit / auto-adjust / file open shows at once here; a rule
-source edited in the plan tab (`!ruleMatches`) shows "נערך בטאב תרחישי ביקוש ואספקה" by its slider. Gas is refilled only by
-new-tab sliders. The chart (`planSupply`) is built from the scenario: rule sources first, then the other enabled sources,
-gas last, each curtailed at the uncovered demand; a power source with a fuel key is labelled "… (חשמל)". Solar 30% / 40%
-are supply sources (`solar30`, `solar40`, in the policy templates, with sample Gantt tasks). Declared defaults: electricity bottom-up: solar
-(base + 1 GW/y), solar 30% (from 2030, 0.5 GW/y), solar 40% (from 2035, 0.5 GW/y; same CF as solar), electricity import
-(1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year arc to 0.2 GW/y) and
-fusion (from 2040, 5-year arc to 0.5 GW/y). **The stack never exceeds demand**: each source delivers at most the energy and
-firm peak still uncovered (surplus curtailed from the top; `gw` stays installed), and **gas fills the rest**
-(`gw = max(twh/(CF·8.76), peakLeft/credit)`), so the electricity stack ends exactly on the electricity-demand line. Fuels: clean fuels (from 2030, to 20% of fuel
+**Supply modes and build-out rules** (the plan tab; the old "תכנון תרחישים" tab and `ScenarioPlanPage` are gone, `/scenarios`
+now opens the plan tab in the limited mode): the supply chart card has a **היצע: חופשי / מוגבל לביקוש** switch
+(`ModeToggle`, `uiStore.supplyLimit`, persisted; a display setting, it writes nothing to the scenario). **חופשי** (`SupplyChartFree`):
+each source delivers what its curve gives, the gap stays white; below the parameter panel, the coverage panel
+(`CoveragePanel`: energy and peak coverage at the target year and the horizon, the gap, the years that fall short) and the
+auto-adjust panel. **מוגבל** (`SupplyChartLimited`): each carrier is cut at its demand (`planSupply`: rule channels first, then the
+other enabled sources, gas last; surplus cut from the top), the gas is **computed on the fly** by `fillGas` within the gas
+source's `maxBuildRate` (`useLimitedSupply`, module-level memo; not stored), dashed bound lines mark electricity demand and
+electricity + fuels in toe/bcm/co2 mode (the solid total line is tagged "+ גז = כולל"), a thin warning (`ShortfallAlert`) lists the
+years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
+`useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
+selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
+gas curve (tested). **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
+gas-burning sources at the target year and the horizon, the hint has the peak and its year), cumulative gas use in BCM
+(`cumulativeGasBcm`: gas burnt for power plus direct gas from the base year through the card year) and renewable share.
+**Rules** live on the sources (`SupplySource.rule`: `mode` rule / points / residual, `start`, `initial`, `rate`, `rampYears`,
+`total`; W or, for the fuel bands `importClean` / `hydrogenImport`, fractions; gas and fossil import are `residual`; `maxBuildRate`
+W/yr is a separate source field, a catalogue default copied from `energySystem.maxAnnualBuild`), so they are saved in files and
+reset with the slot. Every channel row is one control in `SupplyParams` (carrier sections חשמל / דלקים / גז, categories, channels,
+`FuelRows` for the fuel mix): its main slider sets the horizon GW through `supplyStore.setHorizonPower` (a rule channel keeps its
+rule's shape and is rescaled by `retargetRule`; any other scales its points from 2030), and its ⋯ panel has the **מסלול** tab
+(`RuleEditor`): a כלל / נקודות switch; the rule fields (start year, "הספק בסוף שנת ההתחלה", yearly addition, ramp, total) call
+`setRule`, which rewrites the channel's curve (existing fleet + rule, capped by `maxPower`) and refills gas. **Editing a point
+detaches the channel from its rule** (`updateSource` with a `capacity` sets `mode: 'points'`; shown as "מותאם", and an auto-adjust
+that changes a channel's curve detaches it too); "החל כלל מחדש" (`attachRule`) reattaches it. A detached rule keeps its fields.
+`setRule`, `setHorizonPower`, `detachRule` and the fuel-share sliders (`setPlanParam`) are **undoable** (`previous` keeps the
+scenario from before the first such edit since the last other edit, so a slider drag is one step; the header's ביטול button and
+the auto-adjust panel's Undo use it). Fuel shares still go through the per-group `ScenarioPlanParams` view (`planParamsOf` /
+`withPlanParams(…, only)`, which writes only the edited groups' rules); a legacy `SupplyScenario.planParams` in an old file or
+persisted state is converted by `upgradeSupply` and dropped. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md` (phases 1 and 2 done; phase 3 is
+cleanup: `ruleMatches`, the legacy view). Solar 30% / 40% are supply sources (`solar30`, `solar40`, in the policy templates, with
+sample Gantt tasks). Declared defaults: solar (base + 1 GW/y), solar 30% (from 2030, 0.5 GW/y), solar 40% (from 2035, 0.5 GW/y; same
+CF as solar), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
+arc to 0.2 GW/y) and fusion (from 2040, 5-year arc to 0.5 GW/y); gas fills the rest. Fuels: clean fuels (from 2030, to 20% of fuel
 demand at the horizon) and hydrogen (from 2040, to 10%), fossil-fuel import fills the rest; direct gas = its demand. Fuel
-units (`fuel.ts`: `fuelMtoe`, `fuelBcm`, `fuelMtCo2` with combustion factors) have no plant efficiency. Every rule has a
-slider (main value; start year / ramp / steps behind ⚙) and a reset button. No KPI cards there yet.
+units (`fuel.ts`: `fuelMtoe`, `fuelBcm`, `fuelMtCo2` with combustion factors) have no plant efficiency.
 
 **Channel priority** (`model/priority.ts`, `pages/PriorityPage.tsx`, third tab "תעדוף ערוצים", `/priority`): four
 weights (sustainability = emission reduction, affordability, security, feasibility; `priorityStore.weights`, normalised to
@@ -510,7 +527,7 @@ hydrogen, `STO_<key>` for storage, which only adds firm capacity) with its own e
 (timeslice capacity factors keeping the source's yearly CF; no profile = dispatchable up to
 `dispatchableAvailability`), `earliestYear`; the reserve-margin tag is its `capacityCredit`. The base-year fleet is
 `residual_capacity` until `retireYear`; no new build in the base year (it is the existing fleet) nor before `earliestYear`,
-and at most `energySystem.maxAnnualBuild[key]` W per year after it (sample values; solar 1.2 GW/yr; `default` for the rest;
+and at most the source's `maxBuildRate` W per year after it (the catalogue default, copied from `energySystem.maxAnnualBuild`: sample values; solar 1.2 GW/yr, gas 1.5; `maxAnnualBuild` stays the fallback for a source without one;
 `follow` always allows the dashboard curve's own yearly rise). **History lock:** years up to `energySystem.historyUntil`
 (2026) are held at the dashboard: every enabled source's capacity = its curve and every switching end-use technology's
 activity = the scenario's carrier split; the planning reserve is 0 through them and then ramps from 1 to `reserveMargin`
@@ -594,7 +611,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
 - **KPI cards** (`KpiCard`, `PlanPage`): each card shows the target year and the horizon year side by side
   (2035 and 2050 by default; one column if they coincide). `fmtPct` keeps one decimal when a value below 100%
   would round to 100%. Number + unit inside Hebrew hint text is wrapped in LTR isolates (U+2066…U+2069).
-- **Detail level** (`uiStore.detail`, default `medium`, persisted; control titled "פירוט" next to TWh/GW, plan and scenario-planning tabs, showing
+- **Detail level** (`uiStore.detail`, default `medium`, persisted; control titled "פירוט" next to TWh/GW, plan tab, showing
   three dots — large / medium / small — with hidden text names and tooltips): `high` shows
   everything; `medium` hides the side values (TWh/GW, vs-base note) and the panel hints, leaving clean sliders
   on the same line as their label (stacked only in very narrow cells);
@@ -675,7 +692,7 @@ in the window) detects its `kind` and loads it into the matching store.
 **v1 files still open:** `scenarioFiles.ts` validates a `energy-dashboard/v1` file with the old schemas
 (`src/schema/v1.ts`) and converts it with `src/io/migrateV1.ts` (TWh → J, GW → W, MW → W, % → fractions, field renames;
 sources get their economics from the matching preset through `upgradeSupply`); persisted v1 state is migrated the same way
-(persist versions: supply 5, projects 5, priority 2; demand state from before version 6 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
+(persist versions: supply 6, projects 5, priority 2; demand state from before version 6 is replaced by the workbook presets). The server does the same (`energy_model/migrate.py`).
 
 Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J), `growthPct` / `efficiencyPct` →
 `growthRate` / `efficiencyRate`, `nonElectric { fuels, gas, growthRate }`, measures `{ efficiency, saving }` (0..0.4),
@@ -747,7 +764,7 @@ supply curve is built from the existing fleet by the ranking, with a feasibility
 retirement of low-merit fleet, editable scores / feasibility / caps, KPIs vs. the active scenario, and "apply" (with undo).
 Per-channel start years (earliest / realistic, slid by the feasibility weight) keep long-lead channels out until then.
 
-**Scenario planning tab: done.** Tab renamed to "תרחישי ביקוש ואספקה"; non-electric demand (fuels, direct gas) per sector;
+**Scenario planning tab: done (since merged into the plan tab, see below).** Tab renamed to "תרחישי ביקוש ואספקה"; non-electric demand (fuels, direct gas) per sector;
 transport split into electricity / fuels in שעט"ן; new "תכנון תרחישים" tab with a sectors / energy-carriers view and a
 rule-based supply (solar slopes, import steps, geothermal / fusion ramps, gas and fossil fuels as the remainder).
 
@@ -792,7 +809,7 @@ source) in a 2×2 grid; OSeMOSYS runs can be renamed and deleted (also from the 
 
 **Two detail levels: done.** Demand main sectors / carriers and supply categories / carriers, each expandable with a
 triangle handle into its items, in the parameter panels (aggregate group sliders) and the charts (shades of the group's
-colour), on the plan, scenario-planning, priority and optimisation tabs, with one shared expand state.
+colour), on the plan, priority and optimisation tabs, with one shared expand state.
 
 **Demand from the demand-model workbook: done.** Yearly demand series per sector / sub-sector (both engines), the three
 demand presets rebuilt from `data/demand-model-for-bi.xlsx`, aviation and shipping transport sub-sectors, and import /
@@ -811,6 +828,10 @@ operating life, capacity factor), which overrides its kind's values in `energySy
 industrial heat, transport). The presets carry none, so results are unchanged. This gives sectors what supply channels already had:
 their model parameters live in the scenario and are editable.
 What was left out of the unification on purpose is listed under **Deferred work** at the end of this file.
+
+**Unified supply tab, phases 1 and 2: done.** The two planning tabs became one: a free / demand-limited supply switch, one
+control per channel (rule or points, "מותאם"), new KPI cards (max gas capacity, cumulative gas BCM), a coverage panel, undoable rule
+edits, and a rate-limited gas filler. Left for phase 3: docs cleanup and removing `ruleMatches` and the legacy per-group view.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
@@ -855,7 +876,7 @@ Left out of the channel / sector unification on purpose (steps above), each with
    engines, compatibility for saved files and persisted state, new goldens. *Gain:* replaces a heuristic and removes one mapping. Do it only
    together with another reason to change the scenario format.
 2. **One key, two meanings.** `importFossil` / `importClean` / `hydrogenImport` are both power technologies and the final-use fuel bands;
-   the UI patches it with a "(חשמל)" label suffix (`sourceLabel` in `PlanSupplyColumn`), and `he.scenarioPlan.sources` repeats names that
+   the UI patches it with a "(חשמל)" label suffix (`label` in `SupplyChartLimited`), and `he.scenarioPlan.sources` repeats names that
    the catalogue and the scenario already hold. Fix: an explicit carrier on the channel; do it with item 1.
 3. **Scores and priority options are not in scenario files.** `priorityStore` (localStorage) holds the edited trilemma scores, weights and
    options, so the server and exported files never see them. Option: store scores as per-scenario overrides of the catalogue's `trilemma`.

@@ -211,7 +211,7 @@ def test_end_use_fleet_starts_at_the_base_year_mix():
 def test_new_build_per_year_is_capped():
     """No source builds more than its maxAnnualBuild in a year after the history years (solar: 1.2 GW/yr)."""
     d, s = demand_preset("medium"), supply_preset("medium", "declared")
-    assert max_annual_build("solar") == pytest.approx(1.2)
+    assert max_annual_build({"key": "solar"}) == pytest.approx(1.2)
     m = techs(build_model_dict(d, s, "free"))
     hist = history_until()
     for src in s["sources"]:
@@ -222,10 +222,19 @@ def test_new_build_per_year_is_capped():
         assert adds[str(d["baseYear"])] == 0
         for y, v in adds.items():
             if int(y) > hist and v > 0:
-                assert v == pytest.approx(max_annual_build(src["key"])), (src["key"], y)
+                assert v == pytest.approx(max_annual_build(src)), (src["key"], y)
     # the end-use fleets of switching kinds are capped too, so the carrier mix can't flip within a year
     use = [t for tid, t in m.items() if tid.startswith("USE_") and "residual_capacity" in t]
     assert use and all(max(t["capacity_additional_max"].values()) < 1e5 for t in use)
+
+
+def test_a_sources_own_max_build_rate_is_the_model_limit():
+    """The model reads the source's `maxBuildRate`, so the dashboard and OSeMOSYS share one limit."""
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    s = {**s, "sources": [{**x, "maxBuildRate": 0.3e9} if x["key"] == "solar" else x for x in s["sources"]]}
+    m = techs(build_model_dict(d, s, "free"))
+    adds = m["PWR_solar"]["capacity_additional_max"]
+    assert adds[str(history_until() + 1)] == pytest.approx(0.3)
 
 
 def test_end_use_fleets_run_at_their_average_yearly_use():
