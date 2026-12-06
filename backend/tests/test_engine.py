@@ -137,7 +137,7 @@ def _legacy_ramp(q: dict, year: int) -> float:
 def _legacy_capacity(key: str, p: dict, year: int, base: int) -> float:
     if key == "solar":
         return p["solar"]["slope"] * max(0, year - base)
-    if key in ("solar30", "solar40"):
+    if key in ("solarRooftop", "solarAgro"):
         return p[key]["slope"] * max(0, year - p[key]["start"] + 1)
     if key == "importElectricity":
         q = p[key]
@@ -152,7 +152,7 @@ def _legacy_capacity(key: str, p: dict, year: int, base: int) -> float:
 def test_common_rule_matches_the_old_formulas(policy):
     p = plan_presets()[policy]
     rules = rules_from_plan_params(p, 2025, 2050)
-    for key in ("solar", "solar30", "solar40", "importElectricity", "geothermal", "fusion"):
+    for key in ("solar", "solarRooftop", "solarAgro", "importElectricity", "geothermal", "fusion"):
         for y in range(2025, 2051):
             assert abs(rule_capacity(rules[key], y) - _legacy_capacity(key, p, y, 2025)) < 1, (key, y)
     for y in range(2025, 2051):

@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { cumulativeGasBcm, gasFleet, peakGasFleet } from '../model/kpis';
+import { computeLandUse, landTotalAt } from '../model/landUse';
 import { GAS_DIRECT_KEY } from '../model/scenarioPlan';
-import { toGW, toPct, toTWh } from '../model/units';
+import { toGW, toKm2, toPct, toTWh } from '../model/units';
 import { Alert, Grid, SimpleGrid, Stack } from '@mantine/core';
 import { KpiCard } from '../components/layout/KpiCard';
 import { SharedScaleProvider } from '../components/charts/sharedScale';
@@ -47,6 +48,12 @@ export function PlanPage() {
     };
   }, [modeScenario, modePoints, modePlan, years]);
 
+  // Land use: the land the supply occupies (each source keeps the footprint of the year its capacity was built).
+  const land = useMemo(() => {
+    const points = computeLandUse(modeScenario, years);
+    return (year: number) => landTotalAt(modeScenario, points, year);
+  }, [modeScenario, years]);
+
   return (
     <Stack gap="md">
       {supplyRef && supplyRef !== demandName && (
@@ -54,7 +61,7 @@ export function PlanPage() {
           {s.mismatch(supplyRef, demandName)}
         </Alert>
       )}
-      <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 5 }} spacing="sm">
+      <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 6 }} spacing="sm">
         <KpiCard
           label={he.plan.netDemand}
           values={rows.map(({ g, m }) => ({
@@ -83,9 +90,20 @@ export function PlanPage() {
           label={t.gasCumulative}
           values={rows.map(({ g }, i) => ({
             year: g.year,
-            value: `${fmt(gas.bcm(g.year))} BCM`,
+            value: `${fmt(gas.bcm(g.year), 0)} BCM`,
             hint: i === 0 ? t.gasCumulativeFrom(years[0]) : undefined,
           }))}
+        />
+        <KpiCard
+          label={t.landUse}
+          values={rows.map(({ g }) => {
+            const { total, pv } = land(g.year);
+            return {
+              year: g.year,
+              value: `${fmt(toKm2(total), 0)} km²`,
+              hint: total > 0 ? t.landUseHint(fmtPct((pv / total) * 100)) : undefined,
+            };
+          })}
         />
         <KpiCard
           label={s.renewable}

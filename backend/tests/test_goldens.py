@@ -11,6 +11,7 @@ import pytest
 from energy_model.autofill import auto_adjust
 from energy_model.demand import project_sub_sectors
 from energy_model.fuel import factors_of, fuel_ratios
+from energy_model.landuse import compute_land_use
 from energy_model.plan import measure_non_electric, plan_params_of, plan_supply, project_non_electric
 from energy_model.priority import ideal_supply, mix_metrics
 from energy_model.supply import compute_demand_series, compute_series
@@ -77,6 +78,12 @@ def test_plan_supply(golden):
         fuel_ratios(compute_series(ds, supply)["supplyPoints"], ds["years"], factors_of(supply["sources"])),
         golden["fuelRatios"],
     )
+
+
+def test_land_use(golden):
+    inp = golden["input"]
+    ds = compute_demand_series(inp["demand"])
+    assert_close(compute_land_use(inp["supply"], ds["years"]), golden["landUse"])
 
 
 def scaled(s: dict, k: float) -> dict:

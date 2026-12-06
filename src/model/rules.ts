@@ -2,7 +2,7 @@ import type { ScenarioPlanParams, SourceRule, SupplySource } from '../schema';
 import { interpolateCapacity } from './supply';
 
 /** The power channels a rule can build, bottom to top in the scenario stack. */
-export const POWER_RULE_KEYS = ['solar', 'solar30', 'solar40', 'importElectricity', 'geothermal', 'fusion'] as const;
+export const POWER_RULE_KEYS = ['solar', 'solarRooftop', 'solarAgro', 'importElectricity', 'geothermal', 'fusion'] as const;
 /** Whether a source key is a fuel band (its rule is a share of the fuel demand, not a capacity). */
 export const isFuelRuleKey = (key: string): boolean => (FUEL_RULE_KEYS as readonly string[]).includes(key);
 
@@ -98,8 +98,8 @@ export function rulesFromPlanParams(
   const importRate = imp.step / imp.stepYears;
   return {
     solar: rule(years.baseYear + 1, 0, p.solar.slope, 0),
-    solar30: rule(p.solar30.start, 0, p.solar30.slope, 0),
-    solar40: rule(p.solar40.start, 0, p.solar40.slope, 0),
+    solarRooftop: rule(p.solarRooftop.start, 0, p.solarRooftop.slope, 0),
+    solarAgro: rule(p.solarAgro.start, 0, p.solarAgro.slope, 0),
     // The rate counts in the start year, so the first year lands exactly on `step`.
     importElectricity: rule(imp.start, imp.step - importRate, importRate, 0, imp.steps * imp.step),
     geothermal: rule(p.geothermal.start, 0, p.geothermal.rate, p.geothermal.rampYears),
@@ -121,11 +121,11 @@ export function planParamsFromRules(sources: SupplySource[]): ScenarioPlanParams
     const r = sources.find((s) => s.key === key)?.rule;
     return r && r.mode !== 'residual' ? r : undefined;
   };
-  const [solar, solar30, solar40, imp, geothermal, fusion, clean, hydrogen] = [
+  const [solar, rooftop, agro, imp, geothermal, fusion, clean, hydrogen] = [
     ...POWER_RULE_KEYS,
     ...FUEL_RULE_KEYS,
   ].map(ruleOf);
-  if (!solar || !solar30 || !solar40 || !imp || !geothermal || !fusion || !clean || !hydrogen) return undefined;
+  if (!solar || !rooftop || !agro || !imp || !geothermal || !fusion || !clean || !hydrogen) return undefined;
   const solarSource = sources.find((s) => s.key === 'solar')!;
   const baseYear = Math.min(...solarSource.capacity.map((c) => c.year));
   const step = imp.initial + imp.rate;
@@ -136,8 +136,8 @@ export function planParamsFromRules(sources: SupplySource[]): ScenarioPlanParams
   });
   return {
     solar: { base: interpolateCapacity(solarSource.capacity, baseYear), slope: solar.rate },
-    solar30: { start: solar30.start, slope: solar30.rate },
-    solar40: { start: solar40.start, slope: solar40.rate },
+    solarRooftop: { start: rooftop.start, slope: rooftop.rate },
+    solarAgro: { start: agro.start, slope: agro.rate },
     importElectricity: {
       start: imp.start,
       step,

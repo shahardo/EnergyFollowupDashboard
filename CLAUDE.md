@@ -108,6 +108,7 @@ src/
     trilemma.ts          TrilemmaScore, axisPoint, trianglePoints, trilemmaHue, feasibilityColor
     pyramid.ts           groundPoint, project (orthographic: yaw about a pivot + pitch above the horizon; DEFAULT_VIEW = YAW 20°,
                          PITCH atan ½), viewDir, normalizeYaw, clampPitch (0..80°), buildPyramid (faces, culling, yaw-relative light)
+    landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
   store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
                          scores and caps; useScoreOf) + useSeries (derived data, memoised at module
@@ -268,7 +269,7 @@ projects 4 (a version-3 list is kept and gets the sample tasks of sources that h
 carry no `demandScenarioRef`, so the mismatch warning doesn't fire.
 **Supply presets are generated**: `scripts/fit-supply-presets.ts` (`npm run fit:supply`) takes each policy template, writes
 `planPresets[policy]` onto its sources as per-source `rule`s (`withPlanParams`) and runs `applyRules` against each demand's net
-totals: the six rule sources (solar, solar 30%, solar 40%, electricity import, geothermal, fusion) get their rule curves
+totals: the six rule sources (PV fields `solar`, rooftop PV, agro-PV, electricity import, geothermal, fusion) get their rule curves
 (yearly points, capped at `maxPower`), the other sources keep the template curves, and gas fills the rest (`fillGas`, energy and
 peak) **without rising faster than its `maxBuildRate` (1.5 GW/yr) after `historyUntil`**; every preset must cover its demand with
 that limit (to make the high-demand ones fit, the reference policy enables LNG import: 2 GW by 2030, 4 GW by 2035, and the
@@ -439,7 +440,8 @@ years the build rate leaves uncovered, and a button writes the computed gas curv
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
 gas curve (tested). **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
 gas-burning sources at the target year and the horizon, the hint has the peak and its year), cumulative gas use in BCM
-(`cumulativeGasBcm`: gas burnt for power plus direct gas from the base year through the card year) and renewable share.
+(`cumulativeGasBcm`: gas burnt for power plus direct gas from the base year through the card year), land use (km², see
+**Land use** below) and renewable share.
 **Rules** live on the sources (`SupplySource.rule`: `mode` rule / points / residual, `start`, `initial`, `rate`, `rampYears`,
 `total`; W or, for the fuel bands `importClean` / `hydrogenImport`, fractions; gas and fossil import are `residual`; `maxBuildRate`
 W/yr is a separate source field, a catalogue default copied from `energySystem.maxAnnualBuild`), so they are saved in files and
@@ -455,12 +457,24 @@ scenario from before the first such edit since the last other edit, so a slider 
 the auto-adjust panel's Undo use it). Fuel shares still go through the per-group `ScenarioPlanParams` view (`planParamsOf` /
 `withPlanParams(…, only)`, which writes only the edited groups' rules); a legacy `SupplyScenario.planParams` in an old file or
 persisted state is converted by `upgradeSupply` and dropped. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md` (phases 1 and 2 done; phase 3 is
-cleanup: `ruleMatches`, the legacy view). Solar 30% / 40% are supply sources (`solar30`, `solar40`, in the policy templates, with
-sample Gantt tasks). Declared defaults: solar (base + 1 GW/y), solar 30% (from 2030, 0.5 GW/y), solar 40% (from 2035, 0.5 GW/y; same
-CF as solar), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
+cleanup: `ruleMatches`, the legacy view). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
+old scenarios, and a legacy `planParams` / v1 file reads them as rooftop / agro-PV): PV fields (`solar`, "PV שדות"), rooftop PV (`solarRooftop`, "PV גגות")
+and agro-PV (`solarAgro`, "אגרו-סולאר", panels raised above crops), all with sample Gantt tasks (`upgradeSupply` renames a saved source
+that still has an earlier default label). The existing thermo-solar fleet (`csp`, Ashalim) is on by default in every policy at a constant 240 MW. Declared defaults: PV fields (base + 1 GW/y), rooftop (from 2030,
+0.5 GW/y), agro-PV (from 2035, 0.5 GW/y), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
 arc to 0.2 GW/y) and fusion (from 2040, 5-year arc to 0.5 GW/y); gas fills the rest. Fuels: clean fuels (from 2030, to 20% of fuel
 demand at the horizon) and hydrogen (from 2040, to 10%), fossil-fuel import fills the rest; direct gas = its demand. Fuel
 units (`fuel.ts`: `fuelMtoe`, `fuelBcm`, `fuelMtCo2` with combustion factors) have no plant efficiency.
+
+**Land use** (`model/landUse.ts`, `backend/energy_model/landuse.py`, in the goldens): every supply source may carry `landUse` (m² per W of
+installed power; the UI shows dunam/MW, ×1000) and `landUseImprovement` (fraction per year); both are catalogue `defaults`, sample values (PV fields
+12.5 dunam/MW, agro-PV 20, rooftop 0 = existing roofs, CSP 30, wind 3 (direct footprint), gas / nuclear ~1–2, imports 0). The footprint of
+capacity built in year y is `landUse × (1 − landUseImprovement)^(y − baseYear)`, so PV needs less land per W as time goes on
+(1.2%/yr for fields and rooftop, 0.8% agro-PV). `computeLandUse` walks each source year by year: the base-year fleet has the base footprint,
+every increase in installed power adds `ΔW × footprint(year)`, a decrease (retirement) removes land in proportion; it is not a stored series.
+The plan page's land-use KPI card shows the total in km² at the target year and the horizon, with the PV share (sources whose `profile` is
+`solar`); the source gear's **פרמטר** tab edits both fields and shows that source's land at the horizon. Agro-PV's land stays farmland, but its
+area is counted in full. OSeMOSYS ignores land use (no constraint yet).
 
 **Channel priority** (`model/priority.ts`, `pages/PriorityPage.tsx`, third tab "תעדוף ערוצים", `/priority`): four
 weights (sustainability = emission reduction, affordability, security, feasibility; `priorityStore.weights`, normalised to
@@ -634,8 +648,8 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 10%/10%, medium 7%/7%, high 3%/3% (efficiency/saving, on top of the demand workbook's values). `upgradeDemand` runs on
   persisted state and `setScenario`: adds missing baseline sectors (baseline order) and gives a scenario without
   a `measures` field the baseline's (explicit values are kept).
-- **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, solar, rooftop solar
-  (addition), solar 30% / 40%, CSP, wind, deep geothermal, battery storage, pumped hydro, nuclear, fusion, electricity import,
+- **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, PV fields (`solar`),
+  rooftop PV, agro-PV, CSP, wind, deep geothermal, battery storage, pumped hydro, nuclear, fusion, electricity import,
   fossil-fuel import, clean-fuel import, hydrogen import, hydrogen power plants, green hydrogen, blue hydrogen, waste-to-energy,
   other. Together with the sectors they are the **union** of the dashboard's and the OSeMOSYS model's options (`catalog.json`;
   `catalog.test.ts` checks every preset matches it and every item has a colour, sample trilemma scores, a cap and Gantt tasks).
@@ -700,7 +714,7 @@ Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J)
 source `capacityGW [{year, gw}]` → `capacity [{year, power}]` (W), `maxGW` → `maxPower`, planParams `slope / rate / step / base`
 (W) and `share`, project `mw` → `power` (W), `progressPct` → `progress`, trilemma `feasibilityPct` → `feasibility`.
 Supply sources may carry economics (all optional): `capitalCost` ($/W), `fixedCost` ($/W/yr), `variableCost` ($/J),
-`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`.
+`operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`, `landUse` (m² per W), `landUseImprovement` (fraction per year).
 `fuel.ts` reads `efficiency` / `emissionFactor` / `inputFuel` from the source (tables only as fallback).
 Demand sectors may carry `endUse` (all optional, per carrier `electricity` / `fuels` / `gas`): `efficiency` (fraction relative to the electric technology),
 `capitalCost` ($/W of useful output), `fixedCost` ($/W/yr), `operatingLife` (yr), `capacityFactor`; missing = the sector kind's value.
@@ -833,6 +847,10 @@ What was left out of the unification on purpose is listed under **Deferred work*
 **Unified supply tab, phases 1 and 2: done.** The two planning tabs became one: a free / demand-limited supply switch, one
 control per channel (rule or points, "מותאם"), new KPI cards (max gas capacity, cumulative gas BCM), a coverage panel, undoable rule
 edits, and a rate-limited gas filler. Left for phase 3: docs cleanup and removing `ruleMatches` and the legacy per-group view.
+
+**Solar channels and land use: done.** The 30% / 40% panel channels were replaced by three PV channels (fields, rooftop, agro-PV; the
+legacy keys map to rooftop / agro-PV in old plan params and v1 files), and every supply channel got a land-use footprint (m²/W) with a
+yearly improvement for PV, a land-use KPI card and gear fields (see **Land use**).
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

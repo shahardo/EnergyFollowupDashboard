@@ -439,6 +439,15 @@
               "type": "number",
               "minimum": 0
             },
+            "landUse": {
+              "type": "number",
+              "minimum": 0
+            },
+            "landUseImprovement": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
             "rule": {
               "type": "object",
               "properties": {
@@ -519,7 +528,7 @@
             ],
             "additionalProperties": false
           },
-          "solar30": {
+          "solarRooftop": {
             "type": "object",
             "properties": {
               "start": {
@@ -538,7 +547,7 @@
             ],
             "additionalProperties": false
           },
-          "solar40": {
+          "solarAgro": {
             "type": "object",
             "properties": {
               "start": {
@@ -677,8 +686,8 @@
         },
         "required": [
           "solar",
-          "solar30",
-          "solar40",
+          "solarRooftop",
+          "solarAgro",
           "importElectricity",
           "geothermal",
           "fusion",
