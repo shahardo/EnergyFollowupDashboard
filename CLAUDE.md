@@ -532,7 +532,8 @@ Mt/PJ); `solve.py` converts back: capacity W, electricity / hydrogen / fuel-impo
 commodity and carrier), CO₂ kg, discounted cost $. `export.py` writes the generated model in osemosys_israel's layout; the
 exported YAML loads with `Model.from_yaml` and solves to the same objective (test). Every preset pair solves in all three
 modes (test).
-The **optimisation tab** (`OptimizePage`): run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
+The **optimisation tab** (`OptimizePage`): the demand preset and supply policy menus (`ScenarioSelect`, the same stores and
+selection as the plan tabs' chart cards, so a choice on either tab shows on the other), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
 under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: open while the run is active, reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
