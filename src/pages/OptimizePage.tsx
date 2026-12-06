@@ -24,7 +24,9 @@ import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import { energyFactor, energyUnitInfo } from '../components/plan/unitSeries';
 import type { ChartHandle } from '../components/charts/echartsCore';
-import { carrierColors, colorFor, sourceColors } from '../components/charts/palette';
+import { carrierColors, colorFor, demandPresetColors, sourceColors, supplyPresetColors } from '../components/charts/palette';
+import { ScenarioSelect } from '../components/plan/ScenarioSelect';
+import { DEMAND_PRESETS, SUPPLY_PRESETS } from '../data/baseline';
 import { GroupToggles, useGroupBands } from '../components/charts/GroupToggles';
 import { StackedAreaChart } from '../components/charts/StackedAreaChart';
 import { sourceCategoryGroups } from '../components/plan/supplyGroups';
@@ -69,6 +71,10 @@ const active = (r: Run | null) => r?.status === 'queued' || r?.status === 'runni
 export function OptimizePage() {
   const demand = useDemandStore((s) => s.scenario);
   const supply = useSupplyStore((s) => s.scenario);
+  const demandPreset = useDemandStore((s) => s.active);
+  const selectDemand = useDemandStore((s) => s.select);
+  const supplyPreset = useSupplyStore((s) => s.active);
+  const selectSupply = useSupplyStore((s) => s.select);
   const targetYear = useUiStore((s) => s.targetYear);
   const energyUnit = useUiStore((s) => s.energyUnit);
   const health = useApiStore((s) => s.health);
@@ -353,6 +359,29 @@ export function OptimizePage() {
           {t.intro}
         </Text>
         <Group align="flex-end" gap="md" wrap="wrap">
+          {/* The same preset menus as the plan tabs' chart cards (shared stores, so they stay in sync). */}
+          <Input.Wrapper label={he.plan.demandScenario} size="xs">
+            <ScenarioSelect
+              id="optimize-demand-scenario"
+              ariaLabel={he.plan.demandScenario}
+              value={demandPreset}
+              presets={DEMAND_PRESETS}
+              labels={he.plan.demandPresets}
+              colors={demandPresetColors}
+              onChange={selectDemand}
+            />
+          </Input.Wrapper>
+          <Input.Wrapper label={he.plan.supplyScenario} size="xs">
+            <ScenarioSelect
+              id="optimize-supply-scenario"
+              ariaLabel={he.plan.supplyScenario}
+              value={supplyPreset}
+              presets={SUPPLY_PRESETS}
+              labels={he.plan.supplyPresets}
+              colors={supplyPresetColors}
+              onChange={selectSupply}
+            />
+          </Input.Wrapper>
           <Input.Wrapper label={t.runMode} description={t.modes[mode].desc} size="xs" maw={420}>
             <SegmentedControl
               size="xs"
