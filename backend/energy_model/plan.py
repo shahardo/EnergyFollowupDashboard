@@ -22,7 +22,7 @@ from .supply import compute_supply, interpolate_capacity
 #: מקורות הדלק, מלמטה למעלה בערימה.
 FUEL_KEYS = ("importClean", "hydrogenImport", "importFossil")
 #: מקורות החשמל שהכללים קובעים, מלמטה למעלה.
-PLAN_RULE_KEYS = ("solar", "solar30", "solar40", "importElectricity", "geothermal", "fusion")
+PLAN_RULE_KEYS = ("solar", "solarRooftop", "solarAgro", "importElectricity", "geothermal", "fusion")
 GAS_KEY = "gas"
 GAS_DIRECT_KEY = "gasDirect"
 
@@ -179,8 +179,8 @@ def rules_from_plan_params(p: dict, base_year: int, horizon_year: int) -> dict:
     import_rate = imp["step"] / imp["stepYears"]
     return {
         "solar": _rule(base_year + 1, 0, p["solar"]["slope"], 0),
-        "solar30": _rule(p["solar30"]["start"], 0, p["solar30"]["slope"], 0),
-        "solar40": _rule(p["solar40"]["start"], 0, p["solar40"]["slope"], 0),
+        "solarRooftop": _rule(p["solarRooftop"]["start"], 0, p["solarRooftop"]["slope"], 0),
+        "solarAgro": _rule(p["solarAgro"]["start"], 0, p["solarAgro"]["slope"], 0),
         "importElectricity": _rule(imp["start"], imp["step"] - import_rate, import_rate, 0, imp["steps"] * imp["step"]),
         "geothermal": _rule(p["geothermal"]["start"], 0, p["geothermal"]["rate"], p["geothermal"]["rampYears"]),
         "fusion": _rule(p["fusion"]["start"], 0, p["fusion"]["rate"], p["fusion"]["rampYears"]),
@@ -218,8 +218,8 @@ def plan_params_from_rules(sources: list[dict]) -> dict | None:
             "base": interpolate_capacity(solar_src["capacity"], base_year),
             "slope": rules["solar"]["rate"],
         },
-        "solar30": {"start": rules["solar30"]["start"], "slope": rules["solar30"]["rate"]},
-        "solar40": {"start": rules["solar40"]["start"], "slope": rules["solar40"]["rate"]},
+        "solarRooftop": {"start": rules["solarRooftop"]["start"], "slope": rules["solarRooftop"]["rate"]},
+        "solarAgro": {"start": rules["solarAgro"]["start"], "slope": rules["solarAgro"]["rate"]},
         "importElectricity": {
             "start": imp["start"],
             "step": step,

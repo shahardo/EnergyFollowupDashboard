@@ -63,7 +63,7 @@ describe('start ranges and caps from the scenario', () => {
   it('reads the start range from earliestYear and realisticYear (realistic defaults to the earliest)', () => {
     const r = startRangesOf(declared);
     expect(r.fusion).toEqual({ earliest: 2040, realistic: 2045 });
-    expect(r.solar30.realistic).toBe(r.solar30.earliest);
+    expect(r.solarAgro.realistic).toBe(r.solarAgro.earliest);
     expect(r.gas).toBeUndefined();
   });
   it('never lets the realistic year come before the earliest', () => {

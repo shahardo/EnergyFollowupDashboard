@@ -149,10 +149,10 @@ const ShareSchema = z.object({ start: Year, share: fraction });
 export const ScenarioPlanParamsSchema = z.object({
   /** סולארי: ההספק בשנת הבסיס (W) ותוספת שנתית קבועה (W בשנה). */
   solar: z.object({ base: z.number().min(0), slope: z.number().min(0) }),
-  /** פאנלים בנצילות 30%. */
-  solar30: SlopeSchema,
-  /** פאנלים בנצילות 40%. */
-  solar40: SlopeSchema,
+  /** Rooftop PV: addition from the start year (W per year). (Was the "30% panels" group, `solar30`.) */
+  solarRooftop: SlopeSchema,
+  /** Agro-PV: addition from the start year (W per year). (Was the "40% panels" group, `solar40`.) */
+  solarAgro: SlopeSchema,
   /** יבוא חשמל: step (W) בשנת ההתחלה, ועוד step כל stepYears, עד steps מדרגות. */
   importElectricity: z.object({
     start: Year,
@@ -165,6 +165,13 @@ export const ScenarioPlanParamsSchema = z.object({
   cleanFuels: ShareSchema,
   hydrogen: ShareSchema,
 });
+
+/** A legacy `planParams` with the 30% / 40% panel groups (`solar30`, `solar40`) read as rooftop / agro-PV. */
+function renameLegacyPlanGroups(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('solar30' in value || 'solar40' in value)) return value;
+  const { solar30, solar40, ...rest } = value as Record<string, unknown>;
+  return { ...rest, solarRooftop: solar30, solarAgro: solar40 };
+}
 
 // ---------- היצע ----------
 /**
@@ -236,6 +243,16 @@ export const SupplySourceSchema = z.object({
   profile: z.string().optional(),
   /** The most new capacity the channel can add in one year (W/yr): limits the gas filler and the OSeMOSYS build. */
   maxBuildRate: z.number().nonnegative().optional(),
+  /**
+   * Land the channel occupies per W of installed power, for capacity built in the base year (m² per W; 0.0125 = 12.5
+   * dunam per MW). Missing = no land use is counted.
+   */
+  landUse: z.number().nonnegative().optional(),
+  /**
+   * The yearly drop of the land footprint of newly built capacity (fraction per year after the base year: the footprint
+   * of capacity built in year y is `landUse × (1 − landUseImprovement)^(y − baseYear)`). Missing = no improvement.
+   */
+  landUseImprovement: fraction.optional(),
   /** The channel's build-out rule (see SourceRuleSchema). Missing = the stored capacity points are the truth. */
   rule: SourceRuleSchema.optional(),
 });
@@ -256,7 +273,7 @@ export const SupplyScenarioSchema = z.object({
    * Legacy (before the per-source `rule`): the scenario-planning rules by group. Read only to convert an old file or
    * saved state (`upgradeSupply` turns it into per-source rules and drops it); never written.
    */
-  planParams: ScenarioPlanParamsSchema.optional(),
+  planParams: z.preprocess(renameLegacyPlanGroups, ScenarioPlanParamsSchema).optional(),
 });
 
 // ---------- מעקב ----------

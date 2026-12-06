@@ -135,13 +135,22 @@ class ImportRule(Model):
 
 class ScenarioPlanParams(Model):
     solar: SolarRule
-    solar30: Slope
-    solar40: Slope
+    solarRooftop: Slope
+    solarAgro: Slope
     importElectricity: ImportRule
     geothermal: Ramp
     fusion: Ramp
     cleanFuels: Share
     hydrogen: Share
+
+    @model_validator(mode="before")
+    @classmethod
+    def _legacy_groups(cls, data):
+        """A legacy file's 30% / 40% panel groups (`solar30`, `solar40`) are the rooftop / agro-PV groups now."""
+        if isinstance(data, dict) and ("solar30" in data or "solar40" in data):
+            rest = {k: v for k, v in data.items() if k not in ("solar30", "solar40")}
+            return {**rest, "solarRooftop": data.get("solar30"), "solarAgro": data.get("solar40")}
+        return data
 
 
 class SourceRule(Model):
@@ -182,6 +191,8 @@ class SupplySource(Model):
     realisticYear: int | None = None
     profile: str | None = None
     maxBuildRate: NonNeg | None = None
+    landUse: NonNeg | None = None
+    landUseImprovement: Unit | None = None
     rule: SourceRule | None = None
 
 

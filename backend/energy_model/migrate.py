@@ -83,8 +83,8 @@ def migrate_plan_params_v1(p: dict) -> dict:
     """כללי התכנון v1 → v2."""
     return {
         "solar": {"base": from_gw(p["solar"]["baseGW"]), "slope": from_gw(p["solar"]["slopeGW"])},
-        "solar30": {"start": p["solar30"]["start"], "slope": from_gw(p["solar30"]["slopeGW"])},
-        "solar40": {"start": p["solar40"]["start"], "slope": from_gw(p["solar40"]["slopeGW"])},
+        "solarRooftop": {"start": p["solar30"]["start"], "slope": from_gw(p["solar30"]["slopeGW"])},
+        "solarAgro": {"start": p["solar40"]["start"], "slope": from_gw(p["solar40"]["slopeGW"])},
         "importElectricity": {
             "start": p["importElectricity"]["start"],
             "step": from_gw(p["importElectricity"]["stepGW"]),

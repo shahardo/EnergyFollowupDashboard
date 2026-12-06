@@ -264,6 +264,8 @@ export const he = {
     netDemand: 'ביקוש נטו',
     gasCapacity: 'הספק תחנות גז מרבי',
     gasCapacityPeak: (gw: string, year: number) => `שיא: ⁦${gw} GW⁩ ב-${year}`,
+    landUse: 'שימוש בקרקע לייצור חשמל',
+    landUseHint: (pvPct: string) => `מזה PV: ⁦${pvPct}⁩`,
     gasCumulative: 'צריכת גז מצטברת',
     gasCumulativeFrom: (year: number) => `מ-${year}, כולל שימוש ישיר`,
     reductionBold: 'הדגשת שטח ההתייעלות והחיסכון בגרף',
@@ -287,9 +289,9 @@ export const he = {
     electricity: 'חשמל',
     fuels: 'דלקים',
     sources: {
-      solar: 'סולארי',
-      solar30: 'סולארי 30%',
-      solar40: 'סולארי 40%',
+      solar: 'PV שדות',
+      solarRooftop: 'PV גגות',
+      solarAgro: 'אגרו-סולאר',
       importElectricity: 'יבוא חשמל',
       geothermal: 'גיאותרמיה עמוקה',
       fusion: 'היתוך גרעיני',
@@ -518,6 +520,10 @@ export const he = {
     emissionFactor: 'פליטות (g CO₂eq/kWh)',
     earliestYear: 'בנייה מוקדמת מ-',
     realisticYear: 'בנייה ריאלית מ-',
+    landUse: 'שימוש בקרקע (דונם/MW)',
+    landUseImprovement: 'שיפור שנתי בצפיפות (%)',
+    landUseNote: (year: number, km2: string) =>
+      `שימוש בקרקע ב-⁦${year}⁩: ⁦${km2} km²⁩. קיבולת שנבנית בשנה מאוחרת תופסת פחות קרקע לכל MW (השיפור חל על תוספות חדשות; הצי הקיים נשאר בצפיפות של שנת הבסיס).`,
     trilemma: 'טרילמה ויישימות (ערכי דוגמה; משותפים לטאבי התעדוף והטרילמה)',
     inputFuel: (fuel: string) => `דלק: ${fuel}`,
     mismatch: (ref: string, active: string) =>

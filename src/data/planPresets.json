@@ -4,11 +4,11 @@
     "solar": {
       "slope": 700000000
     },
-    "solar30": {
+    "solarRooftop": {
       "start": 2032,
       "slope": 300000000
     },
-    "solar40": {
+    "solarAgro": {
       "start": 2040,
       "slope": 200000000
     },
@@ -41,11 +41,11 @@
     "solar": {
       "slope": 1000000000
     },
-    "solar30": {
+    "solarRooftop": {
       "start": 2030,
       "slope": 500000000
     },
-    "solar40": {
+    "solarAgro": {
       "start": 2035,
       "slope": 500000000
     },
@@ -78,11 +78,11 @@
     "solar": {
       "slope": 1500000000
     },
-    "solar30": {
+    "solarRooftop": {
       "start": 2030,
       "slope": 800000000
     },
-    "solar40": {
+    "solarAgro": {
       "start": 2033,
       "slope": 800000000
     },

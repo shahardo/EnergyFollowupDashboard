@@ -63,14 +63,25 @@ describe('upgradeSupply', () => {
 });
 
 describe('upgradeSupply: scenario-planning fields', () => {
-  it('adds solar 30% / 40% and the rule params to a scenario saved before them', () => {
+  it('adds agro-PV and the rule params to a scenario saved before them', () => {
     const { planParams: _p, ...rest } = baselineSupply;
     void _p;
-    const old = { ...rest, sources: baselineSupply.sources.filter((s) => s.key !== 'solar30' && s.key !== 'solar40') };
+    const old = { ...rest, sources: baselineSupply.sources.filter((s) => s.key !== 'solarAgro') };
     const up = upgradeSupply(old);
     expect(up.sources.map((s) => s.key)).toEqual(baselineSupply.sources.map((s) => s.key));
     expect(up.planParams).toBeUndefined();
     expect(planParamsOf(up)).toEqual(planParamsOf(baselineSupply));
+  });
+  it('drops the removed 30% / 40% panel sources, with their fill-priority entries', () => {
+    const panel = { ...baselineSupply.sources.find((s) => s.key === 'solarAgro')! };
+    const legacy = {
+      ...baselineSupply,
+      fillPriority: ['solar30', ...baselineSupply.fillPriority, 'solar40'],
+      sources: [...baselineSupply.sources, { ...panel, key: 'solar30' }, { ...panel, key: 'solar40' }],
+    };
+    const up = upgradeSupply(legacy);
+    expect(up.sources.map((s) => s.key)).toEqual(baselineSupply.sources.map((s) => s.key));
+    expect(up.fillPriority).toEqual(baselineSupply.fillPriority);
   });
   it('converts a legacy planParams into per-source rules and drops it', () => {
     const legacy = { ...baselineSupply, planParams: planPresets.tested };

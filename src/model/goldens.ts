@@ -9,6 +9,7 @@ import type { DemandPreset, SupplyPreset, SupplyScenario } from '../schema';
 import { autoAdjust } from './autofill';
 import { measureNonElectric, projectNonElectric } from './carriers';
 import { projectSubSectors } from './demand';
+import { computeLandUse } from './landUse';
 import { factorsOf, fuelRatios } from './fuel';
 import { capsOf, idealSupply, mixMetrics, startRangesOf } from './priority';
 import { planSupply } from './scenarioPlan';
@@ -51,6 +52,7 @@ export function goldenFor(d: DemandPreset, p: SupplyPreset) {
     nonElectric: ne,
     nonElectricMeasured: m,
     plan,
+    landUse: computeLandUse(supply, ds.years),
     fuelRatios: fuelRatios(series.supplyPoints, ds.years, factorsOf(supply.sources)),
     autoAdjust: autoAdjust(ds.totals, supply),
     // התאמה לא טריוויאלית: היצע מוקטן (השלמה) ומוגדל (הקטנה יחסית).

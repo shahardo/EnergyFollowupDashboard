@@ -62,8 +62,9 @@ export function migrateDemandV1(d: DemandScenarioV1): DemandScenario {
 export function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams {
   return {
     solar: { base: fromGW(p.solar.baseGW), slope: fromGW(p.solar.slopeGW) },
-    solar30: { start: p.solar30.start, slope: fromGW(p.solar30.slopeGW) },
-    solar40: { start: p.solar40.start, slope: fromGW(p.solar40.slopeGW) },
+    // The v1 "30% / 40% panels" groups are the rooftop / agro-PV groups now.
+    solarRooftop: { start: p.solar30.start, slope: fromGW(p.solar30.slopeGW) },
+    solarAgro: { start: p.solar40.start, slope: fromGW(p.solar40.slopeGW) },
     importElectricity: {
       start: p.importElectricity.start,
       step: fromGW(p.importElectricity.stepGW),
