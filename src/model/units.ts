@@ -24,6 +24,18 @@ export const M3_PER_BCM = 1e9;
 /** m² in a dunam (1000) and in a km² (1e6). */
 export const M2_PER_DUNAM = 1e3;
 export const M2_PER_KM2 = 1e6;
+/** J in a MWh (3.6e9): converts a cost per J to a cost per MWh. */
+export const J_PER_MWH = 3.6e9;
+/** J in a MMBtu (gas prices are quoted per MMBtu), in a GJ, and in a kg of hydrogen (120 MJ/kg, lower heating value). */
+export const J_PER_MMBTU = 1.055056e9;
+export const J_PER_GJ = 1e9;
+export const J_PER_KG_H2 = 1.2e8;
+/** Energy in a barrel of liquid fuel (crude / fuel oil / diesel are all ~5.8–6.3 GJ; one sample value, 6.1 GJ). */
+export const J_PER_BARREL = 6.1e9;
+/** Energy in a tonne of steam coal (~25 GJ, 6000 kcal/kg; a sample value). */
+export const J_PER_TONNE_COAL = 25e9;
+/** kg in a tonne. */
+export const KG_PER_TONNE = 1e3;
 /** תוכן האנרגיה של מ"ק גז טבעי (J; 10.3 TWh תרמי ל-BCM). */
 export const J_PER_M3_GAS = (10.3 * J_PER_TWH) / M3_PER_BCM;
 
@@ -63,3 +75,9 @@ export const fromDunamPerMW = (dunamPerMW: number): number => (dunamPerMW * M2_P
 export const toPct = (f: number): number => f * 100;
 /** אחוזים → שבר. */
 export const fromPct = (pct: number): number => pct / 100;
+/** Carbon price: $ per kg CO₂eq → $ per tonne. */
+export const toUsdPerTonne = (perKg: number): number => perKg * KG_PER_TONNE;
+/** Carbon price: $ per tonne → $ per kg CO₂eq. */
+export const fromUsdPerTonne = (perTonne: number): number => perTonne / KG_PER_TONNE;
+/** Cost per J → $ per MWh. */
+export const toUsdPerMWh = (perJ: number): number => perJ * J_PER_MWH;

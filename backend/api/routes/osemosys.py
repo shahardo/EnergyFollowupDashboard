@@ -6,7 +6,7 @@ import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from energy_model import schema
 from energy_model.data import catalog, demand_preset, supply_preset
@@ -27,6 +27,19 @@ class RunRequest(BaseModel):
     supply: schema.SupplyScenario
     #: free: הזול ביותר; capped: גם maxPower של הדשבורד; follow: עקומות הדשבורד הן מינימום.
     runMode: Literal["free", "capped", "follow"] = "free"
+    #: Overrides of the sample system (discount rate, reserve margin, carbon price path, fuel prices); none = samples.
+    system: schema.SystemOverrides | None = None
+
+    @model_validator(mode="after")
+    def _known_fuels(self):
+        """A fuel price for a commodity the model doesn't import is a mistake in the request, not a failed run."""
+        known = {f["commodity"] for f in energy_system()["fuelImports"]}
+        sys = self.system
+        given = set((sys and sys.fuelPrices) or {}) | set((sys and sys.fuelPricesEnd) or {})
+        unknown = sorted(given - known)
+        if unknown:
+            raise ValueError(f"unknown fuel commodity in fuelPrices: {', '.join(unknown)}")
+        return self
 
 
 class RenameRequest(BaseModel):
@@ -66,7 +79,10 @@ def submit(r: RunRequest, request: Request) -> dict:
         "supply": schema.dump(r.supply),
         "runMode": r.runMode,
     }
-    params = parameters(payload["demand"], payload["supply"], r.runMode)
+    overrides = schema.dump(r.system) if r.system else {}
+    if overrides:
+        payload["system"] = overrides  # stored with the run, so the parameters and a rerun see it
+    params = parameters(payload["demand"], payload["supply"], r.runMode, overrides or None)
     run = request.app.state.runner.submit(payload)
     # הפרמטרים שהפותר מקבל נשמרים עם ההרצה, כך שאפשר לראות אחר כך על מה היא רצה
     request.app.state.store.save_params(run["id"], params)
@@ -119,7 +135,7 @@ def get_parameters(rid: str, request: Request) -> dict:
         if run is None:
             raise HTTPException(404, "run not found")
         req = run["request"]
-        params = parameters(req["demand"], req["supply"], req.get("runMode", "free"))
+        params = parameters(req["demand"], req["supply"], req.get("runMode", "free"), req.get("system"))
         store.save_params(rid, params)
     return params
 

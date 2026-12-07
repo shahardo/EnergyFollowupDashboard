@@ -1,6 +1,7 @@
 import { toGW, toMt, toPct, toTWh } from '../model/units';
 import {
   Alert,
+  Box,
   Button,
   Center,
   Group,
@@ -18,6 +19,7 @@ import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type Run, type RunMode, type RunResult } from '../api/client';
 import { ChartCard } from '../components/charts/ChartCard';
+import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunLog } from '../components/optimize/RunLog';
 import { RunParametersPanel } from '../components/optimize/RunParametersPanel';
 import { RunsManager } from '../components/optimize/RunsManager';
@@ -40,6 +42,7 @@ import { factorsOf, fuelCo2, sourceCo2 } from '../model/fuel';
 import { computeSupply } from '../model/supply';
 import { useApiStore } from '../store/apiStore';
 import { useDemandStore } from '../store/demandStore';
+import { overridesForRun, useModelStore } from '../store/modelStore';
 import { useNonElectric, usePlanSupply } from '../store/usePlanSeries';
 import { useSeries } from '../store/useSeries';
 import energySystem from '../data/energySystem.json';
@@ -78,6 +81,7 @@ export function OptimizePage() {
   const targetYear = useUiStore((s) => s.targetYear);
   const energyUnit = useUiStore((s) => s.energyUnit);
   const health = useApiStore((s) => s.health);
+  const overrides = useModelStore((s) => s.overrides);
   const token = useApiStore((s) => s.token);
   const setToken = useApiStore((s) => s.setToken);
   const [mode, setMode] = useState<RunMode>('follow');
@@ -144,7 +148,7 @@ export function OptimizePage() {
       if (current) setRun((prev) => (prev?.id === current.id && active(prev) ? prev : current));
     }, POLL_MS);
     try {
-      const r = await api.submitRun({ demand, supply, runMode: mode });
+      const r = await api.submitRun({ demand, supply, runMode: mode, system: overridesForRun(overrides) });
       if (active(r)) setRun(r);
       else await show(r);
       refreshRuns();
@@ -358,6 +362,9 @@ export function OptimizePage() {
         <Text size="sm" c="dimmed" mb="sm">
           {t.intro}
         </Text>
+        <Box mb="sm">
+          <ModelAssumptions />
+        </Box>
         <Group align="flex-end" gap="md" wrap="wrap">
           {/* The same preset menus as the plan tabs' chart cards (shared stores, so they stay in sync). */}
           <Input.Wrapper label={he.plan.demandScenario} size="xs">
@@ -440,11 +447,17 @@ export function OptimizePage() {
 
       {result ? (
         <>
-          <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
+          <SimpleGrid cols={{ base: 1, sm: result.carbonCharge ? 4 : 3 }} spacing="sm">
             <KpiCard
-              label={`${t.cost} (${t.costUnit})`}
+              label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
               values={[{ year: result.years[result.years.length - 1], value: fmt(result.objective / 1e9, 1) }]}
             />
+            {!!result.carbonCharge && (
+              <KpiCard
+                label={`${t.carbonCharge} (${t.costUnit})`}
+                values={[{ year: result.years[result.years.length - 1], value: fmt(result.carbonCharge / 1e9, 1) }]}
+              />
+            )}
             <KpiCard
               label={t.co2}
               values={kpiYears.map((y) => ({ year: y, value: fmt(toMt(result.emissions.find((e) => e.year === y)?.co2 ?? 0), 1) }))}

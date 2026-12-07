@@ -1,6 +1,16 @@
 import type { RunParameters, RunTechnology, Span } from '../../api/client';
 import { he } from '../../i18n/he';
 
+/** The carbon price of a run in a few words: none, flat, or from one price to another ($/t). Old runs: their single price. */
+export function carbonText(s: RunParameters['system']): string {
+  const prices = s.carbonPrice ?? [s.emissionPenalty ?? 0];
+  const paid = prices.filter((v) => v > 0);
+  if (paid.length === 0) return '0';
+  const first = paid[0];
+  const last = prices[prices.length - 1];
+  return prices.every((v) => v === first) || first === last ? `${formatNumber(first)}` : `${formatNumber(first)} → ${formatNumber(last)}`;
+}
+
 /** תא בטבלה: מספר (מעוצב בתצוגה, גולמי ב-CSV), טקסט, או חסר. */
 export type Cell = string | number | null;
 /** טבלה: כותרות ושורות. */
@@ -9,7 +19,7 @@ export interface ParamTable {
   rows: Cell[][];
 }
 /** הטבלאות של פאנל הפרמטרים. */
-export type ParamSection = 'system' | 'demand' | 'technologies' | 'fuels';
+export type ParamSection = 'system' | 'carbon' | 'demand' | 'technologies' | 'fuels';
 /** קבוצת טכנולוגיות לסינון (all = כולן). */
 export type TechGroup = 'all' | RunTechnology['group'];
 
@@ -51,11 +61,17 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           [k.timeslices, Object.entries(s.timeslices).map(([ts, f]) => `${ts} ${Math.round(f * 100)}%`).join(', ')],
           [k.discountRate, `${+(s.discountRate * 100).toFixed(2)}%`],
           [k.reserveMargin, s.reserveMargin],
-          [k.emissionPenalty, s.emissionPenalty],
+          [k.carbonPrice, carbonText(s)],
           [k.technologies, s.technologies],
           [k.commodities, s.commodities],
         ],
       };
+    }
+    case 'carbon': {
+      // A run from before the price became a path has one number for all years
+      const ys = p.system.years;
+      if (!p.system.carbonPrice) return { head: [t.key, t.value], rows: [[t.carbonRow, p.system.emissionPenalty ?? 0]] };
+      return { head: [t.carbonHead, ...ys.map(String)], rows: [[t.carbonRow, ...p.system.carbonPrice]] };
     }
     case 'demand': {
       const ys = p.system.years;
@@ -121,7 +137,13 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       const f = t.fuel;
       return {
         head: [f.label, f.commodity, f.price, f.earliestYear],
-        rows: p.fuels.map((x) => [x.label, x.commodity, x.price, x.earliestYear === null ? null : String(x.earliestYear)]),
+        rows: p.fuels.map((x) => [
+          x.label,
+          x.commodity,
+          // A price that changes over the years shows "base year → horizon" (older runs have no `priceEnd`)
+          x.priceEnd == null ? x.price : `${formatNumber(x.price)} → ${formatNumber(x.priceEnd)}`,
+          x.earliestYear === null ? null : String(x.earliestYear),
+        ]),
       };
     }
   }

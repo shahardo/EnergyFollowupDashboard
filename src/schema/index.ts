@@ -276,6 +276,38 @@ export const SupplyScenarioSchema = z.object({
   planParams: z.preprocess(renameLegacyPlanGroups, ScenarioPlanParamsSchema).optional(),
 });
 
+// ---------- Model assumptions (OSeMOSYS runs) ----------
+/**
+ * A carbon price path: `price` ($ per kg CO₂eq, SI; the UI shows $/t) at anchor years, sorted by year, linear between
+ * points, flat after the last and 0 before the first. No points = no carbon price.
+ */
+export const CarbonPriceSchema = z
+  .object({
+    points: z.array(z.object({ year: z.number().int().min(2000).max(2100), price: z.number().nonnegative().finite() })),
+  })
+  .refine((p) => p.points.every((pt, i) => i === 0 || pt.year > p.points[i - 1].year), 'points must be sorted by year');
+
+/**
+ * Settings of an optimisation run that override the sample system in `energySystem.json`. Each field is optional and a
+ * missing one keeps the sample value; the overrides are model settings, not scenario content (never saved in scenario
+ * files). They go in the run request and are saved with the run.
+ */
+export const SystemOverridesSchema = z.object({
+  /** Real discount rate (fraction, 0..0.3). */
+  discountRate: z.number().min(0).max(0.3).optional(),
+  /** Planning reserve factor on the highest timeslice's electricity production (1..3). */
+  reserveMargin: z.number().min(1).max(3).optional(),
+  /** The carbon price path ($/kg), charged on every emission in the model. */
+  carbonPrice: CarbonPriceSchema.optional(),
+  /** Fuel import prices by commodity ($ per J of fuel), in the base year. */
+  fuelPrices: z.record(z.string(), z.number().nonnegative().finite()).optional(),
+  /**
+   * Fuel import prices in the horizon year ($ per J): the price changes linearly from the base-year price. A fuel
+   * without an entry keeps its base-year price throughout.
+   */
+  fuelPricesEnd: z.record(z.string(), z.number().nonnegative().finite()).optional(),
+});
+
 // ---------- מעקב ----------
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך בפורמט YYYY-MM-DD');
 
@@ -371,6 +403,8 @@ export type CapacityPoint = z.infer<typeof CapacityPointSchema>;
 export type SupplySource = z.infer<typeof SupplySourceSchema>;
 export type SourceRule = z.infer<typeof SourceRuleSchema>;
 export type SupplyScenario = z.infer<typeof SupplyScenarioSchema>;
+export type CarbonPrice = z.infer<typeof CarbonPriceSchema>;
+export type SystemOverrides = z.infer<typeof SystemOverridesSchema>;
 export type Project = z.infer<typeof ProjectSchema>;
 export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;
 export type ProjectsData = z.infer<typeof ProjectsDataSchema>;

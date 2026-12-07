@@ -39,9 +39,9 @@ Solve it with tz-osemosys:
 """
 
 
-def export(demand_key: str, policy: str, out: Path, mode: RunMode = "free") -> Path:
-    """כותב את המודל ואת ה-README; מחזיר את הנתיב של קובץ המודל."""
-    model = build_model_dict(demand_preset(demand_key), supply_preset(demand_key, policy), mode)
+def export(demand_key: str, policy: str, out: Path, mode: RunMode = "free", system: dict | None = None) -> Path:
+    """Writes the model and its README (`system` = the overrides of a run, if any); returns the model file's path."""
+    model = build_model_dict(demand_preset(demand_key), supply_preset(demand_key, policy), mode, system)
     folder = out / "osemosys_data_yaml"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / MODEL_FILE

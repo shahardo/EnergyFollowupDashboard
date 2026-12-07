@@ -8,7 +8,7 @@ import { downloadText } from '../../io/download';
 import { Disclosure } from '../controls/Disclosure';
 import { cellText, paramTable, type Cell, type ParamSection, type TechGroup } from './paramTables';
 
-const SECTIONS: ParamSection[] = ['system', 'demand', 'technologies', 'fuels'];
+const SECTIONS: ParamSection[] = ['system', 'carbon', 'demand', 'technologies', 'fuels'];
 const GROUPS: TechGroup[] = ['all', 'supply', 'endUse', 'import', 'blend'];
 /** מספרים ומזהים (בלי עברית) נכתבים משמאל לימין, מיושרים לימין כמו שאר העמודה. */
 const isLtr = (c: Cell) => c !== null && (typeof c === 'number' || !/[\u0590-\u05FF]/.test(c));
