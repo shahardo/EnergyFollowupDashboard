@@ -2,6 +2,7 @@ import { Select } from '@mantine/core';
 import { useMemo } from 'react';
 import { he } from '../../i18n/he';
 import { ENERGY_UNITS, useUiStore, type EnergyUnit } from '../../store/uiStore';
+import { withBusyCursor } from '../controls/busy';
 import { textWidth } from './echartsCore';
 
 /** The menu's font size and the fixed room for padding and the chevron, to compute its width from the text. */
@@ -27,7 +28,7 @@ export function EnergyUnitSelect() {
       title={he.topBar.energyUnitMenu}
       allowDeselect={false}
       value={value}
-      onChange={(v) => v && setValue(v as EnergyUnit)}
+      onChange={(v) => v && withBusyCursor(() => setValue(v as EnergyUnit))}
       data={ENERGY_UNITS.map((u) => ({ value: u, label: labels[u] }))}
       comboboxProps={{ withinPortal: true }}
       styles={{

@@ -8,7 +8,7 @@ import { useApiStore } from '../../store/apiStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore, type Detail } from '../../store/uiStore';
-import { holdBusyCursor } from '../controls/busy';
+import { holdBusyCursor, withBusyCursor } from '../controls/busy';
 import { DetailDot } from '../controls/DetailDot';
 import { ActionsModal } from './ActionsModal';
 import { ConfirmBody } from './ConfirmBody';
@@ -90,7 +90,7 @@ export function TopBar() {
               classNames={{ root: classes.embossed }}
               aria-label={t.detail}
               value={detail}
-              onChange={(v) => setDetail(v as Detail)}
+              onChange={(v) => withBusyCursor(() => setDetail(v as Detail))}
               data={(
                 [
                   ['high', 14, t.detailHigh],

@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Group, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { useUiStore } from '../../store/uiStore';
+import { withBusyCursor } from './busy';
 import { DetailDot } from './DetailDot';
 
 /**
@@ -31,7 +32,7 @@ export function GroupLevelControl({ keys }: { keys: string[] }) {
             variant={b.active ? 'light' : 'default'}
             aria-label={b.label}
             aria-pressed={b.active}
-            onClick={() => setExpandedKeys(keys, b.value)}
+            onClick={() => withBusyCursor(() => setExpandedKeys(keys, b.value))}
           >
             <DetailDot size={b.size} text={b.label} />
           </ActionIcon>

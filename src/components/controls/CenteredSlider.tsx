@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { SliderRange } from '../../model/sliderRange';
 import { useUiStore } from '../../store/uiStore';
 import classes from './CenteredSlider.module.css';
-import { withBusyCursor } from './busy';
+import { COLLAPSE_MS, withBusyCursor } from './busy';
 import { ColorSquare } from './inputs';
 
 interface Props {
@@ -46,13 +46,13 @@ function DotsIcon() {
 
 /**
  * The open-panel state of a list of rows: at most one row is open. Returns each row's `gear` prop. Opening or closing
- * is slow (the panel's tabs render), so it shows the wait cursor.
+ * is slow (the panel's tabs render, then it animates), so it shows the wait cursor through the animation.
  */
 export function useSingleGear() {
   const [open, setOpen] = useState<string | null>(null);
   return (key: string, label: string) => ({
     open: open === key,
-    onToggle: () => withBusyCursor(() => setOpen(open === key ? null : key)),
+    onToggle: () => withBusyCursor(() => setOpen(open === key ? null : key), COLLAPSE_MS),
     label,
   });
 }
@@ -139,7 +139,7 @@ export function CenteredSlider({
           </div>
         )}
         {gear && detail !== 'low' && (
-          <Collapse in={gear.open} transitionDuration={250} className={classes.details}>
+          <Collapse in={gear.open} transitionDuration={COLLAPSE_MS} className={classes.details}>
             <div className={`${classes.panel} ${classes.joined}`}>{children}</div>
           </Collapse>
         )}
