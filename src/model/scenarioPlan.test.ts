@@ -21,8 +21,8 @@ const legacyCapacity = (key: string, q: ScenarioPlanParams, year: number, base: 
   switch (key) {
     case 'solar':
       return q.solar.slope * Math.max(0, year - base);
-    case 'solar30':
-    case 'solar40':
+    case 'solarRooftop':
+    case 'solarAgro':
       return q[key].slope * Math.max(0, year - q[key].start + 1);
     case 'importElectricity': {
       const { start, step, stepYears, steps } = q.importElectricity;
@@ -41,7 +41,7 @@ describe('common rule = the old per-group formulas', () => {
     it(`reproduces every power rule of the ${policy} policy within 1 W`, () => {
       const q = planPresets[policy];
       const rules = rulesFromPlanParams(q, years2);
-      for (const key of ['solar', 'solar30', 'solar40', 'importElectricity', 'geothermal', 'fusion']) {
+      for (const key of ['solar', 'solarRooftop', 'solarAgro', 'importElectricity', 'geothermal', 'fusion']) {
         for (let y = 2025; y <= 2050; y++) {
           expect(Math.abs(ruleCapacity(rules[key], y) - legacyCapacity(key, q, y, 2025))).toBeLessThan(1);
         }
@@ -191,7 +191,7 @@ describe('gas filler with a build rate', () => {
 describe('retargetRule (the main slider of a rule channel)', () => {
   const rules = rulesFromPlanParams(p, { baseYear: 2025, horizonYear: 2050 });
   const target = 2050;
-  for (const key of ['solar', 'solar30', 'importElectricity', 'geothermal', 'fusion']) {
+  for (const key of ['solar', 'solarRooftop', 'importElectricity', 'geothermal', 'fusion']) {
     it(`${key}: lands on the target at the horizon and keeps its shape`, () => {
       const rule = rules[key];
       const built = ruleCapacity(rule, target);

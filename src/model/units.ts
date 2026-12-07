@@ -21,6 +21,9 @@ export const J_PER_TOE = 41.868e9;
 export const KG_PER_MT = 1e9;
 /** m³ במיליארד מ"ק (BCM). */
 export const M3_PER_BCM = 1e9;
+/** m² in a dunam (1000) and in a km² (1e6). */
+export const M2_PER_DUNAM = 1e3;
+export const M2_PER_KM2 = 1e6;
 /** תוכן האנרגיה של מ"ק גז טבעי (J; 10.3 TWh תרמי ל-BCM). */
 export const J_PER_M3_GAS = (10.3 * J_PER_TWH) / M3_PER_BCM;
 
@@ -50,6 +53,12 @@ export const toPJ = (j: number): number => j / J_PER_PJ;
 export const toBCM = (m3: number): number => m3 / M3_PER_BCM;
 /** kg → מיליון טון (Mt). */
 export const toMt = (kg: number): number => kg / KG_PER_MT;
+/** Area: m² → km². */
+export const toKm2 = (m2: number): number => m2 / M2_PER_KM2;
+/** Land footprint: m² per W → dunam per MW (1e6 W/MW ÷ 1000 m²/dunam). */
+export const toDunamPerMW = (m2PerW: number): number => (m2PerW * W_PER_MW) / M2_PER_DUNAM;
+/** Land footprint: dunam per MW → m² per W. */
+export const fromDunamPerMW = (dunamPerMW: number): number => (dunamPerMW * M2_PER_DUNAM) / W_PER_MW;
 /** שבר → אחוזים. */
 export const toPct = (f: number): number => f * 100;
 /** אחוזים → שבר. */

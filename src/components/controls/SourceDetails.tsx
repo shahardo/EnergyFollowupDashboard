@@ -1,9 +1,10 @@
 import { Group, NumberInput, SimpleGrid, Slider, Stack, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
+import { computeLandUse, landTotalAt } from '../../model/landUse';
 import { isFuelRuleKey } from '../../model/rules';
 import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
-import { fromGW, fromPct, toGW, toPct } from '../../model/units';
+import { fromDunamPerMW, fromGW, fromPct, toDunamPerMW, toGW, toKm2, toPct } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { useSupplyStore } from '../../store/supplyStore';
@@ -49,6 +50,12 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
   const attachRule = useSupplyStore((s) => s.attachRule);
   const detachRule = useSupplyStore((s) => s.detachRule);
   const anchors = source.capacity;
+  const horizon = Math.max(maxYear, minYear);
+  const landAtHorizon = landTotalAt(
+    { id: '', name: '', fillPriority: [], sources: [source] },
+    computeLandUse({ id: '', name: '', fillPriority: [], sources: [source] }, [minYear, horizon]),
+    horizon,
+  ).total;
   const anchorYears = Array.from(
     { length: Math.floor((maxYear - minYear) / ANCHOR_STEP_YEARS) + 1 },
     (_, i) => minYear + i * ANCHOR_STEP_YEARS,
@@ -186,6 +193,33 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         {econ('earliestYear', t.earliestYear, 1, 1)}
         {econ('realisticYear', t.realisticYear, 1, 1)}
       </SimpleGrid>
+      <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
+        <NumberInput
+          size="xs"
+          label={t.landUse}
+          min={0}
+          step={1}
+          decimalScale={2}
+          value={source.landUse === undefined ? '' : Number(toDunamPerMW(source.landUse).toPrecision(6))}
+          onChange={(v) => onChange({ landUse: typeof v === 'number' ? fromDunamPerMW(Math.max(0, v)) : undefined })}
+        />
+        <NumberInput
+          size="xs"
+          label={t.landUseImprovement}
+          min={0}
+          max={100}
+          step={0.5}
+          decimalScale={1}
+          clampBehavior="strict"
+          value={source.landUseImprovement === undefined ? '' : Number(toPct(source.landUseImprovement).toPrecision(6))}
+          onChange={(v) => onChange({ landUseImprovement: typeof v === 'number' ? fromPct(v) : undefined })}
+        />
+      </SimpleGrid>
+      {source.landUse !== undefined && (
+        <Text size="xs" c="dimmed">
+          {t.landUseNote(horizon, toKm2(landAtHorizon).toFixed(landAtHorizon < 1e7 ? 1 : 0))}
+        </Text>
+      )}
     </Stack>
   );
 

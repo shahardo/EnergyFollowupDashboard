@@ -6,6 +6,14 @@ import { scenarioYears } from './scenarioPlan';
 
 const LEGACY_IMPORT = 'import';
 const SPLIT_IMPORT = ['importElectricity', 'importFossil', 'importClean'];
+/** Channels that no longer exist: the 30% / 40% panels (rooftop PV and agro-PV took their place in the catalogue). */
+const REMOVED_SOURCES = ['solar30', 'solar40'];
+/** Earlier default labels of the solar channels: a saved source still carrying one is renamed to the catalogue's label. */
+const LEGACY_LABELS: Record<string, string[]> = {
+  solar: ['סולארי', 'סולארי (שדות וגגות)', 'פוטו-וולטאי – שדות'],
+  solarRooftop: ['סולארי על גגות (תוספת)', 'פוטו-וולטאי – גגות'],
+  solarAgro: ['פוטו-וולטאי אגרו', 'פוטו-וולטאי – אגרי (אגרו-PV)'],
+};
 
 /** השדות הכלכליים והטכניים של מקור (חדשים ב-v2), שמקור בלי ערך מקבל מהבסיס. */
 const ECONOMIC_FIELDS = [
@@ -20,12 +28,15 @@ const ECONOMIC_FIELDS = [
   'realisticYear',
   'profile',
   'maxBuildRate',
+  'landUse',
+  'landUseImprovement',
   'rule',
 ] as const;
 
 /** משלים למקור את השדות הכלכליים שחסרים לו מהמקור באותו מפתח בבסיס; מקור שלא חסר לו כלום חוזר כמו שהוא. */
 function withEconomics(s: SupplySource, base: SupplySource | undefined): SupplySource {
   if (!base) return s;
+  if (LEGACY_LABELS[s.key]?.includes(s.label) && s.label !== base.label) s = { ...s, label: base.label };
   const missing = ECONOMIC_FIELDS.filter((f) => s[f] === undefined && base[f] !== undefined);
   if (missing.length === 0) return s;
   return { ...s, ...Object.fromEntries(missing.map((f) => [f, base[f]])) };
@@ -33,8 +44,8 @@ function withEconomics(s: SupplySource, base: SupplySource | undefined): SupplyS
 
 /**
  * Brings a supply scenario from an earlier version up to the current source list:
- * the legacy `import` source becomes `importElectricity` (with its values); sources the scenario lacks (e.g. solar 30% /
- * 40%) are added with the base's values; a source without the economic fields (a v1 file), `maxBuildRate` or a build
+ * the legacy `import` source becomes `importElectricity` (with its values); the removed 30% / 40% panel sources are
+ * dropped; sources the scenario lacks (e.g. agro-PV) are added with the base's values; a source without the economic fields (a v1 file), `maxBuildRate` or a build
  * rule gets the base's; a legacy `planParams` (rules by group) becomes per-source `rule`s and is dropped.
  * The order is the base's; sources the base doesn't know stay at the end.
  * `base` is the preset to complete from (default: the declared policy). An up-to-date scenario is returned as it is.
@@ -43,6 +54,11 @@ export function upgradeSupply(scenario: SupplyScenario, base: SupplyScenario = b
   let sources = scenario.sources;
   let fillPriority = scenario.fillPriority;
   const has = (k: string) => sources.some((s) => s.key === k);
+
+  if (REMOVED_SOURCES.some(has)) {
+    sources = sources.filter((s) => !REMOVED_SOURCES.includes(s.key));
+    fillPriority = fillPriority.filter((k) => !REMOVED_SOURCES.includes(k));
+  }
 
   if (has(LEGACY_IMPORT) && !SPLIT_IMPORT.some(has)) {
     const label = base.sources.find((s) => s.key === 'importElectricity')?.label ?? 'importElectricity';

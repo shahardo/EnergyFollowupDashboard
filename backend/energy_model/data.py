@@ -77,8 +77,8 @@ def plan_presets() -> dict:
         # אותו סדר מפתחות כמו ב-Zod (סדר הסכמה), כדי שהקובץ שנכתב יהיה זהה.
         out[p] = {
             "solar": {"base": base, "slope": r["solar"]["slope"]},
-            "solar30": params["solar30"],
-            "solar40": params["solar40"],
+            "solarRooftop": params["solarRooftop"],
+            "solarAgro": params["solarAgro"],
             "importElectricity": params["importElectricity"],
             "geothermal": params["geothermal"],
             "fusion": params["fusion"],

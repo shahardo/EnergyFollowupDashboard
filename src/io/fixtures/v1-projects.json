@@ -139,8 +139,8 @@
       },
       {
         "id": "t51",
-        "name": "פיילוט פאנלים בנצילות 30%",
-        "channel": "solar30",
+        "name": "פיילוט אגרו-PV (פאנלים מעל גידולים)",
+        "channel": "solarAgro",
         "owner": "משרד האנרגיה",
         "plannedStart": "2026-01-01",
         "plannedEnd": "2029-12-31",
@@ -149,31 +149,11 @@
       },
       {
         "id": "t52",
-        "name": "פריסת פאנלים בנצילות 30%",
-        "channel": "solar30",
+        "name": "פריסת אגרו-PV בהיקף נרחב",
+        "channel": "solarAgro",
         "owner": "חברות ייזום",
         "plannedStart": "2030-01-01",
         "plannedEnd": "2045-12-31",
-        "progressPct": 0,
-        "milestones": []
-      },
-      {
-        "id": "t53",
-        "name": "מו\"פ תאי טנדם בנצילות 40%",
-        "channel": "solar40",
-        "owner": "רשות החדשנות",
-        "plannedStart": "2026-01-01",
-        "plannedEnd": "2033-12-31",
-        "progressPct": 10,
-        "milestones": []
-      },
-      {
-        "id": "t54",
-        "name": "פריסת פאנלים בנצילות 40%",
-        "channel": "solar40",
-        "owner": "חברות ייזום",
-        "plannedStart": "2035-01-01",
-        "plannedEnd": "2050-12-31",
         "progressPct": 0,
         "milestones": []
       },
