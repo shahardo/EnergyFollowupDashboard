@@ -59,7 +59,7 @@ export function SupplyColumn() {
     />
   );
   const controls = (
-    <Group gap="xs" wrap="wrap">
+    <Group gap={6} wrap="wrap">
       <ModeToggle />
       <ScenarioSelect
         id="supply-scenario"
