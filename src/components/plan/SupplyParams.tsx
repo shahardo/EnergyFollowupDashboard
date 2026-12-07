@@ -16,6 +16,7 @@ import { useUiStore, type SupplyView } from '../../store/uiStore';
 import { fmt } from '../../utils/format';
 import { carrierColors, categoryColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
 import { CenteredSlider, useSingleGear } from '../controls/CenteredSlider';
+import { withBusyCursor } from '../controls/busy';
 import { DisclosureHandle } from '../controls/Disclosure';
 import { GroupCell, HalfRow } from '../controls/GroupCell';
 import { SourceDetails } from '../controls/SourceDetails';
@@ -92,7 +93,10 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
               size="xs"
               checked={s.enabled}
               aria-label={t.enable(s.label)}
-              onChange={(e) => updateSource(s.key, { enabled: e.currentTarget.checked })}
+              onChange={(e) => {
+                const enabled = e.currentTarget.checked;
+                withBusyCursor(() => updateSource(s.key, { enabled }));
+              }}
             />
           </>
         }
@@ -152,7 +156,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
               aria-label={g.enableAll(label)}
               onChange={(e) => {
                 const next = e.currentTarget.checked;
-                updateSources(Object.fromEntries(sources.map((s) => [s.key, { enabled: next }])));
+                withBusyCursor(() => updateSources(Object.fromEntries(sources.map((s) => [s.key, { enabled: next }]))));
               }}
             />
           </>
