@@ -1,4 +1,5 @@
 import { Group, Select, Text } from '@mantine/core';
+import { withBusyCursor } from '../controls/busy';
 import { ScenarioSwatch } from './ScenarioSwatch';
 
 interface Props<P extends string> {
@@ -30,7 +31,7 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
       rightSection={<ScenarioSwatch color={colors[value]} />}
       rightSectionPointerEvents="none"
       value={value}
-      onChange={(v) => v && onChange(v as P)}
+      onChange={(v) => v && withBusyCursor(() => onChange(v as P))}
       data={presets.map((p) => ({ value: p, label: labels[p].label }))}
       renderOption={({ option }) => (
         <Group gap={10} wrap="nowrap" align="flex-start" justify="space-between" w="100%">

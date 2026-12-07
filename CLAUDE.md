@@ -149,7 +149,7 @@ src/
                          PyramidCard (3D pyramid: the score triangle as base, height = feasibility, ticked height axis),
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
     layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
-                         drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders),
+                         drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor` does the same for the scenario menus and the ⋯ panels: cursor on, one frame to paint, then the change under `flushSync`),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters)

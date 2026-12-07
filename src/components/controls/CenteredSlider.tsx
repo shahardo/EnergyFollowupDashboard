@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { SliderRange } from '../../model/sliderRange';
 import { useUiStore } from '../../store/uiStore';
 import classes from './CenteredSlider.module.css';
+import { withBusyCursor } from './busy';
 import { ColorSquare } from './inputs';
 
 interface Props {
@@ -43,12 +44,15 @@ function DotsIcon() {
   );
 }
 
-/** The open-panel state of a list of rows: at most one row is open. Returns each row's `gear` prop. */
+/**
+ * The open-panel state of a list of rows: at most one row is open. Returns each row's `gear` prop. Opening or closing
+ * is slow (the panel's tabs render), so it shows the wait cursor.
+ */
 export function useSingleGear() {
   const [open, setOpen] = useState<string | null>(null);
   return (key: string, label: string) => ({
     open: open === key,
-    onToggle: () => setOpen(open === key ? null : key),
+    onToggle: () => withBusyCursor(() => setOpen(open === key ? null : key)),
     label,
   });
 }

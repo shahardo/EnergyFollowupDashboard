@@ -8,6 +8,7 @@ import { useApiStore } from '../../store/apiStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore, type Detail } from '../../store/uiStore';
+import { holdBusyCursor } from '../controls/busy';
 import { DetailDot } from '../controls/DetailDot';
 import { ActionsModal } from './ActionsModal';
 import { ConfirmBody } from './ConfirmBody';
@@ -34,8 +35,7 @@ export function TopBar() {
   }, [pending]);
   useEffect(() => {
     if (!pending) return;
-    document.body.classList.add(classes.busy);
-    return () => document.body.classList.remove(classes.busy);
+    return holdBusyCursor();
   }, [pending]);
   const apiOnline = useApiStore((s) => s.status === 'online');
 
