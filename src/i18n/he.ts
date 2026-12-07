@@ -28,6 +28,65 @@ export const he = {
     tokenHint: 'השרת דורש טוקן לשמירה ולהרצה. הטוקן נשמר רק בדפדפן הזה.',
     kinds: { demand: 'ביקוש', supply: 'היצע', projects: 'משימות' } as Record<string, string>,
   },
+  /** The optimisation tab's model-assumptions section: technology table with LCOE, system assumptions. */
+  assumptions: {
+    title: 'הנחות המודל',
+    summary: (carbon: string, rate: string, off: number) =>
+      `פחמן: ${carbon} · היוון ${rate} · ${off} מקורות כבויים`,
+    intro:
+      'כל המקורות של התרחיש הפעיל בטבלה אחת: מה שמוזן כאן הוא אותם שדות של גלגל השיניים בטאב התכנון (עריכה כאן משנה גם שם). ערכי דוגמה.',
+    longLead: 'רק מקורות עם שנת התחלה',
+    /** Column titles: a name line, and a unit line under it (shown LTR so the slashes keep their order). */
+    columns: {
+      source: 'מקור',
+      enabled: 'פעיל',
+      earliestYear: 'שנת התחלה',
+      capitalCost: 'CAPEX',
+      fixedCost: 'OPEX F',
+      variableCost: 'OPEX V',
+      operatingLife: 'חיים',
+      capacityFactor: 'CF',
+      capacityCredit: 'קרדיט',
+      maxPower: 'תקרה',
+      maxBuildRate: 'קצב',
+      lcoe: 'LCOE',
+      running: 'עלות שולית',
+      breakEven: 'פעיל ממחיר פחמן',
+    },
+    columnUnits: {
+      capitalCost: '$/kW',
+      fixedCost: '$/kW/y',
+      variableCost: '$/MWh',
+      operatingLife: 'y',
+      capacityFactor: '%',
+      capacityCredit: '%',
+      maxPower: 'GW',
+      maxBuildRate: 'GW/y',
+      lcoe: '$/MWh',
+      running: '$/MWh',
+      breakEven: '$/t',
+    } as Record<string, string>,
+    chips: {
+      off: 'כבוי',
+      enable: 'הפעל',
+      starts: (year: number) => `מתחיל ${year}`,
+      cap: (gw: string) => `תקרה ⁦${gw} GW⁩`,
+      cap0: 'תקרה 0',
+      rate0: 'קצב 0',
+    },
+    noEnergy: 'מספק קיבולת, לא אנרגיה',
+    needsElectricity: 'צורך חשמל של המערכת; העלות ידועה רק אחרי הרצה',
+    lcoeBasis: (year: number, cf: string) => `בנייה ב-${year}, CF ${cf}`,
+    parts: { capex: 'הון', fixed: 'קבועה', variable: 'משתנה', fuel: 'דלק', carbon: 'פחמן' },
+    breakEvenNever: 'אין מחיר פחמן שמכניס אותו: אינו פולט פחות מהמתחרה, יקר גם ב-$1000/t, או שאין מקור יציב ופולט פעיל להשוואה',
+    breakEven: (usdPerTonne: string) => `נכנס מעל ⁦~$${usdPerTonne}/t⁩`,
+    runningNote: 'עלות שולית:משתנה + דלק + פחמן, בלי הון (צי קיים).',
+    note: (carbon: string, rate: string) =>
+      `מחיר פחמן ${carbon} (קבוע; אחרי סוף המסלול נשאר כמו האחרון), היוון ${rate}, מחירי דלק מ-energySystem.json. LCOE הוא אומדן סינון: הפותר בוחר לפי עלות שולית של המערכת ומעריך גם קרדיט קיבולת, פרופיל שעתי, קצב בנייה ותקרות, ולכן הוא מסביר את רוב הבחירה אך לא את כולה.`,
+    carbonZero: '$0',
+    gearHeader: (lcoe: string, running: string, credit: string) =>
+      `LCOE ${lcoe} · עלות שולית ${running} $/MWh · קרדיט ${credit}`,
+  },
   optimize: {
     title: 'אופטימיזציה במודל OSeMOSYS',
     intro:

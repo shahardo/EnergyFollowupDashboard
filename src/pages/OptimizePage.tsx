@@ -1,6 +1,7 @@
 import { toGW, toMt, toPct, toTWh } from '../model/units';
 import {
   Alert,
+  Box,
   Button,
   Center,
   Group,
@@ -18,6 +19,7 @@ import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, type Run, type RunMode, type RunResult } from '../api/client';
 import { ChartCard } from '../components/charts/ChartCard';
+import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunLog } from '../components/optimize/RunLog';
 import { RunParametersPanel } from '../components/optimize/RunParametersPanel';
 import { RunsManager } from '../components/optimize/RunsManager';
@@ -358,6 +360,9 @@ export function OptimizePage() {
         <Text size="sm" c="dimmed" mb="sm">
           {t.intro}
         </Text>
+        <Box mb="sm">
+          <ModelAssumptions />
+        </Box>
         <Group align="flex-end" gap="md" wrap="wrap">
           {/* The same preset menus as the plan tabs' chart cards (shared stores, so they stay in sync). */}
           <Input.Wrapper label={he.plan.demandScenario} size="xs">

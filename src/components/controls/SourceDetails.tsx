@@ -8,7 +8,10 @@ import { fromDunamPerMW, fromGW, fromPct, toDunamPerMW, toGW, toKm2, toPct } fro
 import type { SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { useSupplyStore } from '../../store/supplyStore';
+import { useLcoe } from '../../store/useLcoe';
 import { useSeries } from '../../store/useSeries';
+import { fmt } from '../../utils/format';
+import { SourceStatus } from '../optimize/SourceStatus';
 import { numOr } from './inputs';
 import { ParamTabs } from './ParamTabs';
 import { RuleEditor } from './RuleEditor';
@@ -46,6 +49,8 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
   const score = useScoreOf()(source.key);
   const setScore = usePriorityStore((s) => s.setScore);
   const totals = useSeries().totals;
+  const { byKey, baseYear } = useLcoe();
+  const lcoeRow = byKey.get(source.key);
   const setRule = useSupplyStore((s) => s.setRule);
   const attachRule = useSupplyStore((s) => s.attachRule);
   const detachRule = useSupplyStore((s) => s.detachRule);
@@ -279,29 +284,49 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
     </Stack>
   );
 
+  // One line of facts above the tabs: LCOE and running cost at the system assumptions, capacity credit, status chips.
+  const facts = he.assumptions;
+  const header = lcoeRow && (
+    <Group gap="xs" mb={6} wrap="wrap" align="center">
+      <Text size="xs" fw={500} style={{ direction: 'ltr' }}>
+        {lcoeRow.lcoe === undefined
+          ? '—'
+          : facts.gearHeader(
+              fmt(lcoeRow.lcoe, 0),
+              lcoeRow.running === undefined ? '—' : fmt(lcoeRow.running, 0),
+              `${fmt(toPct(source.capacityCredit), 0)}%`,
+            )}
+      </Text>
+      <SourceStatus source={source} baseYear={baseYear} />
+    </Group>
+  );
+
   return (
-    <ParamTabs
-      tabs={[
-        {
-          value: 'anchors',
-          label: t.tabs.anchors,
-          // A fuel band's rule is a share of the fuel demand (set in the fuels section), not a capacity.
-          content: isFuelRuleKey(source.key) ? (
-            anchorsTab
-          ) : (
-            <RuleEditor
-              source={source}
-              points={anchorsTab}
-              onRule={(patch) => setRule(source.key, patch, totals)}
-              onAttach={() => attachRule(source.key, totals)}
-              onDetach={() => detachRule(source.key)}
-            />
-          ),
-        },
-        { value: 'model', label: t.tabs.model, content: modelTab },
-        { value: 'economics', label: t.tabs.economics, content: economicsTab },
-        { value: 'trilemma', label: t.tabs.trilemma, content: trilemmaTab },
-      ]}
-    />
+    <>
+      {header}
+      <ParamTabs
+        tabs={[
+          {
+            value: 'anchors',
+            label: t.tabs.anchors,
+            // A fuel band's rule is a share of the fuel demand (set in the fuels section), not a capacity.
+            content: isFuelRuleKey(source.key) ? (
+              anchorsTab
+            ) : (
+              <RuleEditor
+                source={source}
+                points={anchorsTab}
+                onRule={(patch) => setRule(source.key, patch, totals)}
+                onAttach={() => attachRule(source.key, totals)}
+                onDetach={() => detachRule(source.key)}
+              />
+            ),
+          },
+          { value: 'model', label: t.tabs.model, content: modelTab },
+          { value: 'economics', label: t.tabs.economics, content: economicsTab },
+          { value: 'trilemma', label: t.tabs.trilemma, content: trilemmaTab },
+        ]}
+      />
+    </>
   );
 }

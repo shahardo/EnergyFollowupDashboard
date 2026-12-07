@@ -21,6 +21,10 @@ J_PER_TOE = 41.868e9
 KG_PER_MT = 1e9
 #: m³ ב-BCM.
 M3_PER_BCM = 1e9
+#: J in a MWh: converts a cost per J to a cost per MWh.
+J_PER_MWH = 3.6e9
+#: kg in a tonne.
+KG_PER_TONNE = 1e3
 #: תוכן האנרגיה של מ"ק גז טבעי (J).
 J_PER_M3_GAS = (10.3 * J_PER_TWH) / M3_PER_BCM
 
@@ -53,3 +57,13 @@ def to_gw(w: float) -> float:
 def from_pct(pct: float) -> float:
     """אחוזים → שבר."""
     return pct / 100
+
+
+def to_usd_per_tonne(per_kg: float) -> float:
+    """Carbon price: $ per kg CO₂eq → $ per tonne."""
+    return per_kg * KG_PER_TONNE
+
+
+def from_usd_per_tonne(per_tonne: float) -> float:
+    """Carbon price: $ per tonne → $ per kg CO₂eq."""
+    return per_tonne / KG_PER_TONNE

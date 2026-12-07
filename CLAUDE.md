@@ -108,6 +108,12 @@ src/
     trilemma.ts          TrilemmaScore, axisPoint, trianglePoints, trilemmaHue, feasibilityColor
     pyramid.ts           groundPoint, project (orthographic: yaw about a pivot + pitch above the horizon; DEFAULT_VIEW = YAW 20°,
                          PITCH atan ½), viewDir, normalizeYaw, clampPitch (0..80°), buildPyramid (faces, culling, yaw-relative light)
+    lcoe.ts              LCOE of a supply source (docs/OPTIMISE-ASSUMPTIONS-PLAN.md §3): lcoe (discounted sum over the plant's life: capex at t = 0,
+                         then fixed + energy × (variable + fuel + CO₂ price of that year), per discounted energy; equals the textbook CRF form for a
+                         flat carbon price), runningCost (no capex), breakEvenCarbon (bisection against the cheapest enabled firm emitting source),
+                         lcoeTable (one row per source: LCOE, parts, running cost, break-even, or `unavailable` for storage / green hydrogen),
+                         carbonPriceAt (a path of $/kg points: 0 before the first, linear, flat after the last). Python twin `energy_model/lcoe.py`;
+                         in the goldens at three carbon paths (none, $50/t, rising). A screening estimate: the solver decides by marginal system cost
     landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
   store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
@@ -153,7 +159,14 @@ src/
                          drop to their own row; the active tab is tinted --page-tint and merges into the page),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
-  components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters)
+  components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters),
+                         ModelAssumptions (the closed-by-default "הנחות המודל" Disclosure above the run controls; its header summarises carbon price,
+                         discount rate and the number of disabled sources), TechnologyTable (every source of the active supply scenario in one table:
+                         on/off, start year, economics, CF, credit, cap, build rate, all written through `supplyStore.updateSource` = the same fields as the
+                         plan tab's gear, plus the computed LCOE with a bar, marginal (running) cost, a tooltip with the LCOE parts, and "פעיל ממחיר פחמן" = the break-even carbon price in $/t: 0 when the source already costs no more than the cheapest enabled firm emitting source, "—" when no price gets it there),
+                         SourceStatus (status chips: off / starts YYYY / cap / cap 0 / rate 0; shared with the gear header)
+                         src/store/useLcoe.ts: the table at the system's sample assumptions, memoised on the supply scenario object;
+                         src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json)
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
   pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
@@ -163,7 +176,7 @@ src/
   pages/OptimizePage.tsx The "אופטימיזציה (OSeMOSYS)" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
-                         priority (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),
+                         priority, landuse, lcoe (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),
                          jsjson (JSON.stringify-compatible writer), fit_presets
   energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts), schema_v1 (the old schema)
   energy_model/osemosys/ build (the model from scenarios + catalog + energySystem.json), solve (results in SI; stage lines to stdout),
@@ -565,6 +578,10 @@ exported YAML loads with `Model.from_yaml` and solves to the same objective (tes
 modes (test).
 The **optimisation tab** (`OptimizePage`): the demand preset and supply policy menus (`ScenarioSelect`, the same stores and
 selection as the plan tabs' chart cards, so a choice on either tab shows on the other), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
+above the run controls, the **הנחות המודל** `Disclosure` (technology table with LCOE; see `components/optimize/` and
+`docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phase 1: the system assumptions are still the sample values, read-only; the plan's phases 2 and 3 (editable carbon-price
+path, system overrides in the run request, "not chosen" explanations) are not built); the source gear on the plan tab has a header line with the source's LCOE,
+running cost, capacity credit and status chips;
 under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: open while the run is active, reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
@@ -851,6 +868,11 @@ edits, and a rate-limited gas filler. Left for phase 3: docs cleanup and removin
 **Solar channels and land use: done.** The 30% / 40% panel channels were replaced by three PV channels (fields, rooftop, agro-PV; the
 legacy keys map to rooftop / agro-PV in old plan params and v1 files), and every supply channel got a land-use footprint (m²/W) with a
 yearly improvement for PV, a land-use KPI card and gear fields (see **Land use**).
+
+**Model assumptions, phase 1 (LCOE and the technology table): done.** `lcoe.ts` + Python twin + goldens (`lcoe` at three carbon paths) +
+tests (hand-computed fixture, textbook CRF form, rising path, held-flat tail, break-even, and `test_lcoe.py` recomputing each LCOE from the OSeMOSYS
+model's own PJ / GW / $M parameters), the table on the optimisation tab and the gear header. Phases 2 (carbon-price path, `SystemOverrides` in the run
+request, per-year penalty, cost reporting) and 3 (post-run "not chosen" list, run labels) are in the plan and not started.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
