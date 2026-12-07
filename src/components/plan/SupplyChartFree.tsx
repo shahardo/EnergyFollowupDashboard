@@ -140,6 +140,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
         toPng={() => chartRef.current?.toPng() ?? null}
         compareName={compareScenario?.name}
         controls={controls}
+        wideControls
         footer={`${t.gapWhite} ${note ? `${note} ` : ''}${he.sampleData}`}
       >
         <StackedAreaChart

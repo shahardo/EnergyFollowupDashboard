@@ -143,7 +143,7 @@ src/
                          supplyCarrierGroups, supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
                          SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
-                         chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name so the card's buttons stay on the title row, the open list is wider),
+                         chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name, the open list is wider; ChartCard's header is a grid (`ChartCard.module.css`, the card is a container): title | controls | טבלה / CSV / PNG on one row, and when the card is too narrow (container query: 31rem, 39rem with `wideControls`, the supply card's switch + select) the controls drop to a row under the title + buttons, so the buttons never wrap alone),
                          unitSeries.ts (unitInfo, ratioOf, useUnitFactor, modeNote), MeasuresPanel
                          (efficiency/saving sliders: demand-scenario values, in the demand panel under the sectors)
     trilemma/            TrilemmaCard (inline SVG: 3 axes, 25/50/75/100% grid, score triangle, "יישימות:" + bar),

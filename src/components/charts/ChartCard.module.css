@@ -1,0 +1,56 @@
+/* The card is a size container, so its header can react to the card's own width, not the screen's. */
+.card {
+  container-type: inline-size;
+}
+
+/* Title group | controls | export buttons on one row. */
+.header {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'title controls buttons';
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  margin-bottom: var(--mantine-spacing-xs);
+}
+
+.title {
+  grid-area: title;
+}
+
+.controls {
+  grid-area: controls;
+  justify-self: center;
+}
+
+.buttons {
+  grid-area: buttons;
+}
+
+/* Too narrow for all three: the controls drop under the title + buttons row (the buttons never wrap alone). */
+@container (max-width: 31rem) {
+  .header {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'title buttons'
+      'controls controls';
+  }
+
+  .controls {
+    justify-self: start;
+  }
+}
+
+/* Cards with wide controls (the supply card: free / limited switch + scenario select) break earlier. */
+@container (max-width: 39rem) {
+  .header[data-wide-controls] {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'title buttons'
+      'controls controls';
+  }
+
+  .header[data-wide-controls] .controls {
+    justify-self: start;
+  }
+}
