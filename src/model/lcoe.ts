@@ -19,8 +19,13 @@ export interface CarbonPath {
 export interface LcoeSystem {
   /** Real discount rate (fraction). */
   discountRate: number;
-  /** Fuel price by commodity ($ per J of fuel). */
+  /** Fuel price by commodity ($ per J of fuel), in the base year. */
   fuelPrices: Record<string, number>;
+  /**
+   * Fuels whose price changes over time: a path in $ per J (same shape as the carbon path; the first point's price
+   * holds before it, the last after it). A fuel without a path costs `fuelPrices` throughout.
+   */
+  fuelPaths?: Record<string, CarbonPath>;
   /** Carbon price ($/kg). */
   carbonPrice: CarbonPath;
 }
@@ -91,10 +96,17 @@ export const flatCarbon = (price: number, fromYear: number): CarbonPath => ({ po
 export const defaultBuildYear = (source: SupplySource, baseYear: number): number =>
   Math.max(baseYear, source.earliestYear ?? baseYear);
 
-/** The fuel cost of one J of output ($/J): price of the input fuel over the efficiency; 0 without an input fuel. */
-function fuelPerJ(source: SupplySource, system: LcoeSystem): number {
+/** The price of a fuel ($/J) in `year`: its path if it has one (first price before it), else the base-year price. */
+export function fuelPriceAt(system: LcoeSystem, commodity: string, year: number): number {
+  const path = system.fuelPaths?.[commodity];
+  if (!path || path.points.length === 0) return system.fuelPrices[commodity] ?? 0;
+  return year < path.points[0].year ? path.points[0].price : carbonPriceAt(path, year);
+}
+
+/** The fuel cost of one J of output ($/J) in `year`: price of the input fuel over the efficiency; 0 without an input fuel. */
+function fuelPerJ(source: SupplySource, system: LcoeSystem, year: number): number {
   if (!source.inputFuel) return 0;
-  return (system.fuelPrices[source.inputFuel] ?? 0) / (source.efficiency ?? 1);
+  return fuelPriceAt(system, source.inputFuel, year) / (source.efficiency ?? 1);
 }
 
 /**
@@ -117,17 +129,19 @@ export function lcoe(
   const ef = source.emissionFactor ?? 0;
   let discounted = 0; // Σ (1+r)^-t
   let carbonWeighted = 0; // Σ (1+r)^-t × carbon price
+  let fuelWeighted = 0; // Σ (1+r)^-t × fuel cost per J of output
   for (let t = 1; t <= life; t++) {
     const df = (1 + r) ** -t;
     discounted += df;
     carbonWeighted += df * carbonPriceAt(system.carbonPrice, buildYear + t);
+    fuelWeighted += df * fuelPerJ(source, system, buildYear + t);
   }
   const den = discounted * energy;
   const parts: LcoeParts = {
     capex: ((source.capitalCost ?? 0) / den) * J_PER_MWH,
     fixed: (((source.fixedCost ?? 0) * discounted) / den) * J_PER_MWH,
     variable: (source.variableCost ?? 0) * J_PER_MWH,
-    fuel: fuelPerJ(source, system) * J_PER_MWH,
+    fuel: (fuelWeighted / discounted) * J_PER_MWH,
     carbon: ((ef * carbonWeighted) / discounted) * J_PER_MWH,
   };
   const total = parts.capex + parts.fixed + parts.variable + parts.fuel + parts.carbon;
@@ -139,7 +153,7 @@ export function runningCost(source: SupplySource, system: LcoeSystem, year: numb
   if (!source.operatingLife || !(source.capacityFactor > 0) || source.inputFuel === 'Electricity') return null;
   const perJ =
     (source.variableCost ?? 0) +
-    fuelPerJ(source, system) +
+    fuelPerJ(source, system, year) +
     (source.emissionFactor ?? 0) * carbonPriceAt(system.carbonPrice, year);
   return perJ * J_PER_MWH;
 }

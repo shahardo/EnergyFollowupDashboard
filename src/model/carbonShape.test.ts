@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { anchorYears, carbonSummary, isNoCarbon, pathFromShape, samePath, setAnchorPrice } from './carbonShape';
+import { carbonPriceAt } from './lcoe';
+
+describe('pathFromShape', () => {
+  it('none has no points; flat has one at the start year', () => {
+    expect(pathFromShape({ kind: 'none' }, 2050).points).toEqual([]);
+    expect(pathFromShape({ kind: 'flat', startYear: 2025, price: 0.05 }, 2050).points).toEqual([{ year: 2025, price: 0.05 }]);
+  });
+
+  it('linear rise gives one point per year and reaches the horizon value', () => {
+    const p = pathFromShape({ kind: 'linear', startYear: 2030, price: 0.025, perYear: 0.00625 }, 2050);
+    expect(p.points).toHaveLength(21);
+    expect(carbonPriceAt(p, 2040)).toBeCloseTo(0.0875, 12);
+    expect(carbonPriceAt(p, 2050)).toBeCloseTo(0.15, 12);
+    expect(carbonPriceAt(p, 2029)).toBe(0); // 0 before the first point
+  });
+
+  it('a cap stops the rise: the last point is the cap and later years stay flat', () => {
+    const p = pathFromShape({ kind: 'linear', startYear: 2030, price: 0.05, perYear: 0.01, cap: 0.1 }, 2050);
+    expect(p.points[p.points.length - 1]).toEqual({ year: 2035, price: 0.1 });
+    expect(carbonPriceAt(p, 2050)).toBe(0.1);
+  });
+
+  it('a yearly percent rise compounds', () => {
+    const p = pathFromShape({ kind: 'percent', startYear: 2030, price: 0.05, rate: 0.1 }, 2040);
+    expect(carbonPriceAt(p, 2033)).toBeCloseTo(0.05 * 1.1 ** 3, 12);
+  });
+
+  it('a zero increase collapses to one point', () => {
+    expect(pathFromShape({ kind: 'linear', startYear: 2030, price: 0.05, perYear: 0 }, 2050).points).toHaveLength(1);
+    expect(pathFromShape({ kind: 'percent', startYear: 2030, price: 0, rate: 0.1 }, 2050).points).toHaveLength(1);
+  });
+});
+
+describe('custom anchors', () => {
+  it('are every 5 years from the base year and end at the horizon', () => {
+    expect(anchorYears(2025, 2050)).toEqual([2025, 2030, 2035, 2040, 2045, 2050]);
+    expect(anchorYears(2025, 2048)).toEqual([2025, 2030, 2035, 2040, 2045, 2048]);
+  });
+
+  it('editing one anchor keeps the others as the path had them', () => {
+    const anchors = anchorYears(2025, 2050);
+    const flat = { points: [{ year: 2030, price: 0.05 }] };
+    const next = setAnchorPrice(flat, anchors, 2040, 0.1);
+    expect(next.points.map((p) => p.price)).toEqual([0, 0.05, 0.05, 0.1, 0.05, 0.05]);
+    expect(setAnchorPrice(next, anchors, 2040, -1).points[3].price).toBe(0); // never negative
+  });
+});
+
+describe('summary and equality', () => {
+  it('classifies a path', () => {
+    expect(isNoCarbon({ points: [] })).toBe(true);
+    expect(carbonSummary({ points: [{ year: 2025, price: 0 }] })).toEqual({ kind: 'none' });
+    expect(carbonSummary({ points: [{ year: 2025, price: 0.05 }] })).toEqual({ kind: 'flat', price: 0.05 });
+    expect(
+      carbonSummary({
+        points: [
+          { year: 2030, price: 0.025 },
+          { year: 2050, price: 0.15 },
+        ],
+      }),
+    ).toEqual({ kind: 'varying', from: 0.025, to: 0.15, fromYear: 2030, toYear: 2050 });
+  });
+
+  it('compares points', () => {
+    const a = { points: [{ year: 2025, price: 0.05 }] };
+    expect(samePath(a, { points: [{ year: 2025, price: 0.05 }] })).toBe(true);
+    expect(samePath(a, { points: [{ year: 2030, price: 0.05 }] })).toBe(false);
+  });
+});

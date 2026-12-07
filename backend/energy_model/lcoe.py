@@ -59,12 +59,23 @@ def default_system(base_year: int) -> System:
     }
 
 
-def _fuel_per_j(source: Source, system: System) -> float:
-    """The fuel cost of one J of output ($/J): input fuel price over the efficiency; 0 without an input fuel."""
+def fuel_price_at(system: System, commodity: str, year: int) -> float:
+    """The price of a fuel ($/J) in `year`: its path (`fuelPaths`) if it has one, the first price before it; else the
+    base-year price."""
+    path = (system.get("fuelPaths") or {}).get(commodity)
+    if not path or not path["points"]:
+        return system["fuelPrices"].get(commodity, 0.0)
+    if year < path["points"][0]["year"]:
+        return path["points"][0]["price"]
+    return carbon_price_at(path, year)
+
+
+def _fuel_per_j(source: Source, system: System, year: int) -> float:
+    """The fuel cost of one J of output ($/J) in `year`: input fuel price over efficiency; 0 without an input fuel."""
     fuel = source.get("inputFuel")
     if not fuel:
         return 0.0
-    return system["fuelPrices"].get(fuel, 0.0) / (source.get("efficiency") or 1)
+    return fuel_price_at(system, fuel, year) / (source.get("efficiency") or 1)
 
 
 def lcoe(source: Source, system: System, base_year: int, build_year: int | None = None) -> dict | None:
@@ -81,16 +92,18 @@ def lcoe(source: Source, system: System, base_year: int, build_year: int | None 
     ef = source.get("emissionFactor") or 0
     discounted = 0.0
     carbon_weighted = 0.0
+    fuel_weighted = 0.0
     for t in range(1, life + 1):
         df = (1 + r) ** -t
         discounted += df
         carbon_weighted += df * carbon_price_at(system["carbonPrice"], build_year + t)
+        fuel_weighted += df * _fuel_per_j(source, system, build_year + t)
     den = discounted * energy
     parts = {
         "capex": (source.get("capitalCost") or 0) / den * J_PER_MWH,
         "fixed": (source.get("fixedCost") or 0) * discounted / den * J_PER_MWH,
         "variable": (source.get("variableCost") or 0) * J_PER_MWH,
-        "fuel": _fuel_per_j(source, system) * J_PER_MWH,
+        "fuel": fuel_weighted / discounted * J_PER_MWH,
         "carbon": ef * carbon_weighted / discounted * J_PER_MWH,
     }
     total = parts["capex"] + parts["fixed"] + parts["variable"] + parts["fuel"] + parts["carbon"]
@@ -103,7 +116,7 @@ def running_cost(source: Source, system: System, year: int) -> float | None:
         return None
     per_j = (
         (source.get("variableCost") or 0)
-        + _fuel_per_j(source, system)
+        + _fuel_per_j(source, system, year)
         + (source.get("emissionFactor") or 0) * carbon_price_at(system["carbonPrice"], year)
     )
     return per_j * J_PER_MWH

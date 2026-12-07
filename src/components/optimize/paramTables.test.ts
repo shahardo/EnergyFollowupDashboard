@@ -54,6 +54,17 @@ describe('paramTables', () => {
     expect(all.head).toHaveLength(all.rows[0].length);
   });
 
+  it('shows the carbon price as a per-year row, and a run from before the path as one value', () => {
+    const rising = { ...params, system: { ...params.system, emissionPenalty: undefined, carbonPrice: [0, 25] } };
+    expect(paramTable(rising, 'carbon')).toEqual({ head: ['מחיר פחמן ($/t) לפי שנה', '2025', '2026'], rows: [['מחיר פחמן', 0, 25]] });
+    expect(paramTable(rising, 'system').rows.find((r) => r[0] === 'מחיר פחמן ($/t CO₂)')?.[1]).toBe('25');
+    const long = { ...params, system: { ...params.system, years: [2025, 2026, 2027], carbonPrice: [0, 25, 150] } };
+    expect(paramTable(long, 'system').rows.find((r) => r[0] === 'מחיר פחמן ($/t CO₂)')?.[1]).toBe('25 → 150');
+    // `params` is a run made before the price became a path: emissionPenalty = 0, no per-year list
+    expect(paramTable(params, 'carbon').rows).toEqual([['מחיר פחמן', 0]]);
+    expect(paramTable({ ...params, system: { ...params.system, emissionPenalty: 50 } }, 'carbon').rows).toEqual([['מחיר פחמן', 50]]);
+  });
+
   it('formats numbers by size', () => {
     expect(formatNumber(1234.56)).toBe('1,235');
     expect(formatNumber(1.234)).toBe('1.23');

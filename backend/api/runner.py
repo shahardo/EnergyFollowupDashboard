@@ -52,6 +52,7 @@ def _child(request: dict, log_path: str, result_path: str, time_limit: float) ->
             request.get("supply"),
             request.get("runMode", "free"),
             time_limit=time_limit,
+            system=request.get("system"),
         )
     except Exception as e:  # noqa: BLE001 - reported to the user as the run's error
         tb = traceback.format_exc()

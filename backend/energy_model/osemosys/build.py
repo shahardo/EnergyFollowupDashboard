@@ -24,6 +24,7 @@ from typing import Literal
 from ..core import linear_share
 from ..data import catalog, read_json
 from ..demand import project_sub_sectors, sub_fuel_share
+from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
 from ..supply import compute_demand_series, source_capacity
 from ..units import SECONDS_PER_YEAR
@@ -57,6 +58,40 @@ CARRIER_TAG = {"electricity": "ELEC", "fuels": "FUEL", "gas": "GAS"}
 def energy_system() -> dict:
     """energySystem.json."""
     return read_json("energySystem.json")
+
+
+def effective_system(overrides: dict | None = None, base_year: int = 2025, horizon_year: int | None = None) -> dict:
+    """The system assumptions of a run: the sample values of energySystem.json with the request's overrides on top.
+
+    {discountRate, reserveMargin, carbonPrice: {points} ($/kg; the sample `emissionPenalty` as a flat path from
+    `base_year`), fuelPrices: {commodity: $/J} in the base year, fuelPaths: {commodity: {points}} ($/J) for the fuels
+    whose horizon-year price (`fuelPricesEnd`) differs: linear from the base-year price to `horizon_year`}. One
+    function for the model, its saved parameters and the export, so a run, its parameters and the exported YAML agree.
+    Fuel prices of commodities that aren't imported are ignored.
+    """
+    es = energy_system()
+    o = overrides or {}
+    prices = {f["commodity"]: f["price"] for f in es["fuelImports"]}
+    prices.update({k: v for k, v in (o.get("fuelPrices") or {}).items() if k in prices})
+    carbon = o.get("carbonPrice") or flat_carbon(es.get("emissionPenalty") or 0.0, base_year)
+    paths = {}
+    for k, end in (o.get("fuelPricesEnd") or {}).items():
+        if k in prices and horizon_year is not None and horizon_year > base_year and end != prices[k]:
+            paths[k] = {"points": [{"year": base_year, "price": prices[k]}, {"year": horizon_year, "price": end}]}
+    return {
+        "discountRate": o["discountRate"] if o.get("discountRate") is not None else es["discountRate"],
+        "reserveMargin": o["reserveMargin"] if o.get("reserveMargin") is not None else es["reserveMargin"],
+        "carbonPrice": carbon,
+        "fuelPrices": prices,
+        "fuelPaths": paths,
+    }
+
+
+def carbon_penalty(system: dict, years: list[int]) -> dict[str, float]:
+    """The CO2 penalty per model year in M$/Mt (= $/t) from the carbon price path ($/kg); empty if 0 throughout."""
+    path = system["carbonPrice"]
+    out = {str(y): carbon_price_at(path, y) * KG_PER_MT / USD_PER_MUSD for y in years}
+    return out if any(out.values()) else {}
 
 
 def _clean(d: dict) -> dict:
@@ -186,7 +221,7 @@ def max_annual_build(src: dict) -> float:
     return UNBOUNDED if value is None else value / W_PER_GW
 
 
-def _mode(inputs: dict, outputs: dict, cost: float = 0.0, co2: float = 0.0) -> dict:
+def _mode(inputs: dict, outputs: dict, cost: float | dict = 0.0, co2: float = 0.0) -> dict:
     m: dict = {"id": "STANDARD"}
     if cost:
         m["opex_variable"] = cost
@@ -273,15 +308,20 @@ def _import_limit(f: dict, years: list[int]) -> dict[str, float] | None:
     return {str(y): min(cap_pj, limit[str(y)]) if limit else cap_pj for y in years}
 
 
-def _fuels(years: list[int]) -> list[dict]:
-    """Fuel imports and the blend behind the end-use `Fuels` carrier."""
+def _fuels(years: list[int], system: dict) -> list[dict]:
+    """Fuel imports (at the system's prices, $/J, constant or a path) and the blend behind the `Fuels` carrier."""
     es = energy_system()
     techs = []
     for f in es["fuelImports"]:
+        c = f["commodity"]
+        if c in system["fuelPaths"]:  # a price that changes over the years: one value per model year
+            cost = {str(y): fuel_price_at(system, c, y) * VAR_FACTOR for y in years}
+        else:
+            cost = system["fuelPrices"][c] * VAR_FACTOR
         t = {
-            "id": f"IMP_{f['commodity']}",
+            "id": f"IMP_{c}",
             "capacity_activity_unit_ratio": PJ_PER_GW_YEAR,
-            "operating_modes": [_mode({}, {f["commodity"]: 1.0}, cost=f["price"] * VAR_FACTOR)],
+            "operating_modes": [_mode({}, {c: 1.0}, cost=cost)],
         }
         limit = _import_limit(f, years)
         if limit:
@@ -379,12 +419,12 @@ def _hold_history(t: dict, src: dict, years: list[int], adds: dict[str, float]) 
     t["capacity_gross_max"] = hi
 
 
-def _reserve_margin(years: list[int]) -> dict[str, float]:
+def _reserve_margin(years: list[int], full: float | None = None) -> dict[str, float]:
     """The planning reserve per year: none up to the base year / historyUntil (the fleet is given), then ramped
     linearly from 1 to `reserveMargin` over `reserveMarginRampYears`, so the capped yearly build can reach it."""
     es = energy_system()
     last = max(years[0], history_until())
-    full = es["reserveMargin"]
+    full = es["reserveMargin"] if full is None else full
     ramp = es.get("reserveMarginRampYears") or 0
     out = {}
     for y in years:
@@ -395,17 +435,18 @@ def _reserve_margin(years: list[int]) -> dict[str, float]:
     return out
 
 
-def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict:
-    """המודל (dict בפורמט tz-osemosys, בפריסה של osemosys_israel) לתרחיש."""
+def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free", system: dict | None = None) -> dict:
+    """The model (a tz-osemosys dict, in osemosys_israel's layout) of a scenario; `system` = the run's overrides."""
     es = energy_system()
     region = es["region"]
     years = model_years(demand)
+    eff = effective_system(system, years[0], years[-1])
     split = _year_split()
     cat = {s["key"]: s for s in catalog()["sources"]}
 
     use_techs, demands = _end_use(final_energy(demand), years)
     techs = [_source_tech(s, cat[s["key"]], run_mode, years) for s in supply["sources"] if s["key"] in cat]
-    techs += _fuels(years) + use_techs
+    techs += _fuels(years, eff) + use_techs
 
     used = {c for t in techs for m in t["operating_modes"] for c in m.get("input_activity_ratio", {})}
     made = {c for t in techs for m in t["operating_modes"] for c in m.get("output_activity_ratio", {})}
@@ -422,7 +463,8 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> 
             item["include_in_joint_reserve_margin"] = True
         commodities.append(item)
 
-    penalty = es.get("emissionPenalty") or 0.0
+    # The carbon price is a path: one penalty per model year (a flat path gives the same number every year)
+    penalty = carbon_penalty(eff, years)
     return {
         "id": f"israel_{demand.get('preset') or 'custom'}_{supply.get('preset') or 'custom'}_{run_mode}",
         "time_definition": {
@@ -432,18 +474,18 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free") -> 
             "year_split": split,
         },
         "regions": [{"id": region}],
-        "discount_rate": es["discountRate"],
+        "discount_rate": eff["discountRate"],
         # The base year is the existing fleet and the years up to historyUntil are held at the dashboard's capacity, so
         # the planning reserve applies only after them, phased in (see _reserve_margin).
-        "reserve_margin": _reserve_margin(years),
+        "reserve_margin": _reserve_margin(years, eff["reserveMargin"]),
         "commodities": commodities,
-        "impacts": [{"id": "CO2", **({"penalty": penalty * KG_PER_MT / USD_PER_MUSD} if penalty else {})}],
+        "impacts": [{"id": "CO2", **({"penalty": {region: penalty}} if penalty else {})}],
         "technologies": techs,
     }
 
 
-def build_model(demand: dict, supply: dict, run_mode: RunMode = "free"):
-    """מודל tz-osemosys מוכן לפתרון."""
+def build_model(demand: dict, supply: dict, run_mode: RunMode = "free", system: dict | None = None):
+    """A tz-osemosys model ready to solve."""
     from tz.osemosys import Model
 
-    return Model(**build_model_dict(demand, supply, run_mode))
+    return Model(**build_model_dict(demand, supply, run_mode, system))

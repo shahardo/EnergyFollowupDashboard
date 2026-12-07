@@ -17,6 +17,15 @@ const MWH = toUsdPerMWh(1);
 
 type NumField = 'capitalCost' | 'fixedCost' | 'variableCost' | 'operatingLife' | 'earliestYear' | 'capacityFactor' | 'capacityCredit' | 'maxPower' | 'maxBuildRate';
 
+/** Categories this table folds into "other": the long-lead firm sources it lists together with the waste plant. */
+const FOLDED_INTO_OTHER = new Set(['nuclear', 'fusion', 'geothermal']);
+
+/** The table's group of a source: its catalogue category, except that nuclear, fusion and geothermal are under "other". */
+const tableCategory = (key: string): string => {
+  const cat = categoryOf(key);
+  return FOLDED_INTO_OTHER.has(cat) ? 'other' : cat;
+};
+
 /** How a field is shown: display = SI × scale; `integer` for years. */
 const FIELDS: Record<NumField, { scale: number; integer?: boolean; max?: number; step: number; decimals: number }> = {
   earliestYear: { scale: 1, integer: true, step: 1, decimals: 0 },
@@ -116,7 +125,7 @@ export function TechnologyTable() {
     const order = sourceCategories.map((c) => c.key);
     const visible = supply.sources.filter((s) => !longLead || s.earliestYear !== undefined);
     return order
-      .map((cat) => ({ cat, sources: visible.filter((s) => categoryOf(s.key) === cat) }))
+      .map((cat) => ({ cat, sources: visible.filter((s) => tableCategory(s.key) === cat) }))
       .filter((g) => g.sources.length > 0);
   }, [supply.sources, longLead]);
 

@@ -112,8 +112,10 @@ src/
                          then fixed + energy × (variable + fuel + CO₂ price of that year), per discounted energy; equals the textbook CRF form for a
                          flat carbon price), runningCost (no capex), breakEvenCarbon (bisection against the cheapest enabled firm emitting source),
                          lcoeTable (one row per source: LCOE, parts, running cost, break-even, or `unavailable` for storage / green hydrogen),
-                         carbonPriceAt (a path of $/kg points: 0 before the first, linear, flat after the last). Python twin `energy_model/lcoe.py`;
+                         carbonPriceAt (a path of $/kg points: 0 before the first, linear, flat after the last), fuelPriceAt (a fuel's price in a year: its optional `fuelPaths` entry, else the flat base-year price; the fuel part of an LCOE is the discounted average over the plant's life). Python twin `energy_model/lcoe.py`;
                          in the goldens at three carbon paths (none, $50/t, rising). A screening estimate: the solver decides by marginal system cost
+    carbonShape.ts       The carbon-price editor's helpers (UI only, no Python twin): `pathFromShape` (none / flat / linear rise / yearly-% rise with an
+                         optional cap → yearly points), `anchorYears` / `setAnchorPrice` (the custom-points row), `carbonSummary`, `samePath`
     landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
   store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
@@ -161,12 +163,25 @@ src/
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters),
                          ModelAssumptions (the closed-by-default "הנחות המודל" Disclosure above the run controls; its header summarises carbon price,
-                         discount rate and the number of disabled sources), TechnologyTable (every source of the active supply scenario in one table:
+                         discount rate and the number of disabled sources), TechnologyTable (every source of the active supply scenario in one table, grouped by catalogue category except that geothermal, nuclear and fusion are listed under "אחר":
                          on/off, start year, economics, CF, credit, cap, build rate, all written through `supplyStore.updateSource` = the same fields as the
                          plan tab's gear, plus the computed LCOE with a bar, marginal (running) cost, a tooltip with the LCOE parts, and "פעיל ממחיר פחמן" = the break-even carbon price in $/t: 0 when the source already costs no more than the cheapest enabled firm emitting source, "—" when no price gets it there),
-                         SourceStatus (status chips: off / starts YYYY / cap / cap 0 / rate 0; shared with the gear header)
-                         src/store/useLcoe.ts: the table at the system's sample assumptions, memoised on the supply scenario object;
-                         src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json)
+                         SourceStatus (status chips: off / starts YYYY / cap / cap 0 / rate 0; shared with the gear header),
+                         SystemBox ("מערכת ומחירים", above the table: three bordered panels, on the right the carbon price panel (shape pills and entry fields, the SVG preview of the path
+                         below them, right-aligned) with, under it, a "פרמטרי מערכת" panel (discount rate and "רזרבה" = the reserve factor), on the left the fuel import price
+                         table: per fuel its base-year price and its horizon-year price, in the units people quote (gas $/MMBtu, coal $/ton at 25 GJ, liquid fuels
+                         $/barrel at 6.1 GJ, hydrogen $/kg; `J_PER_TONNE_COAL`, `J_PER_BARREL` in units.ts); a horizon price that differs from the base one is a linear change
+                         between them; a value that differs from the sample has a dot that resets it, "שחזר ברירות מחדל" resets all),
+                         CarbonPriceEditor (a compact row of colourful pills for the shape: none / flat / linear rise / yearly-% rise (+ optional cap) / custom anchor
+                         points every 5 years; the shapes only generate the points that are stored; no presets row: "linear rise" starts from the old "rising" sample), DraftNumber (a number field that
+                         keeps half-typed or out-of-range input in a draft, so an invalid value never reaches the store)
+                         src/store/modelStore.ts: `useModelStore` = the user's overrides (`SystemOverrides`: discountRate, reserveMargin, carbonPrice path in $/kg,
+                         fuelPrices $/J in the base year, fuelPricesEnd $/J in the horizon year), persisted + Zod-validated, only the differences from energySystem.json
+                         (a value typed back to the sample, a horizon price equal to the base-year price, a flat-0 path, an unknown fuel are dropped; an unchanged
+                         edit keeps the same object), `overridesForRun` (undefined when empty);
+                         src/store/useLcoe.ts: the table at the system's assumptions (sample values + overrides), memoised on the supply scenario and the overrides objects;
+                         src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json), `effectiveLcoeSystem`
+                         (the same merge as the server's `effective_system`; a fuel with a horizon price gets a linear `fuelPaths` entry), `sampleSystem`, `FUEL_COMMODITIES`
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
   pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
@@ -183,7 +198,7 @@ backend/                 The Python server (see "Python backend" below)
                          params (the model's parameters as tables, saved with each run), export
   api/                   main (FastAPI app, serves dist/), deps (settings from env, token check), store (JSON files + GCS bucket mirror),
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
-  tests/                 test_goldens (parity with TS), test_schema, test_engine, test_osemosys, test_api, test_deploy; goldens/, zod-schema.json
+  tests/                 test_goldens (parity with TS), test_schema, test_engine, test_lcoe, test_osemosys, test_system_overrides, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (version.mjs: the app
                          version, see "Version and build stamp"; export-goldens.ts,
@@ -570,7 +585,15 @@ emissions (equal to `FINAL_EMISSION_FACTOR` in `fuel.ts`; tested). A fuel import
 `Waste` is capped at ~60 PJ/y. A source whose `inputFuel` is `Electricity` (green hydrogen) gets no emission ratio in the
 model (its electricity is counted at generation). System: discount rate, reserve margin (firm capacity ≥ highest timeslice
 electricity production × factor; 1.45 = the ~1.25 peak-to-timeslice ratio × a 15% reserve, since the slices are averages),
-emission penalty. `test_osemosys.py` checks the sample economics stay within public ranges (ATB / IRENA / Lazard / IPCC). **Units at the solver boundary only:** the LP gets PJ,
+carbon price. **Run overrides:** `RunRequest.system` (`SystemOverrides`: Zod `SystemOverridesSchema`, Pydantic `schema.SystemOverrides`: `discountRate` 0..0.3, `reserveMargin` 1..3,
+`carbonPrice` = sorted points `{year, price $/kg}` (0 before the first, linear, flat after the last), `fuelPrices` by imported commodity (base year, $/J) and `fuelPricesEnd` (horizon year: the price then changes linearly, one `opex_variable` value per model year; `effective_system(overrides, base_year, horizon_year)` returns it as `fuelPaths`, which the LCOE averages over the plant's life); a bad request or an unknown fuel is a 422)
+is merged over `energySystem.json` by `build.effective_system(overrides, base_year)`, the one function behind the model, `params.py` and `export.py`; it is stored in the run's
+request (only when non-empty) so a rerun and the parameters endpoint see it. The carbon price is **per year**: `build.carbon_penalty` writes `impacts[CO2].penalty = {region: {year: M$/Mt}}`
+(= $/t; a flat path gives the old scalar's numbers every year; zero throughout = no penalty, as before). The penalty is charged on every emission, including fuels burnt in final use.
+**Cost reporting:** `TotalDiscountedCost` includes the penalty and tz-osemosys exposes no penalty variable, so `solve.py` rebuilds the discounted **carbon charge** (emissions × the year's
+penalty ÷ `(1+r)^(y−base+0.5)`, the solver's own mid-year factor) and reports `objective` and the per-year `discountedCost` **without** it, plus `carbonCharge` (objective + carbonCharge =
+the solver's total; tested). `params.py` saves the effective values: `system.carbonPrice` = a $/t value per model year (an older run has the single `emissionPenalty`).
+`test_osemosys.py` checks the sample economics stay within public ranges (ATB / IRENA / Lazard / IPCC). **Units at the solver boundary only:** the LP gets PJ,
 GW and $M (`capacity_activity_unit_ratio` = 31.536 on every technology; capex ×1e3, variable ×1e9, emissions kg/J ×1e6 →
 Mt/PJ); `solve.py` converts back: capacity W, electricity / hydrogen / fuel-import J per source, the end-use mix (J per
 commodity and carrier), CO₂ kg, discounted cost $. `export.py` writes the generated model in osemosys_israel's layout; the
@@ -579,9 +602,10 @@ modes (test).
 The **optimisation tab** (`OptimizePage`): the demand preset and supply policy menus (`ScenarioSelect`, the same stores and
 selection as the plan tabs' chart cards, so a choice on either tab shows on the other), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
 above the run controls, the **הנחות המודל** `Disclosure` (technology table with LCOE; see `components/optimize/` and
-`docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phase 1: the system assumptions are still the sample values, read-only; the plan's phases 2 and 3 (editable carbon-price
-path, system overrides in the run request, "not chosen" explanations) are not built); the source gear on the plan tab has a header line with the source's LCOE,
-running cost, capacity credit and status chips;
+`docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phases 1 and 2: the "מערכת ומחירים" box (carbon price path, discount rate, reserve factor, fuel prices; `modelStore`) is sent with
+the run as `system`, saved with it ("פרמטרי ההרצה" has a per-year carbon-price table), and the LCOE column and the gear header follow it; with a carbon price the cost KPI is
+labelled "בלי מחיר הפחמן" and a fourth card shows the discounted carbon charge; phase 3 (the "not chosen" list, run-list label suffix) is not built); the source gear on the plan
+tab has a header line with the source's LCOE, running cost, capacity credit and status chips;
 under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: open while the run is active, reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
@@ -871,8 +895,15 @@ yearly improvement for PV, a land-use KPI card and gear fields (see **Land use**
 
 **Model assumptions, phase 1 (LCOE and the technology table): done.** `lcoe.ts` + Python twin + goldens (`lcoe` at three carbon paths) +
 tests (hand-computed fixture, textbook CRF form, rising path, held-flat tail, break-even, and `test_lcoe.py` recomputing each LCOE from the OSeMOSYS
-model's own PJ / GW / $M parameters), the table on the optimisation tab and the gear header. Phases 2 (carbon-price path, `SystemOverrides` in the run
-request, per-year penalty, cost reporting) and 3 (post-run "not chosen" list, run labels) are in the plan and not started.
+model's own PJ / GW / $M parameters), the table on the optimisation tab and the gear header.
+
+**Model assumptions, phase 2 (carbon-price path and system overrides): done.** `SystemOverrides` (Zod + Pydantic + `npm run schema`), `RunRequest.system`, `build.effective_system`, the
+per-year CO₂ penalty, the carbon charge split out of the reported cost, saved parameters with the per-year price, `modelStore`, the "מערכת ומחירים" box with the path editor and
+preview. Tests: `test_system_overrides.py` (merge, flat path = the old scalar, rising path year by year, overrides in the model and the saved parameters, validation / 422, and a real
+solve: nuclear is not built at $0 or 0.4× its break-even price against gas and is built at 2.5×; objective + carbonCharge = the solver's objective), `modelStore.test.ts`,
+`carbonShape.test.ts`, `paramTables.test.ts`. Differences from the plan: the shapes live in `carbonShape.ts` (not `lcoe.ts`, which has a Python twin), the preview is an inline SVG
+(not ECharts), a path's years are validated to 2000..2100 (not to the model's years: a point beyond the horizon is harmless), and the gear header shows the LCOE at the saved carbon
+price without the "change" link. Phase 3 (post-run "not chosen" list, run-list label suffix, break-even hints) is in the plan and not started.
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

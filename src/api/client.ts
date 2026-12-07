@@ -3,7 +3,7 @@
  * עובד כולו בדפדפן, וטאב האופטימיזציה מוסתר. הכתובת: VITE_API_URL אם הוגדרה בבנייה, אחרת אותו מקור (כשהאתר
  * מוגש מהשרת, למשל ב-Google Cloud Run).
  */
-import type { DemandScenario, SupplyScenario } from '../schema';
+import type { DemandScenario, SupplyScenario, SystemOverrides } from '../schema';
 import type { AutoAdjustResult } from '../model/autofill';
 
 /** הכתובת של השרת (ריקה = אותו מקור). */
@@ -69,8 +69,10 @@ export interface RunResult {
   emissionsBySource?: { year: number; source: string; co2: number }[];
   /** עלות מהוונת ($) בכל שנה. */
   cost: { year: number; discountedCost: number }[];
-  /** העלות המהוונת הכוללת ($). */
+  /** The total discounted system cost ($), without the carbon charge. */
   objective: number;
+  /** The discounted carbon charge ($; 0 without a carbon price). Missing in runs made before it was added. */
+  carbonCharge?: number;
 }
 
 /** קטע מהפלט של הפותר, מהמיקום שהתבקש; offset = המיקום לקריאה הבאה. */
@@ -129,8 +131,10 @@ export interface RunParameters {
     timeslices: Record<string, number>;
     discountRate: number;
     reserveMargin: number;
-    /** $ לטון CO₂. */
-    emissionPenalty: number;
+    /** The carbon price ($/t CO₂) for each year in `years`. Missing in runs made before the price became a path. */
+    carbonPrice?: number[];
+    /** The single carbon price ($/t CO₂) of a run made before the price became a path. */
+    emissionPenalty?: number;
     technologies: number;
     commodities: number;
   };
@@ -138,7 +142,16 @@ export interface RunParameters {
   demand: { commodity: string; sector: string | null; label: string; values: number[] }[];
   technologies: RunTechnology[];
   /** מחיר היבוא ($/GJ) ושנת ההתחלה של כל דלק. */
-  fuels: { commodity: string; source: string; label: string; price: number; earliestYear: number | null }[];
+  fuels: {
+    commodity: string;
+    source: string;
+    label: string;
+    /** $/GJ in the base year. */
+    price: number;
+    /** $/GJ in the horizon year, when the price changes linearly over the years. */
+    priceEnd?: number | null;
+    earliestYear: number | null;
+  }[];
 }
 
 /** שגיאת שרת, עם הקוד שלה. */
@@ -213,7 +226,7 @@ export const api = {
   saveScenario: (file: unknown) => post<ScenarioMeta>('/api/scenarios', file),
   deleteScenario: (id: string) => call<unknown>(`/api/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** שליחת הרצה; בשרת עם RUN_IN_REQUEST התשובה מגיעה רק כשההרצה הסתיימה. */
-  submitRun: (req: { demand: DemandScenario; supply: SupplyScenario; runMode: RunMode }) =>
+  submitRun: (req: { demand: DemandScenario; supply: SupplyScenario; runMode: RunMode; system?: SystemOverrides }) =>
     post<Run>('/api/osemosys/runs', req, SUBMIT_TIMEOUT_MS),
   /** The latest runs, newest first (the server's default is 20; up to 500). */
   listRuns: (limit?: number) => call<Run[]>(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`),

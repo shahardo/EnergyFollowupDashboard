@@ -7,7 +7,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from .build import CARRIER_TAG, UNBOUNDED, RunMode, build_model_dict, energy_system, sector_commodities
+from ..lcoe import fuel_price_at
+from .build import (
+    CARRIER_TAG,
+    UNBOUNDED,
+    RunMode,
+    build_model_dict,
+    effective_system,
+    energy_system,
+    sector_commodities,
+)
 
 #: הקבוצה של טכנולוגיה לפי הקידומת של המזהה שלה.
 GROUPS = {"PWR_": "supply", "H2_": "supply", "STO_": "supply", "USE_": "endUse", "IMP_": "import", "BLD_": "blend"}
@@ -50,11 +59,12 @@ def _build_max(x: dict | None) -> dict[str, float] | None:
     return {"min": min(capped), "max": max(capped)} if capped else None
 
 
-def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[str, Any]:
-    """הפרמטרים של המודל לתרחיש: system, demand, technologies, fuels."""
-    m = build_model_dict(demand, supply, run_mode)
-    es = energy_system()
+def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: dict | None = None) -> dict[str, Any]:
+    """The model's parameters of a scenario: system, demand, technologies, fuels. `system` = the run's overrides; the
+    values saved are the effective ones (overrides on top of energySystem.json)."""
+    m = build_model_dict(demand, supply, run_mode, system)
     years = m["time_definition"]["years"]
+    eff = effective_system(system, years[0], years[-1])
     split = m["time_definition"]["year_split"]
     region = m["regions"][0]["id"]
 
@@ -102,13 +112,16 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[s
         if isinstance(cf, dict):  # לפי פרק זמן: הממוצע המשוקלל על השנה
             cf = sum(v * split[ts] for ts, v in cf.items())
         residual = t.get("residual_capacity")
+        opex_variable = mode.get("opex_variable")
+        if isinstance(opex_variable, dict):  # a price that changes over the years: the base year's value
+            opex_variable = opex_variable[str(years[0])]
         emission = (mode.get("emission_activity_ratio") or {}).get("CO2")
         row.update(
             inputs=mode.get("input_activity_ratio") or {},
             outputs=sorted(mode.get("output_activity_ratio") or {}),
             capex=t.get("capex"),
             opexFixed=t.get("opex_fixed"),
-            opexVariable=mode.get("opex_variable"),
+            opexVariable=opex_variable,
             operatingLife=t.get("operating_life"),
             capacityFactor=cf,
             reserveCredit=t.get("include_in_joint_reserve_margin"),
@@ -128,12 +141,17 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[s
             "commodity": f["commodity"],
             "source": f["source"],
             "label": source_label.get(f["source"], f["source"]),
-            "price": f["price"] * 1e9,  # $/J → $/GJ (= M$/PJ)
+            "price": eff["fuelPrices"][f["commodity"]] * 1e9,  # $/J → $/GJ (= M$/PJ), in the base year
+            # The horizon-year price when it differs from the base year's (linear change between them), else None
+            "priceEnd": (
+                fuel_price_at(eff, f["commodity"], years[-1]) * 1e9 if f["commodity"] in eff["fuelPaths"] else None
+            ),
             "earliestYear": f.get("earliestYear"),
         }
-        for f in es["fuelImports"]
+        for f in energy_system()["fuelImports"]
     ]
     impact = next((i for i in m["impacts"] if i["id"] == "CO2"), {})
+    penalty = (impact.get("penalty") or {}).get(region, {})
     return {
         "units": {"energy": "PJ", "power": "GW", "capex": "$/kW", "variable": "$/GJ", "emission": "Mt/PJ"},
         "system": {
@@ -145,7 +163,8 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free") -> dict[s
             "discountRate": m["discount_rate"],
             # the planning reserve (the base year, the existing fleet, has none)
             "reserveMargin": max(m["reserve_margin"].values()),
-            "emissionPenalty": impact.get("penalty", 0.0),  # M$/Mt = $/t
+            # The carbon price per model year, M$/Mt = $/t (a path, not one number)
+            "carbonPrice": [float(penalty.get(str(y), 0.0)) for y in years],
             "technologies": len(m["technologies"]),
             "commodities": len(m["commodities"]),
         },

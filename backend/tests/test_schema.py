@@ -16,6 +16,7 @@ ZOD = json.loads((Path(__file__).parent / "zod-schema.json").read_text(encoding=
 MODELS = {
     "DemandScenario": schema.DemandScenario,
     "SupplyScenario": schema.SupplyScenario,
+    "SystemOverrides": schema.SystemOverrides,
     "ProjectsData": schema.ProjectsData,
     "TrilemmaScore": schema.TrilemmaScore,
 }

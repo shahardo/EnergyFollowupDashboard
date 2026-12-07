@@ -207,6 +207,38 @@ class SupplyScenario(Model):
     planParams: ScenarioPlanParams | None = None
 
 
+# ---------- Model assumptions (OSeMOSYS runs) ----------
+FiniteNonNeg = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class CarbonPricePoint(Model):
+    year: Year
+    price: FiniteNonNeg
+
+
+class CarbonPrice(Model):
+    """A carbon price path ($/kg): linear between the points, flat after the last, 0 before the first."""
+
+    points: list[CarbonPricePoint]
+
+    @model_validator(mode="after")
+    def _sorted(self):
+        years = [p.year for p in self.points]
+        if years != sorted(set(years)):
+            raise ValueError("carbon price points must be sorted by year, one point per year")
+        return self
+
+
+class SystemOverrides(Model):
+    """Settings of an optimisation run that override the sample system in energySystem.json (all optional)."""
+
+    discountRate: Annotated[float, Field(ge=0, le=0.3)] | None = None
+    reserveMargin: Annotated[float, Field(ge=1, le=3)] | None = None
+    carbonPrice: CarbonPrice | None = None
+    fuelPrices: dict[str, FiniteNonNeg] | None = None
+    fuelPricesEnd: dict[str, FiniteNonNeg] | None = None
+
+
 # ---------- מעקב ----------
 class Milestone(Model):
     name: str

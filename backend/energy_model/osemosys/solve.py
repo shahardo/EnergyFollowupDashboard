@@ -15,6 +15,8 @@ from .build import (
     W_PER_GW,
     RunMode,
     build_model,
+    carbon_penalty,
+    effective_system,
     end_use_overrides,
     end_use_spec,
     energy_system,
@@ -53,8 +55,17 @@ def _has(da, dim: str, value: str) -> bool:
     return value in set(da.coords[dim].values)
 
 
-def summarize(solution, demand: dict) -> dict[str, Any]:
-    """התוצאות של פתרון, ב-SI."""
+def _carbon_charge(co2_mt: dict[int, float], system: dict | None, years: list[int]) -> dict[int, float]:
+    """The discounted carbon charge per year (M$): emissions (Mt) x the year's penalty (M$/Mt), discounted as the
+    solver does (mid-year, `DiscountFactorMid`). tz-osemosys does not expose the penalty as a variable: rebuilt here."""
+    eff = effective_system(system, years[0], years[-1])
+    penalty = carbon_penalty(eff, years)
+    rate = eff["discountRate"]
+    return {y: co2_mt.get(y, 0.0) * penalty.get(str(y), 0.0) / (1 + rate) ** (y - years[0] + 0.5) for y in years}
+
+
+def summarize(solution, demand: dict, system: dict | None = None) -> dict[str, Any]:
+    """The results of a solution, in SI (`system` = the run's overrides, needed for the carbon charge)."""
     cap = solution["GrossCapacity"]
     prod = solution["ProductionByTechnology"]
     activity = solution["TotalTechnologyAnnualActivity"]
@@ -117,7 +128,11 @@ def summarize(solution, demand: dict) -> dict[str, Any]:
     emissions_by_source = [
         {"year": y, "source": k, "co2": by_source[k][y]} for k in order if k in by_source for y in years
     ]
+    # TotalDiscountedCost includes the carbon charge (the emission penalty). The reported cost leaves it out, so runs at
+    # different carbon prices compare; the discounted charge is its own field (`carbonCharge`, $).
     cost = _series(solution["TotalDiscountedCost"])
+    charge = _carbon_charge(co2, system, years)
+    cost = {y: v - charge.get(y, 0.0) for y, v in cost.items()}
     return {
         "years": years,
         "capacity": capacity,
@@ -127,6 +142,7 @@ def summarize(solution, demand: dict) -> dict[str, Any]:
         "emissionsBySource": emissions_by_source,
         "cost": [{"year": y, "discountedCost": cost.get(y, 0.0) * USD_PER_MUSD} for y in years],
         "objective": float(sum(cost.values())) * USD_PER_MUSD,
+        "carbonCharge": float(sum(charge.values())) * USD_PER_MUSD,
     }
 
 
@@ -136,7 +152,11 @@ def _say(t0: float, message: str) -> None:
 
 
 def run(
-    demand: dict, supply: dict, run_mode: RunMode = "free", time_limit: float = DEFAULT_TIME_LIMIT
+    demand: dict,
+    supply: dict,
+    run_mode: RunMode = "free",
+    time_limit: float = DEFAULT_TIME_LIMIT,
+    system: dict | None = None,
 ) -> dict[str, Any]:
     """בונה, פותר ומסכם. status: "optimal", או "failed" עם termination של הפותר.
 
@@ -144,7 +164,7 @@ def run(
     """
     t0 = time.monotonic()
     _say(t0, f"building the OSeMOSYS model (run mode: {run_mode})")
-    model = build_model(demand, supply, run_mode)
+    model = build_model(demand, supply, run_mode, system)
     _say(t0, "building the LP and solving with HiGHS")
     status, termination = model.solve(solver_name="highs", time_limit=time_limit)
     elapsed = time.monotonic() - t0
@@ -152,6 +172,7 @@ def run(
         _say(t0, f"solver finished without a solution: {termination}")
         return {"status": "failed", "termination": str(termination), "seconds": elapsed}
     _say(t0, "summarising the results")
-    result = summarize(model.solution, demand)
-    _say(t0, f"done: objective {result['objective'] / 1e9:.2f} billion $")
+    result = summarize(model.solution, demand, system)
+    charge = f" + carbon charge {result['carbonCharge'] / 1e9:.2f}" if result["carbonCharge"] else ""
+    _say(t0, f"done: objective {result['objective'] / 1e9:.2f}{charge} billion $")
     return {"status": "optimal", "termination": str(termination), "seconds": elapsed, **result}

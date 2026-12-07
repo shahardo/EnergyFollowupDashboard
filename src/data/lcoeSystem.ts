@@ -1,17 +1,60 @@
-import { flatCarbon, type LcoeSystem } from '../model/lcoe';
+import { flatCarbon, type CarbonPath, type LcoeSystem } from '../model/lcoe';
+import type { SystemOverrides } from '../schema';
 import energySystem from './energySystem.json';
+
+const es = energySystem as unknown as {
+  discountRate: number;
+  reserveMargin: number;
+  emissionPenalty?: number;
+  fuelImports: { commodity: string; source: string; price: number }[];
+};
 
 /** The sample system assumptions the LCOE uses: discount rate, fuel import prices and the flat `emissionPenalty` ($/kg). */
 export function defaultLcoeSystem(baseYear: number): LcoeSystem {
-  const es = energySystem as unknown as {
-    discountRate: number;
-    emissionPenalty?: number;
-    fuelImports: { commodity: string; price: number }[];
-  };
   return {
     discountRate: es.discountRate,
     fuelPrices: Object.fromEntries(es.fuelImports.map((f) => [f.commodity, f.price])),
     carbonPrice: flatCarbon(es.emissionPenalty ?? 0, baseYear),
+  };
+}
+
+/** The sample values the "model assumptions" box compares its fields with. */
+export const sampleSystem = {
+  discountRate: es.discountRate,
+  reserveMargin: es.reserveMargin,
+  /** The sample flat carbon price ($/kg); the editor's "none" equals it when it is 0. */
+  emissionPenalty: es.emissionPenalty ?? 0,
+  /** The imported fuels, in file order, with the sample price ($/J). */
+  fuels: es.fuelImports.map((f) => ({ commodity: f.commodity, price: f.price })),
+};
+
+/** The commodities whose price a run can override (the model's fuel imports). */
+export const FUEL_COMMODITIES: ReadonlySet<string> = new Set(es.fuelImports.map((f) => f.commodity));
+
+/**
+ * The LCOE system of a run: the sample values with the overrides on top (the same merge as the server's
+ * `effective_system`). A fuel with a horizon-year price (`fuelPricesEnd`) different from its base-year price gets a
+ * linear price path from `baseYear` to `horizonYear`; without a horizon year the end prices are ignored.
+ */
+export function effectiveLcoeSystem(overrides: SystemOverrides, baseYear: number, horizonYear?: number): LcoeSystem {
+  const sample = defaultLcoeSystem(baseYear);
+  const known = Object.entries(overrides.fuelPrices ?? {}).filter(([k]) => FUEL_COMMODITIES.has(k));
+  const fuelPrices = { ...sample.fuelPrices, ...Object.fromEntries(known) };
+  const fuelPaths: Record<string, CarbonPath> = {};
+  for (const [k, end] of Object.entries(overrides.fuelPricesEnd ?? {})) {
+    if (!FUEL_COMMODITIES.has(k) || horizonYear === undefined || horizonYear <= baseYear || end === fuelPrices[k]) continue;
+    fuelPaths[k] = {
+      points: [
+        { year: baseYear, price: fuelPrices[k] },
+        { year: horizonYear, price: end },
+      ],
+    };
+  }
+  return {
+    discountRate: overrides.discountRate ?? sample.discountRate,
+    fuelPrices,
+    fuelPaths,
+    carbonPrice: overrides.carbonPrice ?? sample.carbonPrice,
   };
 }
 
