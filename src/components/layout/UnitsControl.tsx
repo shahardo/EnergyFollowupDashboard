@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { he } from '../../i18n/he';
 import { useUiStore, type Units } from '../../store/uiStore';
+import { withBusyCursor } from '../controls/busy';
 import classes from './UnitsControl.module.css';
 
 type Group = 'energy' | 'electricity' | 'gas' | 'emissions';
@@ -34,7 +35,7 @@ export function UnitsControl({ className }: { className?: string }) {
     e.preventDefault();
     const i = BUTTONS.findIndex((b) => b.value === units);
     const next = BUTTONS[(i + step + BUTTONS.length) % BUTTONS.length].value;
-    setUnits(next);
+    withBusyCursor(() => setUnits(next));
     (e.currentTarget.querySelector(`[data-value="${next}"]`) as HTMLElement | null)?.focus();
   };
 
@@ -63,7 +64,7 @@ export function UnitsControl({ className }: { className?: string }) {
                 data-active={units === value || undefined}
                 title={title[value] ?? t.unitGroups[group]}
                 className={classes.button}
-                onClick={() => setUnits(value)}
+                onClick={() => withBusyCursor(() => setUnits(value))}
               >
                 {label[value]}
               </button>

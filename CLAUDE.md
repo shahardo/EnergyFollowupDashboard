@@ -143,14 +143,14 @@ src/
                          supplyCarrierGroups, supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
                          SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
-                         chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron),
+                         chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name, the open list is wider; ChartCard's header is a grid (`ChartCard.module.css`, the card is a container): title | controls | טבלה / CSV / PNG on one row, and when the card is too narrow (container query: 31rem, 39rem with `wideControls`, the supply card's switch + select) the controls drop to a row under the title + buttons, so the buttons never wrap alone),
                          unitSeries.ts (unitInfo, ratioOf, useUnitFactor, modeNote), MeasuresPanel
                          (efficiency/saving sliders: demand-scenario values, in the demand panel under the sectors)
     trilemma/            TrilemmaCard (inline SVG: 3 axes, 25/50/75/100% grid, score triangle, "יישימות:" + bar),
                          PyramidCard (3D pyramid: the score triangle as base, height = feasibility, ticked height axis),
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
     layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
-                         drop to their own row; the active tab is tinted --page-tint and merges into the page),
+                         drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters)
@@ -160,7 +160,7 @@ src/
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
-  pages/OptimizePage.tsx The "אופטימיזציה (OSeMOSYS)" tab (/optimize, only when the server answers)
+  pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
                          priority (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),

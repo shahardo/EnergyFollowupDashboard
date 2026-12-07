@@ -1,6 +1,7 @@
 import { SegmentedControl } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { useUiStore, type SupplyLimit } from '../../store/uiStore';
+import { withBusyCursor } from '../controls/busy';
 
 const OPTIONS: { value: SupplyLimit; label: string }[] = [
   { value: 'free', label: he.supplyLimit.free },
@@ -20,7 +21,7 @@ export function ModeToggle() {
       aria-label={he.supplyLimit.ariaLabel}
       title={value === 'free' ? he.supplyLimit.freeHint : he.supplyLimit.limitedHint}
       value={value}
-      onChange={(v) => setValue(v as SupplyLimit)}
+      onChange={(v) => withBusyCursor(() => setValue(v as SupplyLimit))}
       data={OPTIONS}
     />
   );

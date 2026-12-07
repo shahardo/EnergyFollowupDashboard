@@ -124,7 +124,7 @@ gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy --loc
 
 ## 7. Check, and connect the GitHub Pages copy
 
-Open the service URL. The app should show the tab **"אופטימיזציה (OSeMOSYS)"**, which appears only when the API answers.
+Open the service URL. The app should show the tab **"אופטימיזציה"**, which appears only when the API answers.
 `<url>/api/health` should report `"stateMirror": true` and `"tokenRequired": true`.
 
 To give the GitHub Pages copy the server features too, add the repo variable **`API_URL`** = the service URL. The next

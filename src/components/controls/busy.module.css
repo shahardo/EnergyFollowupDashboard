@@ -1,0 +1,5 @@
+/* Set on <body> while something heavy renders (see busy.ts): wait cursor everywhere, including over buttons. */
+:global(body).busy,
+:global(body).busy * {
+  cursor: wait !important;
+}

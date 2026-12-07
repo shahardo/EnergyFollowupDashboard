@@ -1,6 +1,10 @@
 import { Collapse, UnstyledButton } from '@mantine/core';
 import { useId, type ReactNode } from 'react';
+import { COLLAPSE_MS, withBusyCursor } from './busy';
 import classes from './Disclosure.module.css';
+
+/** Runs a toggle under the wait cursor, held through the Collapse animation. */
+const busy = (fn: () => void) => () => withBusyCursor(fn, COLLAPSE_MS);
 
 interface Props {
   label: ReactNode;
@@ -39,7 +43,7 @@ export function DisclosureHandle({
   return (
     <UnstyledButton
       className={`${classes.handle} ${classes.bare}`}
-      onClick={onToggle}
+      onClick={busy(onToggle)}
       aria-expanded={opened}
       aria-label={label}
       title={label}
@@ -52,7 +56,7 @@ export function DisclosureHandle({
 /** A handle with a triangle and a label that toggles something elsewhere (e.g. a group in a chart). */
 export function DisclosureToggle({ label, opened, onToggle }: { label: ReactNode; opened: boolean; onToggle: () => void }) {
   return (
-    <UnstyledButton className={classes.handle} onClick={onToggle} aria-expanded={opened}>
+    <UnstyledButton className={classes.handle} onClick={busy(onToggle)} aria-expanded={opened}>
       <Triangle />
       {label}
     </UnstyledButton>
@@ -64,12 +68,12 @@ export function Disclosure({ label, opened, onToggle, extra, children }: Props) 
   const id = useId();
   return (
     <div>
-      <UnstyledButton className={classes.handle} onClick={onToggle} aria-expanded={opened} aria-controls={id}>
+      <UnstyledButton className={classes.handle} onClick={busy(onToggle)} aria-expanded={opened} aria-controls={id}>
         <Triangle />
         <span>{label}</span>
         {extra}
       </UnstyledButton>
-      <Collapse in={opened} id={id}>
+      <Collapse in={opened} id={id} transitionDuration={COLLAPSE_MS}>
         {children}
       </Collapse>
     </div>

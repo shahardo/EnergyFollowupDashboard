@@ -5,6 +5,7 @@ import { he } from '../../i18n/he';
 import { downloadImage, downloadText } from '../../io/download';
 import { parseCsv } from '../../io/csvExport';
 import { safeFileStem } from '../../io/scenarioFiles';
+import classes from './ChartCard.module.css';
 
 /** Whether a cell looks like a number (numbers: left-aligned, like the other foreign-language values in the dashboard). */
 const isNumeric = (v: string) => v !== '' && !Number.isNaN(Number(v));
@@ -35,13 +36,30 @@ interface Props {
   compareName?: string;
   /** Controls between the title and the export buttons (e.g. a scenario picker). */
   controls?: ReactNode;
+  /** The controls are wide (more than one control): they drop under the title + buttons row earlier, on a narrower card. */
+  wideControls?: boolean;
   /** Footnote below the chart. */
   footer?: ReactNode;
   children: ReactNode;
 }
 
-/** Chart card: title, controls, PNG/CSV/table buttons, compare badge, the chart and a footnote. */
-export function ChartCard({ title, titleControls, fileStem, csv, toPng, compareName, controls, footer, children }: Props) {
+/**
+ * Chart card: title, controls, PNG/CSV/table buttons, compare badge, the chart and a footnote. The header is a grid:
+ * when the card is too narrow for title, controls and buttons on one row, the controls move to a row of their own,
+ * so the buttons stay on the title's row.
+ */
+export function ChartCard({
+  title,
+  titleControls,
+  fileStem,
+  csv,
+  toPng,
+  compareName,
+  controls,
+  wideControls,
+  footer,
+  children,
+}: Props) {
   const t = he.export;
   const stem = safeFileStem(fileStem);
   const [tableRows, setTableRows] = useState<string[][] | null>(null);
@@ -58,9 +76,9 @@ export function ChartCard({ title, titleControls, fileStem, csv, toPng, compareN
   };
 
   return (
-    <Paper withBorder p="sm" radius="md">
-      <Group justify="space-between" mb="xs" gap="xs" wrap="wrap">
-        <Group gap={6} wrap="wrap">
+    <Paper withBorder p="sm" radius="md" className={classes.card}>
+      <div className={classes.header} data-wide-controls={wideControls || undefined}>
+        <Group gap={6} wrap="wrap" className={classes.title}>
           <Title order={2} fz="md">
             {title}
           </Title>
@@ -71,8 +89,8 @@ export function ChartCard({ title, titleControls, fileStem, csv, toPng, compareN
             </Badge>
           )}
         </Group>
-        {controls}
-        <Group gap={6}>
+        {controls && <div className={classes.controls}>{controls}</div>}
+        <Group gap={6} className={classes.buttons}>
           <Button
             size="compact-xs"
             variant="default"
@@ -105,7 +123,7 @@ export function ChartCard({ title, titleControls, fileStem, csv, toPng, compareN
             {t.png}
           </Button>
         </Group>
-      </Group>
+      </div>
       {children}
       {footer && (
         <Text size="xs" c="dimmed" mt={4}>
