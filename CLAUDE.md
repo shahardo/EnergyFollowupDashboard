@@ -149,7 +149,7 @@ src/
                          PyramidCard (3D pyramid: the score triangle as base, height = feasibility, ticked height axis),
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
     layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
-                         drop to their own row; the active tab is tinted --page-tint and merges into the page),
+                         drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters)
@@ -159,7 +159,7 @@ src/
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
-  pages/OptimizePage.tsx The "אופטימיזציה (OSeMOSYS)" tab (/optimize, only when the server answers)
+  pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
                          priority (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),

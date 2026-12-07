@@ -1,5 +1,5 @@
 import { ActionIcon, Group, Input, Modal, SegmentedControl, Tabs, Title } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { he } from '../../i18n/he';
 import { useScenarioActions } from '../../io/useScenarioActions';
@@ -25,6 +25,18 @@ export function TopBar() {
     (['priority', 'tracking', 'trilemma', 'optimize'] as const).find((v) =>
       pathname.startsWith(`/${v}`),
     ) ?? 'plan';
+  // Rendering a heavy tab takes ~1 s: navigate in a transition (the UI stays responsive), highlight the clicked tab at
+  // once and show the wait cursor until the new page is on screen.
+  const [pending, startTransition] = useTransition();
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pending) setTarget(null);
+  }, [pending]);
+  useEffect(() => {
+    if (!pending) return;
+    document.body.classList.add(classes.busy);
+    return () => document.body.classList.remove(classes.busy);
+  }, [pending]);
   const apiOnline = useApiStore((s) => s.status === 'online');
 
   const detail = useUiStore((s) => s.detail);
@@ -50,8 +62,12 @@ export function TopBar() {
       </Title>
       <Tabs
         className={classes.tabs}
-        value={tab}
-        onChange={(v) => v && navigate(`/${v}`)}
+        value={target ?? tab}
+        onChange={(v) => {
+          if (!v) return;
+          setTarget(v);
+          startTransition(() => navigate(`/${v}`));
+        }}
         unstyled
         classNames={{ list: classes.list, tab: classes.tab }}
       >
