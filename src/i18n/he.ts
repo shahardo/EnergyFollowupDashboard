@@ -8,7 +8,7 @@ export const he = {
   tabs: {
     plan: 'תרחישים',
     tracking: 'מעקב ביצוע',
-    trilemma: 'טרילמת האנרגיה',
+    trilemma: 'טרילמה',
     priority: 'תעדוף ערוצים',
     optimize: 'אופטימיזציה',
   },
@@ -36,6 +36,11 @@ export const he = {
     intro:
       'כל המקורות של התרחיש הפעיל בטבלה אחת: מה שמוזן כאן הוא אותם שדות של גלגל השיניים בטאב התכנון (עריכה כאן משנה גם שם). ערכי דוגמה.',
     longLead: 'רק מקורות עם שנת התחלה',
+    /** The source icon grid under the section's header: one tile per source, a click turns it on / off. */
+    grid: {
+      label: 'מקורות פעילים (לחיצה מפעילה או מכבה)',
+      tile: (label: string, on: boolean) => `${label}: ${on ? 'פעיל' : 'כבוי'}. לחיצה ${on ? 'מכבה' : 'מפעילה'}`,
+    },
     /** Column titles: a name line, and a unit line under it (shown LTR so the slashes keep their order). */
     columns: {
       source: 'מקור',

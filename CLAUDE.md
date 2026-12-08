@@ -162,8 +162,10 @@ src/
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
   components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters),
-                         ModelAssumptions (the closed-by-default "הנחות המודל" Disclosure above the run controls; its header summarises carbon price,
-                         discount rate and the number of disabled sources), TechnologyTable (every source of the active supply scenario in one table, grouped by catalogue category except that geothermal, nuclear and fusion are listed under "אחר":
+                         ModelAssumptions (the "הנחות המודל" section above the run controls: its own tinted panel with an accent edge; the header row summarises carbon price,
+                         discount rate and the number of disabled sources, under it a grid of source icons (`SourceGrid`: lit = enabled, dim gray = disabled, a click toggles
+                         `enabled` through `supplyStore.updateSource`, the same field as the table's checkbox) that is always shown, and the body (closed by default) below),
+                         SourceIcon (a line glyph per catalogue source key, `hasSourceIcon`; used by the grid and the technology table's first column), TechnologyTable (every source of the active supply scenario in one table, grouped by catalogue category except that geothermal, nuclear and fusion are listed under "אחר":
                          on/off, start year, economics, CF, credit, cap, build rate, all written through `supplyStore.updateSource` = the same fields as the
                          plan tab's gear, plus the computed LCOE with a bar, marginal (running) cost, a tooltip with the LCOE parts, and "פעיל ממחיר פחמן" = the break-even carbon price in $/t: 0 when the source already costs no more than the cheapest enabled firm emitting source, "—" when no price gets it there),
                          SourceStatus (status chips: off / starts YYYY / cap / cap 0 / rate 0; shared with the gear header),
@@ -414,7 +416,7 @@ The Gantt is two ECharts `custom` series: alternating background bands per sourc
 (source-colour fill, status-colour outline, thin striped progress strip, dashed extension to the projected end,
 clipped at 2 years past the last planned end so the axis isn't stretched) and the `asOf` line.
 
-**Trilemma** (`pages/TrilemmaPage.tsx`, tab "טרילמת האנרגיה"): one card per source of the active supply scenario
+**Trilemma** (`pages/TrilemmaPage.tsx`, tab "טרילמה"): one card per source of the active supply scenario
 (all 14, supply-panel order; 2 columns on phones up to 5 on wide screens). Each card draws the energy trilemma on three
 axes (security up, affordability bottom-left, sustainability bottom-right; scores 0..10, the outer triangle is 10)
 and the score triangle, the weighted score (`trilemmaMean`, ⅓ each, KPI-size number, no label, always near-black gray) at the top left,
@@ -601,7 +603,7 @@ exported YAML loads with `Model.from_yaml` and solves to the same objective (tes
 modes (test).
 The **optimisation tab** (`OptimizePage`): the demand preset and supply policy menus (`ScenarioSelect`, the same stores and
 selection as the plan tabs' chart cards, so a choice on either tab shows on the other), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
-above the run controls, the **הנחות המודל** `Disclosure` (technology table with LCOE; see `components/optimize/` and
+above the run controls, the **הנחות המודל** panel (a source-icon grid that turns sources on / off, and the technology table with LCOE; see `components/optimize/` and
 `docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phases 1 and 2: the "מערכת ומחירים" box (carbon price path, discount rate, reserve factor, fuel prices; `modelStore`) is sent with
 the run as `system`, saved with it ("פרמטרי ההרצה" has a per-year carbon-price table), and the LCOE column and the gear header follow it; with a carbon price the cost KPI is
 labelled "בלי מחיר הפחמן" and a fourth card shows the discounted carbon charge; phase 3 (the "not chosen" list, run-list label suffix) is not built); the source gear on the plan
