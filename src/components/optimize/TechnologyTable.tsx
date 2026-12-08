@@ -1,4 +1,4 @@
-import { Box, Checkbox, Chip, NumberInput, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { Box, Checkbox, Chip, Group, NumberInput, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { sourceColors } from '../charts/palette';
 import { categoryOf, sourceCategories } from '../../data/catalog';
@@ -9,6 +9,7 @@ import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
+import { SourceIcon } from './SourceIcon';
 import { SourceStatus } from './SourceStatus';
 import type { LcoeRow } from '../../model/lcoe';
 
@@ -213,9 +214,21 @@ export function TechnologyTable() {
                 return (
                   <Table.Tr key={s.key} style={{ opacity: s.enabled ? 1 : 0.6 }}>
                     <Table.Td style={{ position: 'sticky', right: 0, zIndex: 1, background: 'var(--mantine-color-body)', whiteSpace: 'nowrap' }}>
-                      <Text size="xs" style={{ borderInlineStart: `4px solid ${sourceColors[s.key] ?? '#888'}`, paddingInlineStart: 6 }}>
-                        {s.label}
-                      </Text>
+                      <Group
+                        gap={6}
+                        wrap="nowrap"
+                        style={{ borderInlineStart: `4px solid ${sourceColors[s.key] ?? '#888'}`, paddingInlineStart: 6 }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            color: `color-mix(in srgb, ${sourceColors[s.key] ?? '#888'} 62%, var(--mantine-color-text))`,
+                          }}
+                        >
+                          <SourceIcon sourceKey={s.key} size={18} />
+                        </span>
+                        <Text size="xs">{s.label}</Text>
+                      </Group>
                     </Table.Td>
                     <Table.Td>
                       <Checkbox
