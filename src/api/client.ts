@@ -33,6 +33,9 @@ export type RunMode = 'free' | 'capped' | 'follow';
 /** מצב של הרצה. */
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
+/** The longest run name the server keeps (`RUN_NAME_MAX` in backend/api/store.py). */
+export const RUN_NAME_MAX = 80;
+
 /** הרצת OSeMOSYS. */
 export interface Run {
   id: string;
@@ -226,7 +229,14 @@ export const api = {
   saveScenario: (file: unknown) => post<ScenarioMeta>('/api/scenarios', file),
   deleteScenario: (id: string) => call<unknown>(`/api/scenarios/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** שליחת הרצה; בשרת עם RUN_IN_REQUEST התשובה מגיעה רק כשההרצה הסתיימה. */
-  submitRun: (req: { demand: DemandScenario; supply: SupplyScenario; runMode: RunMode; system?: SystemOverrides }) =>
+  submitRun: (req: {
+    demand: DemandScenario;
+    supply: SupplyScenario;
+    runMode: RunMode;
+    system?: SystemOverrides;
+    /** The run's display name (optional). */
+    name?: string;
+  }) =>
     post<Run>('/api/osemosys/runs', req, SUBMIT_TIMEOUT_MS),
   /** The latest runs, newest first (the server's default is 20; up to 500). */
   listRuns: (limit?: number) => call<Run[]>(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`),

@@ -1,4 +1,4 @@
-import { Button, Group, Loader, ScrollArea, SegmentedControl, Table, Text } from '@mantine/core';
+import { Box, Button, Group, Loader, SegmentedControl, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type RunParameters } from '../../api/client';
@@ -6,11 +6,16 @@ import { he } from '../../i18n/he';
 import { toCsv } from '../../io/csvExport';
 import { downloadText } from '../../io/download';
 import { Disclosure } from '../controls/Disclosure';
-import { cellText, paramTable, type Cell, type ParamSection, type TechGroup } from './paramTables';
+import { cellText, DISPLAY_YEAR_STEP, paramTable, type Cell, type ParamSection, type TechGroup } from './paramTables';
+import { RowLabel } from './RowLabel';
 
 const SECTIONS: ParamSection[] = ['system', 'carbon', 'demand', 'technologies', 'fuels'];
 const GROUPS: TechGroup[] = ['all', 'supply', 'endUse', 'import', 'blend'];
-/** מספרים ומזהים (בלי עברית) נכתבים משמאל לימין, מיושרים לימין כמו שאר העמודה. */
+/** The sticky first column (RTL: pinned to the right edge), as in the technology table. */
+const FIRST_COLUMN = { position: 'sticky', right: 0, zIndex: 1, background: 'var(--mantine-color-body)' } as const;
+/** A title on two lines: the unit in parentheses goes below the name ("עלות הון ($/kW)" → "עלות הון" / "($/kW)"). */
+const twoLines = (h: string) => h.replace(' (', '\n(');
+/** Numbers and ids (no Hebrew) are written left to right, and stay right-aligned like the rest of the column. */
 const isLtr = (c: Cell) => c !== null && (typeof c === 'number' || !/[\u0590-\u05FF]/.test(c));
 
 /**
@@ -39,11 +44,13 @@ export function RunParametersPanel({ runId }: { runId: string }) {
     };
   }, [opened, loaded, runId]);
 
-  const table = useMemo(() => (loaded ? paramTable(loaded, section, group) : null), [loaded, section, group]);
+  // Per-year tables show every 5th year; the CSV below has them all
+  const table = useMemo(() => (loaded ? paramTable(loaded, section, group, DISPLAY_YEAR_STEP) : null), [loaded, section, group]);
 
   const csv = () => {
-    if (!table) return;
-    downloadText(`osemosys-parameters-${section}.csv`, toCsv([table.head, ...table.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
+    if (!loaded) return;
+    const full = paramTable(loaded, section, group);
+    downloadText(`osemosys-parameters-${section}.csv`, toCsv([full.head, ...full.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
       (e) => notifications.show({ color: 'red', message: e instanceof Error ? e.message : String(e) }),
     );
   };
@@ -85,16 +92,28 @@ export function RunParametersPanel({ runId }: { runId: string }) {
               {t.csv}
             </Button>
           </Group>
-          <ScrollArea.Autosize mah={460} type="auto" offsetScrollbars>
-            <Table striped highlightOnHover stickyHeader withTableBorder withColumnBorders fz="xs" verticalSpacing={4}>
+          {/* The same table style as the technology table in "model assumptions": row borders only, small headers,
+              a sticky first column. Texts and values are right-aligned, and the table is only as wide as its content
+              (a small table doesn't stretch across the page). */}
+          <Box style={{ overflow: 'auto', maxHeight: 460 }}>
+            <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ width: 'max-content' }}>
               <Table.Thead>
                 <Table.Tr>
                   {table.head.map((h, i) => (
                     <Table.Th
                       key={i}
-                      style={{ whiteSpace: i === 0 || section === 'demand' ? 'nowrap' : undefined, minWidth: i === 0 ? 120 : 64 }}
+                      style={{
+                        // The technologies table has many columns: its titles take two lines (the unit goes below the name)
+                        whiteSpace: section === 'technologies' ? 'pre-line' : 'nowrap',
+                        fontSize: 11,
+                        textAlign: 'right',
+                        verticalAlign: 'bottom',
+                        minWidth: i === 0 ? 120 : 56,
+                        ...(i === 0 ? FIRST_COLUMN : {}),
+                        ...(i === 0 ? { zIndex: 2 } : {}),
+                      }}
                     >
-                      {h}
+                      {section === 'technologies' ? twoLines(h) : h}
                     </Table.Th>
                   ))}
                 </Table.Tr>
@@ -105,19 +124,26 @@ export function RunParametersPanel({ runId }: { runId: string }) {
                     {row.map((c, i) => (
                       <Table.Td
                         key={i}
+                        fz="xs"
                         style={{
                           whiteSpace: 'nowrap',
-                          ...(isLtr(c) ? { direction: 'ltr', textAlign: 'right' } : {}),
+                          textAlign: 'right',
+                          ...(i === 0 ? FIRST_COLUMN : {}),
+                          ...(isLtr(c) ? { direction: 'ltr' } : {}),
                         }}
                       >
-                        {cellText(c)}
+                        {i === 0 && table.rowIcons ? (
+                          <RowLabel icon={table.rowIcons[r]} label={cellText(c)} />
+                        ) : (
+                          cellText(c)
+                        )}
                       </Table.Td>
                     ))}
                   </Table.Tr>
                 ))}
               </Table.Tbody>
             </Table>
-          </ScrollArea.Autosize>
+          </Box>
         </>
       )}
     </Disclosure>

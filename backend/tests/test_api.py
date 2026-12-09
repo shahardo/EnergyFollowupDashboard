@@ -150,9 +150,11 @@ def test_osemosys_run_in_the_background_and_cancel(tmp_path):
     with make_client(tmp_path, state_bucket="my-bucket", hub=hub) as c:
         info = c.get("/api/osemosys/model").json()
         assert "PWR_fusion" in {t["id"] for t in info["technologies"]}
-        first = c.post("/api/osemosys/runs", json={**pair(), "runMode": "follow"}).json()
+        first = c.post("/api/osemosys/runs", json={**pair(), "runMode": "follow", "name": "  base case  "}).json()
         assert first["status"] == "queued"
+        assert first["name"] == "base case"  # a name given at submission is trimmed and saved with the run
         second = c.post("/api/osemosys/runs", json=pair()).json()
+        assert "name" not in second
         time.sleep(1.5)
         # one run at a time: the second waits in the queue, and can be cancelled there
         assert c.get(f"/api/osemosys/runs/{second['id']}").json()["queuePosition"] == 0

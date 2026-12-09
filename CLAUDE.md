@@ -126,7 +126,7 @@ src/
   io/                    scenarioFiles.ts (save/open/validate, isAbort, safeFileStem/safeFileName), useScenarioActions.ts (UI wiring),
                          demandWorkbook.ts (the demand-model workbook format: row → sector rules `targetOf`, `applyDemandRows`,
                          `demandRows`, `parseDemandSheet`; pure), demandWorkbookFile.ts (.xlsx read / write through ExcelJS),
-                         csvExport.ts (pure CSV builders), download.ts (file or dialog),
+                         csvExport.ts (pure CSV builders), xlsx.ts (readSheets / writeSheet through ExcelJS, loaded on demand), runsTable.ts (the runs list as rows, parseRunNames), download.ts (file or dialog),
                          exportDialog.ts (state of the "copy text / save image" dialog used when embedded)
   components/
     charts/GroupToggles.tsx  GroupToggles (legend list under a chart without a panel: priority, optimisation; one line per group, a triangle opens its item names below),
@@ -161,7 +161,7 @@ src/
                          drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
-  components/optimize/   RunLog (live solver output, displayLog), RunParametersPanel + paramTables.ts (the run's model parameters),
+  components/optimize/   RunPanel (the run on display, in the same tinted accent-edge panel as ModelAssumptions: name + status badge, then RunLog and RunParametersPanel), RunLog (live solver output, displayLog; open / closed is controlled by the page), RunParametersPanel + paramTables.ts (the run's model parameters; its table is styled like TechnologyTable: row borders only, small right-aligned headers and values, sticky first column, `width: max-content` so a small table is not stretched, the technologies table's titles on two lines (the unit goes below the name); the per-year tables (demand, carbon price) show every 5th year and the last, `DISPLAY_YEAR_STEP` / `yearIndices` in paramTables.ts, while the CSV keeps all years; the first column of the demand, technologies and fuels tables has a line icon + colour edge per row (`RowLabel.tsx`: `SectorIcon.tsx` for sectors and end-use technologies, `SourceIcon` for supply sources, fuel imports and blends; `ParamTable.rowIcons`), and RunsManager (the manage-runs modal: staged names + Save / Cancel, CSV / Excel export of the list and name import, see below),
                          ModelAssumptions (the "הנחות המודל" section above the run controls: its own tinted panel with an accent edge; the header row summarises carbon price,
                          discount rate and the number of disabled sources, under it a grid of source icons (`SourceGrid`: lit = enabled, dim gray = disabled, a click toggles
                          `enabled` through `supplyStore.updateSource`, the same field as the table's checkbox) that is always shown, and the body (closed by default) below),
@@ -602,13 +602,13 @@ commodity and carrier), CO₂ kg, discounted cost $. `export.py` writes the gene
 exported YAML loads with `Model.from_yaml` and solves to the same objective (test). Every preset pair solves in all three
 modes (test).
 The **optimisation tab** (`OptimizePage`): the demand preset and supply policy menus (`ScenarioSelect`, the same stores and
-selection as the plan tabs' chart cards, so a choice on either tab shows on the other), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
+selection as the plan tabs' chart cards, so a choice on either tab shows on the other), an optional run name (`RunRequest.name`, trimmed to 80 characters by the server and saved with the run; no run-token field on this tab: the token is entered once in the ⚙ modal's "שמירה בשרת" card, and a 401 on a run points there), run mode (free / capped / follow), run, poll every 3 s (queue position, running time), cancel, history;
 above the run controls, the **הנחות המודל** panel (a source-icon grid that turns sources on / off, and the technology table with LCOE; see `components/optimize/` and
 `docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phases 1 and 2: the "מערכת ומחירים" box (carbon price path, discount rate, reserve factor, fuel prices; `modelStore`) is sent with
 the run as `system`, saved with it ("פרמטרי ההרצה" has a per-year carbon-price table), and the LCOE column and the gear header follow it; with a carbon price the cost KPI is
 labelled "בלי מחיר הפחמן" and a fourth card shows the discounted carbon charge; phase 3 (the "not chosen" list, run-list label suffix) is not built); the source gear on the plan
 tab has a header line with the source's LCOE, running cost, capacity credit and status chips;
-under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: open while the run is active, reads
+under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: opened when a run is submitted and kept open while it is active or if it failed, collapsed when it ends successfully (`OptimizePage.logOpen`, set in `show`); reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
 (`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group) / fuels tables, CSV); four charts in
@@ -622,8 +622,7 @@ server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_k
 `_finalUse` band, and older ones draw their total; compare line: the active scenario's emissions from `usePlanSupply`, as the
 scenario-planning tab counts them); KPIs: discounted cost,
 CO₂ and renewable share at the target year and the horizon. **ניהול הרצות** (`RunsManager`, a modal next to the history
-menu): rename runs (saved on blur / Enter; the history menu shows the name first), delete one or tick several and delete them
-(confirmed in the same modal; active runs can't be deleted); if the run on display is deleted the newest one is shown. The ⚙ modal gets a **שמירה בשרת** card (save / pick / open /
+menu; a left-aligned row "ייצוא" + CSV / Excel icon buttons, then "ייבוא" + CSV / Excel icon buttons): rename runs (the names are staged and written by **שמירה**, **ביטול** discards them; the history menu shows the name first), tick rows and delete them with one trash can in the footer row below the divider (opposite Cancel / Save) (the rows are only hidden: **שמירה** asks, then deletes them on the server; **ביטול** restores them; active runs can't be ticked); the list (id, name, date, mode, status, seconds) exports as CSV or Excel (`io/runsTable.ts`, `io/xlsx.ts`; embedded: CSV text), and **טעינת CSV / ייבוא Excel** read names back by the id column and stage them like typed names (runs themselves can't be created from a file); if the run on display is deleted the newest one is shown. The ⚙ modal gets a **שמירה בשרת** card (save / pick / open /
 delete, token field) and auto-adjust runs on the server when it is up (else in the browser: same result).
 
 ## Conventions

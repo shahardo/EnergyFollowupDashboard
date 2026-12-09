@@ -30,6 +30,7 @@ export const he = {
     error: 'השרת לא הצליח לבצע את הפעולה.',
     token: 'טוקן הרצה',
     tokenHint: 'השרת דורש טוקן לשמירה ולהרצה. הטוקן נשמר רק בדפדפן הזה.',
+    tokenNeeded: 'השרת דורש טוקן הרצה: אפשר להזין אותו פעם אחת בחלון ⚙ (שמירה בשרת).',
     kinds: { demand: 'ביקוש', supply: 'היצע', projects: 'משימות' } as Record<string, string>,
   },
   /** The optimisation tab's model-assumptions section: technology table with LCOE, system assumptions. */
@@ -152,6 +153,7 @@ export const he = {
       follow: { label: 'לפי התרחיש', desc: 'עקומות ההספק של הדשבורד הן מינימום; המודל משלים את השאר.' },
     } as Record<string, { label: string; desc: string }>,
     run: 'הרצה',
+    runNamePlaceholder: 'שם להרצה (לא חובה)',
     cancel: 'ביטול',
     history: 'הרצות קודמות',
     status: {
@@ -163,11 +165,12 @@ export const he = {
     },
     /** One word per status, for the run list. */
     statusWord: { queued: 'בתור', running: 'רצה', done: 'הסתיימה', failed: 'נכשלה', cancelled: 'בוטלה' } as Record<string, string>,
+    runPanelTitle: 'ההרצה',
     log: 'פלט הפותר',
     logEmpty: 'עוד אין פלט…',
     params: {
       title: 'פרמטרי ההרצה',
-      hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה.',
+      hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה. טבלאות לפי שנה מציגות כל חמש שנים (קובץ ה-CSV מכיל את כולן).',
       loading: 'טוען…',
       error: 'לא ניתן לטעון את הפרמטרים',
       csv: 'CSV',
@@ -244,7 +247,6 @@ export const he = {
     manageTitle: 'הרצות שמורות',
     runName: 'שם ההרצה',
     noName: 'ללא שם',
-    deleteRun: 'מחיקת ההרצה',
     deleteSelected: (n: number) => `מחק נבחרות (${n})`,
     selectAll: 'בחר הכול',
     activeRun: 'הרצה פעילה: בטלו אותה לפני מחיקה',
@@ -255,6 +257,24 @@ export const he = {
     confirm: 'מחק',
     back: 'ביטול',
     noRuns: 'אין הרצות שמורות.',
+    save: 'שמירה',
+    /** The runs manager's file tools: the list out as CSV / Excel, names back in from CSV / Excel. */
+    files: {
+      exportLabel: 'ייצוא',
+      importLabel: 'ייבוא',
+      exportCsv: 'ייצוא CSV',
+      exportExcel: 'ייצוא Excel',
+      loadCsv: 'טעינת CSV',
+      importExcel: 'ייבוא Excel',
+      hint: 'הייצוא כולל מזהה, שם, תאריך, מצב וסטטוס של כל ההרצות. הטעינה והייבוא מעדכנים את השמות לפי עמודת המזהה, ונשמרים בשרת רק בלחיצה על שמירה.',
+      sheet: 'הרצות',
+      head: { id: 'מזהה', name: 'שם', created: 'נוצרה', mode: 'מצב', status: 'סטטוס', seconds: 'שניות' },
+      loaded: (n: number, unknown: number) =>
+        `נטענו ${n} שמות${unknown ? ` (${unknown} שורות עם מזהה לא מוכר דולגו)` : ''}. לחצו שמירה כדי לשמור אותם.`,
+      noColumns: 'בקובץ לא נמצאו עמודות "מזהה" ו"שם".',
+      error: 'לא ניתן לקרוא את הקובץ',
+      saved: (n: number) => (n === 1 ? 'שם אחד נשמר' : `${n} שמות נשמרו`),
+    },
     deleted: (n: number) => (n === 1 ? 'ההרצה נמחקה' : `נמחקו ${n} הרצות`),
     compareEndUse: 'אנרגיה סופית בתרחיש הפעיל',
     endUseNote: (history: number) =>
