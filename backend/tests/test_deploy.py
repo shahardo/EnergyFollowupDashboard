@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -53,5 +54,31 @@ def test_cloud_run_workflow():
     for flag in ("--source .", "--max-instances 1", "--min-instances 0", "--timeout 3600", "RUN_IN_REQUEST=1"):
         assert flag in deploy, flag
     assert "RUN_TOKEN=run-token:latest" in deploy
-    assert wf["permissions"]["id-token"] == "write"  # Workload Identity Federation, no stored key
+    # Workload Identity Federation, no stored key: only the deploy job may mint the identity token
+    assert "id-token" not in wf["permissions"]
+    assert wf["jobs"]["deploy"]["permissions"]["id-token"] == "write"
+    assert wf["jobs"]["deploy"]["permissions"]["contents"] == "read"
     assert "vars.GCP_PROJECT" in wf["jobs"]["deploy"]["if"]
+
+
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def test_every_action_is_pinned_to_a_commit():
+    """A tag can be moved to other code; a commit SHA cannot. The version stays in a comment for humans."""
+    uses = []
+    for path in WORKFLOWS:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"\s*-?\s*uses:\s*(\S+)(.*)", line)
+            if m:
+                uses.append((path.name, m.group(1), m.group(2)))
+    assert uses  # the regex must find them
+    for name, ref, comment in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}", ref), (name, ref)
+        assert re.search(r"#\s*v\d+(\.\d+)*", comment), (name, ref, "keep the version in a comment")
+
+
+def test_only_jobs_that_need_it_get_the_identity_token():
+    for path in WORKFLOWS:
+        wf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert "id-token" not in (wf.get("permissions") or {}), path.name

@@ -18,9 +18,9 @@ on:
     types: [completed]
   workflow_dispatch:
 
+# Only the deploy job gets the identity token (see the job): a workflow-wide id-token would let every job mint it.
 permissions:
   contents: read
-  id-token: write # Workload Identity Federation: no long-lived key
 
 concurrency:
   group: deploy-cloud-run
@@ -35,11 +35,14 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_branch == github.event.repository.default_branch))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no long-lived key
     env:
       SERVICE: energy-dashboard
       REGION: ${{ vars.GCP_REGION || 'us-central1' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # the whole history, for the version's build number
@@ -47,12 +50,12 @@ jobs:
       # Cloud Build gets no .git, so the version goes in as a file (read by vite.config.ts in the image's build)
       - name: version
         run: node scripts/version.mjs | tee build-version.txt
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2.1.13
         with:
           project_id: ${{ vars.GCP_PROJECT }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f  # v2.2.1
       # One instance at most: one state folder and one run queue. RUN_IN_REQUEST keeps the submit request open until
       # the solve ends, because Cloud Run throttles the CPU when no request is in flight.
       - name: deploy

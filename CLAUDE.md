@@ -44,7 +44,7 @@ including real OSeMOSYS solves) and a **docker** job (builds the image from the 
 with `VITE_API_URL = vars.API_URL`, so Pages can use the server). `deploy-cloud-run.yml` deploys to Google Cloud Run after
 CI passes on the default branch (Workload Identity Federation; repo variables `GCP_PROJECT`, `GCP_REGION`,
 `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `STATE_BUCKET`; secret `run-token` in Google Secret Manager;
-skipped without `GCP_PROJECT`; one-time setup in `deploy/cloud-run/SETUP.md`). `main` is the primary branch
+skipped without `GCP_PROJECT`; one-time setup in `deploy/cloud-run/SETUP.md`; only the deploy job gets `id-token: write`, the Workload Identity provider accepts only `refs/heads/main`, and every action in both workflows is pinned by commit SHA with its version in a comment: `test_deploy.py` checks this, so update a pin by SHA, not by tag). `main` is the primary branch
 and should be set as the default in the repo settings.
 
 ## Stack
