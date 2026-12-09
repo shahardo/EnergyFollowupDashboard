@@ -910,6 +910,9 @@ price without the "change" link. Phase 3 (post-run "not chosen" list, run-list l
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
 - Playwright e2e tests (the save → open → same results flow was verified manually).
+- Audit remediation (5 critical, 15 major, about 90 minor findings, 28 work packages): see
+  [`docs/AUDIT-REMEDIATION-PLAN.md`](docs/AUDIT-REMEDIATION-PLAN.md); its status tracker lists what has merged.
+  The `audit-project` skill (`.claude/skills/audit-project/`) re-runs the read-only audit.
 
 Known quirk: in this container's headless Chromium, a Hebrew download filename falls back to
 `download`. English names keep their name; not yet checked in a regular browser.
