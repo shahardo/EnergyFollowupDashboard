@@ -22,27 +22,32 @@ export function displayLog(raw: string): string {
 
 /**
  * פלט הפותר של הרצה, בזמן אמת: בזמן שההרצה פעילה נקרא כל שנייה רק מה שנוסף (offset), ואחרי שהסתיימה פעם
- * אחת עד הסוף. מתקפל בידית עם משולש; פתוח כשההרצה פעילה. גולל לסוף כל עוד המשתמש לא גלל למעלה.
+ * אחת עד הסוף. מתקפל בידית עם משולש; הפתיחה והסגירה בידי הדף (נפתח כשהרצה מתחילה, נסגר כשהיא מסתיימת בהצלחה).
+ * גולל לסוף כל עוד המשתמש לא גלל למעלה.
  */
-export function RunLog({ runId, status }: { runId: string; status: RunStatus }) {
+export function RunLog({
+  runId,
+  status,
+  opened,
+  onToggle,
+}: {
+  runId: string;
+  status: RunStatus;
+  opened: boolean;
+  onToggle: () => void;
+}) {
   const active = status === 'queued' || status === 'running';
-  const [opened, setOpened] = useState(active);
   const [log, setLog] = useState({ id: runId, text: '' });
   const offset = useRef(0);
   const box = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
 
-  // הרצה אחרת: מתחילים מהתחלה, ופותחים אם היא פעילה
+  // A different run: start from the beginning
   useEffect(() => {
     offset.current = 0;
     stick.current = true;
     setLog({ id: runId, text: '' });
-    setOpened(active);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- רק כשההרצה מתחלפת
   }, [runId]);
-  useEffect(() => {
-    if (active) setOpened(true);
-  }, [active]);
 
   useEffect(() => {
     let live = true;
@@ -78,7 +83,7 @@ export function RunLog({ runId, status }: { runId: string; status: RunStatus }) 
   }, [text, opened]);
 
   return (
-    <Disclosure label={he.optimize.log} opened={opened} onToggle={() => setOpened((o) => !o)}>
+    <Disclosure label={he.optimize.log} opened={opened} onToggle={onToggle}>
       {text ? (
         <Code
           block

@@ -1,5 +1,6 @@
 import type { RunParameters, RunTechnology, Span } from '../../api/client';
 import { he } from '../../i18n/he';
+import type { RowIcon } from './RowLabel';
 
 /** The carbon price of a run in a few words: none, flat, or from one price to another ($/t). Old runs: their single price. */
 export function carbonText(s: RunParameters['system']): string {
@@ -17,6 +18,15 @@ export type Cell = string | number | null;
 export interface ParamTable {
   head: string[];
   rows: Cell[][];
+  /** The icon of each row's first cell (demand, technologies and fuels tables). */
+  rowIcons?: RowIcon[];
+}
+/** The panel shows every 5th year of the per-year tables; the CSV keeps them all. */
+export const DISPLAY_YEAR_STEP = 5;
+
+/** The indices of the years to show: every `step`-th year counted from the first, and always the last. */
+export function yearIndices(years: number[], step: number): number[] {
+  return years.map((_, i) => i).filter((i) => step <= 1 || (years[i] - years[0]) % step === 0 || i === years.length - 1);
 }
 /** הטבלאות של פאנל הפרמטרים. */
 export type ParamSection = 'system' | 'carbon' | 'demand' | 'technologies' | 'fuels';
@@ -43,8 +53,8 @@ export function techLabel(t: RunTechnology): string {
   return t.label;
 }
 
-/** בונה את הטבלה של קטע (טכנולוגיות: מסוננות לפי קבוצה). */
-export function paramTable(p: RunParameters, section: ParamSection, group: TechGroup = 'all'): ParamTable {
+/** בונה את הטבלה של קטע (טכנולוגיות: מסוננות לפי קבוצה; טבלאות לפי שנה: כל `yearStep` שנים). */
+export function paramTable(p: RunParameters, section: ParamSection, group: TechGroup = 'all', yearStep = 1): ParamTable {
   const t = he.optimize.params;
   switch (section) {
     case 'system': {
@@ -71,21 +81,31 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       // A run from before the price became a path has one number for all years
       const ys = p.system.years;
       if (!p.system.carbonPrice) return { head: [t.key, t.value], rows: [[t.carbonRow, p.system.emissionPenalty ?? 0]] };
-      return { head: [t.carbonHead, ...ys.map(String)], rows: [[t.carbonRow, ...p.system.carbonPrice]] };
+      const keep = yearIndices(ys, yearStep);
+      const prices = p.system.carbonPrice;
+      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i])]] };
     }
     case 'demand': {
       const ys = p.system.years;
-      const total = ys.map((_, i) => p.demand.reduce((a, d) => a + d.values[i], 0));
+      const keep = yearIndices(ys, yearStep);
+      const total = keep.map((i) => p.demand.reduce((a, d) => a + d.values[i], 0));
       return {
-        head: [t.demandHead, ...ys.map(String)],
-        rows: [...p.demand.map((d) => [d.label, ...d.values]), [t.total, ...total]],
+        head: [t.demandHead, ...keep.map((i) => String(ys[i]))],
+        rows: [...p.demand.map((d) => [d.label, ...keep.map((i) => d.values[i])]), [t.total, ...total]],
+        rowIcons: [...p.demand.map((d): RowIcon => ({ kind: 'sector', key: d.sector ?? null })), { kind: 'total', key: null }],
       };
     }
     case 'technologies': {
       const c = t.tech;
-      const rows = p.technologies
-        .filter((x) => group === 'all' || x.group === group)
-        .map((x) => [
+      const shown = p.technologies.filter((x) => group === 'all' || x.group === group);
+      // A fuel import / blend technology is drawn with its fuel's source icon (the fuels table knows each commodity's source)
+      const fuelSource = new Map(p.fuels.map((f) => [f.commodity, f.source]));
+      const rowIcons = shown.map((x): RowIcon => {
+        if (x.group === 'supply') return { kind: 'source', key: x.source ?? null };
+        if (x.group === 'endUse') return { kind: 'sector', key: x.sector ?? null };
+        return { kind: 'source', key: fuelSource.get(x.id.split('_').slice(1).join('_')) ?? null };
+      });
+      const rows = shown.map((x) => [
           techLabel(x),
           x.id,
           t.groups[x.group] ?? x.group,
@@ -109,6 +129,7 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           x.emission,
         ]);
       return {
+        rowIcons,
         head: [
           c.label,
           c.id,
@@ -137,6 +158,7 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       const f = t.fuel;
       return {
         head: [f.label, f.commodity, f.price, f.earliestYear],
+        rowIcons: p.fuels.map((x): RowIcon => ({ kind: 'source', key: x.source })),
         rows: p.fuels.map((x) => [
           x.label,
           x.commodity,

@@ -29,6 +29,8 @@ class RunRequest(BaseModel):
     runMode: Literal["free", "capped", "follow"] = "free"
     #: Overrides of the sample system (discount rate, reserve margin, carbon price path, fuel prices); none = samples.
     system: schema.SystemOverrides | None = None
+    #: The run's display name (optional; trimmed like a rename).
+    name: str | None = None
 
     @model_validator(mode="after")
     def _known_fuels(self):
@@ -83,7 +85,7 @@ def submit(r: RunRequest, request: Request) -> dict:
     if overrides:
         payload["system"] = overrides  # stored with the run, so the parameters and a rerun see it
     params = parameters(payload["demand"], payload["supply"], r.runMode, overrides or None)
-    run = request.app.state.runner.submit(payload)
+    run = request.app.state.runner.submit(payload, r.name)
     # הפרמטרים שהפותר מקבל נשמרים עם ההרצה, כך שאפשר לראות אחר כך על מה היא רצה
     request.app.state.store.save_params(run["id"], params)
     settings = request.app.state.settings
