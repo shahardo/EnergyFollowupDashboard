@@ -225,8 +225,8 @@ class Store:
         """הנתיב של קובץ של הרצה."""
         return self.folder / "runs" / f"{rid}{suffix}"
 
-    def create_run(self, request: dict) -> dict:
-        """הרצה חדשה בתור."""
+    def create_run(self, request: dict, name: str | None = None) -> dict:
+        """הרצה חדשה בתור, עם שם לתצוגה אם ניתן (נחתך ל-RUN_NAME_MAX; ריק = בלי שם)."""
         run = {
             "id": new_id(),
             "status": "queued",
@@ -234,6 +234,9 @@ class Store:
             "runMode": request.get("runMode"),
             "request": request,
         }
+        name = (name or "").strip()[:RUN_NAME_MAX]
+        if name:
+            run["name"] = name
         self._write(self.run_path(run["id"]), run)
         return run
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunParameters } from '../../api/client';
-import { cellText, formatNumber, paramTable } from './paramTables';
+import { cellText, formatNumber, paramTable, yearIndices } from './paramTables';
 import { displayLog } from './RunLog';
 
 const params: RunParameters = {
@@ -44,6 +44,23 @@ describe('paramTables', () => {
     expect(t.rows.at(-1)?.slice(1)).toEqual([4, 6]);
   });
 
+  it('shows every 5th year (and the last) of the per-year tables when asked, the total over the shown years', () => {
+    const wide = {
+      ...params,
+      system: { ...params.system, years: [2025, 2026, 2027, 2028, 2029, 2030, 2031], carbonPrice: [0, 1, 2, 3, 4, 5, 6] },
+      demand: [{ commodity: 'A', sector: 'transportAviation', label: 'א', values: [1, 2, 3, 4, 5, 6, 7] }],
+    };
+    expect(yearIndices(wide.system.years, 5)).toEqual([0, 5, 6]);
+    expect(yearIndices(wide.system.years, 1)).toHaveLength(7);
+    const d = paramTable(wide, 'demand', 'all', 5);
+    expect(d.head.slice(1)).toEqual(['2025', '2030', '2031']);
+    expect(d.rows[0]).toEqual(['א', 1, 6, 7]);
+    expect(d.rows.at(-1)?.slice(1)).toEqual([1, 6, 7]);
+    expect(d.rowIcons).toEqual([{ kind: 'sector', key: 'transportAviation' }, { kind: 'total', key: null }]);
+    expect(paramTable(wide, 'carbon', 'all', 5).rows[0].slice(1)).toEqual([0, 5, 6]);
+    expect(paramTable(wide, 'demand').rows[0]).toHaveLength(8);
+  });
+
   it('technologies filter by group and label end uses with their carrier', () => {
     expect(paramTable(params, 'technologies', 'supply').rows).toHaveLength(1);
     const all = paramTable(params, 'technologies');
@@ -52,6 +69,8 @@ describe('paramTables', () => {
     expect(all.rows[0][3]).toBe('NaturalGas ×2');
     expect(all.rows[0][12]).toBe('0–70');
     expect(all.head).toHaveLength(all.rows[0].length);
+    expect(all.rowIcons).toEqual([{ kind: 'source', key: 'gas' }, { kind: 'sector', key: null }]);
+    expect(paramTable(params, 'fuels').rowIcons).toEqual([{ kind: 'source', key: 'lng' }]);
   });
 
   it('shows the carbon price as a per-year row, and a run from before the path as one value', () => {

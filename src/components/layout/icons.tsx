@@ -20,8 +20,8 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
 }
 
 /** שמירה (דיסקט). */
-export const SaveIcon = () => (
-  <Icon>
+export const SaveIcon = ({ size }: { size?: number } = {}) => (
+  <Icon size={size}>
     <path d="M6 4h10l4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" />
     <circle cx="12" cy="14" r="2" />
     <path d="M14 4v4H8V4" />
@@ -88,5 +88,51 @@ export const TableIcon = () => (
   <Icon>
     <rect x="4" y="4" width="16" height="16" rx="2" />
     <path d="M4 10h16M4 15h16M10 4v16" />
+  </Icon>
+);
+
+/** A file page with a content glyph (`rows`) in its upper left and an arrow badge at its lower right. */
+function FileArrow({ rows, down, size }: { rows: ReactNode; down: boolean; size: number }) {
+  return (
+    <Icon size={size}>
+      <path d="M4 3h8l4 4v5M4 3v15h7" />
+      <path d="M12 3v4h4" />
+      {rows}
+      <path d={down ? 'M18 14v8M15 19l3 3 3-3' : 'M18 22v-8M15 17l3-3 3 3'} />
+    </Icon>
+  );
+}
+
+const CSV_ROWS = <path d="M7 10h6M7 13h4M7 16h2" />;
+
+/**
+ * The Excel look: a worksheet grid behind a filled tile with a white X (as in the Excel logo), and an arrow badge below
+ * the sheet (down = export, up = import).
+ */
+function ExcelArrow({ down, size }: { down: boolean; size: number }) {
+  return (
+    <Icon size={size}>
+      <rect x="8" y="2" width="13.5" height="13" rx="1.5" strokeWidth={1.5} />
+      <path d="M8 6.5h13.5M8 10.5h13.5M14.7 2v13" strokeWidth={1.2} />
+      <rect x="2" y="6" width="10.5" height="11" rx="1.5" fill="currentColor" strokeWidth={1} />
+      <path d="M4.8 9.2l4.9 4.6M9.7 9.2l-4.9 4.6" stroke="#fff" strokeWidth={1.9} />
+      <path d={down ? 'M18 17.5v5.5M15.5 20.5l2.5 2.5 2.5-2.5' : 'M18 23v-5.5M15.5 20l2.5-2.5 2.5 2.5'} />
+    </Icon>
+  );
+}
+
+/** Export to CSV: a text file with a download arrow. */
+export const CsvExportIcon = ({ size = 16 }: { size?: number }) => <FileArrow rows={CSV_ROWS} down size={size} />;
+/** Load from CSV: a text file with an upload arrow. */
+export const CsvImportIcon = ({ size = 16 }: { size?: number }) => <FileArrow rows={CSV_ROWS} down={false} size={size} />;
+/** Export to Excel: a sheet with a download arrow. */
+export const ExcelExportIcon = ({ size = 16 }: { size?: number }) => <ExcelArrow down size={size} />;
+/** Import from Excel: a sheet with an upload arrow. */
+export const ExcelImportIcon = ({ size = 16 }: { size?: number }) => <ExcelArrow down={false} size={size} />;
+
+/** Cancel (a cross). */
+export const CloseIcon = ({ size }: { size?: number } = {}) => (
+  <Icon size={size}>
+    <path d="M6 6l12 12M18 6L6 18" />
   </Icon>
 );

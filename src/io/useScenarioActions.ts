@@ -13,6 +13,7 @@ import { catalog } from '../data/catalog';
 import { toCsv } from './csvExport';
 import { DEMAND_COLUMNS, applyDemandRows, demandRows } from './demandWorkbook';
 import { downloadBlob } from './download';
+import { XLSX_MIME } from './xlsx';
 import { useExportDialog } from './exportDialog';
 import {
   clearHandle,
@@ -59,7 +60,6 @@ const loadedMessage: Record<ScenarioKind, string> = {
 };
 
 /** The .xlsx file type, for the open picker and the file input. */
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 /** Whether a dropped or picked file is a spreadsheet (a demand workbook) rather than a scenario JSON file. */
 export const isWorkbook = (file: File) => /\.xlsx$/i.test(file.name) || file.type === XLSX_MIME;
 

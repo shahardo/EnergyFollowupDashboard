@@ -1,27 +1,25 @@
 import { toGW, toMt, toPct, toTWh } from '../model/units';
 import {
-  Alert,
   Box,
   Button,
   Center,
   Group,
   Input,
   Paper,
-  PasswordInput,
   SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type Run, type RunMode, type RunResult } from '../api/client';
+import { api, ApiError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
-import { RunLog } from '../components/optimize/RunLog';
-import { RunParametersPanel } from '../components/optimize/RunParametersPanel';
+import { RunPanel } from '../components/optimize/RunPanel';
 import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import { energyFactor, energyUnitInfo } from '../components/plan/unitSeries';
@@ -40,7 +38,6 @@ import { toCsv } from '../io/csvExport';
 import { measureNonElectric } from '../model/carriers';
 import { factorsOf, fuelCo2, sourceCo2 } from '../model/fuel';
 import { computeSupply } from '../model/supply';
-import { useApiStore } from '../store/apiStore';
 import { useDemandStore } from '../store/demandStore';
 import { overridesForRun, useModelStore } from '../store/modelStore';
 import { useNonElectric, usePlanSupply } from '../store/usePlanSeries';
@@ -57,6 +54,8 @@ const SCENARIO_LINE_COLOR = '#868e96';
 
 /** כל כמה זמן בודקים הרצה שעוד לא הסתיימה (מילישניות). */
 const POLL_MS = 3000;
+/** How often a submission that waits for its run looks for the run in the list (so it shows within a second). */
+const WATCH_MS = 1000;
 /** The emissions key of the fuels burnt in final use (solve.py FINAL_USE_KEY). */
 const FINAL_USE = '_finalUse';
 /** Whether an emissions key is a final-use one (`_finalUse`, or `_finalUse:<fuel>` from the blends / direct gas). */
@@ -80,15 +79,15 @@ export function OptimizePage() {
   const selectSupply = useSupplyStore((s) => s.select);
   const targetYear = useUiStore((s) => s.targetYear);
   const energyUnit = useUiStore((s) => s.energyUnit);
-  const health = useApiStore((s) => s.health);
   const overrides = useModelStore((s) => s.overrides);
-  const token = useApiStore((s) => s.token);
-  const setToken = useApiStore((s) => s.setToken);
   const [mode, setMode] = useState<RunMode>('follow');
   const [runs, setRuns] = useState<Run[]>([]);
   const [run, setRun] = useState<Run | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [runName, setRunName] = useState('');
+  /** Whether the solver output is open: opened when a run starts, collapsed when it ends successfully. */
+  const [logOpen, setLogOpen] = useState(false);
   const [managing, setManaging] = useState(false);
   const capRef = useRef<ChartHandle>(null);
   const prodRef = useRef<ChartHandle>(null);
@@ -100,12 +99,22 @@ export function OptimizePage() {
   const t = he.optimize;
 
   const fail = (e: unknown) =>
-    notifications.show({ color: 'red', message: e instanceof ApiError ? `${he.server.error} (${e.message})` : he.server.error });
+    notifications.show({
+      color: 'red',
+      message:
+        e instanceof ApiError
+          ? e.status === 401
+            ? he.server.tokenNeeded
+            : `${he.server.error} (${e.message})`
+          : he.server.error,
+    });
 
   const refreshRuns = useCallback(() => api.listRuns().then(setRuns).catch(() => undefined), []);
 
   const show = useCallback(async (r: Run) => {
     setRun(r);
+    // Open while the run is active, and for a failed one (its output says why); a successful run collapses it.
+    setLogOpen(active(r) || r.status === 'failed');
     setResult(r.status === 'done' ? await api.getResult(r.id).catch(() => null) : null);
   }, []);
 
@@ -140,15 +149,16 @@ export function OptimizePage() {
   const submit = async () => {
     setBusy(true);
     setResult(null);
+    setLogOpen(true);
     // שרת שמחכה עד סוף ההרצה (RUN_IN_REQUEST, Cloud Run) עונה רק בסופה: בינתיים מציגים את ההרצה הפעילה מהרשימה,
     // כך שהמצב, הלוג והביטול עובדים גם אז
     const watch = setInterval(async () => {
       const list = await api.listRuns().catch(() => null);
       const current = list?.find(active);
       if (current) setRun((prev) => (prev?.id === current.id && active(prev) ? prev : current));
-    }, POLL_MS);
+    }, WATCH_MS);
     try {
-      const r = await api.submitRun({ demand, supply, runMode: mode, system: overridesForRun(overrides) });
+      const r = await api.submitRun({ demand, supply, runMode: mode, system: overridesForRun(overrides), name: runName.trim() || undefined });
       if (active(r)) setRun(r);
       else await show(r);
       refreshRuns();
@@ -329,7 +339,6 @@ export function OptimizePage() {
         return t.status.cancelled;
     }
   };
-  const statusColor = { queued: 'gray', running: 'blue', done: 'teal', failed: 'red', cancelled: 'gray' } as const;
   const describeRun = (r: Run) =>
     `${new Date(r.createdAt).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })} · ${
       t.modes[r.runMode ?? 'free']?.label ?? ''
@@ -397,16 +406,15 @@ export function OptimizePage() {
               data={(['free', 'capped', 'follow'] as const).map((m) => ({ value: m, label: t.modes[m].label }))}
             />
           </Input.Wrapper>
-          {health?.tokenRequired && (
-            <PasswordInput
-              size="xs"
-              w={180}
-              label={he.server.token}
-              description={he.server.tokenHint}
-              value={token}
-              onChange={(e) => setToken(e.currentTarget.value)}
-            />
-          )}
+          <TextInput
+            size="xs"
+            w={200}
+            label={t.runName}
+            placeholder={t.runNamePlaceholder}
+            maxLength={RUN_NAME_MAX}
+            value={runName}
+            onChange={(e) => setRunName(e.currentTarget.value)}
+          />
           <Group gap="xs">
             <Button onClick={submit} loading={busy} disabled={active(run)}>
               {t.run}
@@ -435,13 +443,9 @@ export function OptimizePage() {
           )}
         </Group>
         {run && (
-          <Alert mt="sm" color={statusColor[run.status]} variant="light" p="xs">
-            <Text size="sm">{statusText(run)}</Text>
-            <Stack gap={2} mt={4}>
-              <RunLog runId={run.id} status={run.status} />
-              <RunParametersPanel runId={run.id} />
-            </Stack>
-          </Alert>
+          <Box mt="sm">
+            <RunPanel run={run} statusText={statusText(run)} logOpened={logOpen} onToggleLog={() => setLogOpen((o) => !o)} />
+          </Box>
         )}
       </Paper>
 

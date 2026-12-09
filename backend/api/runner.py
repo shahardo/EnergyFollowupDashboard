@@ -95,9 +95,9 @@ class Runner:
                     rid, status="failed", error="interrupted: the server stopped", finishedAt=now_iso()
                 )
 
-    def submit(self, request: dict) -> dict:
-        """מוסיף הרצה לתור."""
-        run = self.store.create_run(request)
+    def submit(self, request: dict, name: str | None = None) -> dict:
+        """מוסיף הרצה לתור (עם שם לתצוגה, אם ניתן)."""
+        run = self.store.create_run(request, name)
         with self._lock:
             self._queue.append(run["id"])
         return run
