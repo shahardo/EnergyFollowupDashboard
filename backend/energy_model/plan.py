@@ -294,7 +294,11 @@ def rule_curve_of(s: dict, key: str, base: int, horizon: int) -> list[dict]:
 def fill_gas(scenario: dict, totals: list[dict], history_until: int | None = None) -> tuple[dict, list[dict]]:
     """The gas fills what the other sources leave; with a `maxBuildRate` it may not rise faster after the history years.
 
-    Returns (scenario, shortfall): `shortfall` lists {year, power} for the years the rate leaves below their need.
+    Returns (scenario, shortfall): `shortfall` lists {year, power} for the years the gas cannot cover: the rate leaves
+    them below their need, or the gas has a capacity factor / credit of 0 and the year has an energy / peak gap that no
+    capacity of it could close (that term is left out of the need instead of being divided by a tiny floor, which used
+    to give millions of GW). For the zero cases `power` is the gap in the other term's unit at a reference of 1
+    (energy gap per year-second, peak gap as is): a lower bound, never an inflated capacity.
     A twin of fillGas (backward pass for early build, forward cap, falls free).
     """
     gas = next((s for s in scenario["sources"] if s["key"] == GAS_KEY), None)
@@ -308,15 +312,25 @@ def fill_gas(scenario: dict, totals: list[dict], history_until: int | None = Non
         v["energy"] += p["energy"]
         v["firm"] += p["firmPower"]
     need = []
+    blocked = []  # per year: the gap (W) of a term the gas cannot serve at all (0 = none)
+    can_energy, can_peak = gas["capacityFactor"] > 0, gas["capacityCredit"] > 0
     for t in totals:
         o = by_year.get(t["year"], {"energy": 0.0, "firm": 0.0})
-        gw = max(
-            max(0.0, t["energy"] - o["energy"]) / (max(gas["capacityFactor"], 1e-6) * SECONDS_PER_YEAR),
-            max(0.0, t["peak"] - o["firm"]) / max(gas["capacityCredit"], 1e-6),
+        energy_gap = max(0.0, t["energy"] - o["energy"])
+        peak_gap = max(0.0, t["peak"] - o["firm"])
+        blocked.append(
+            round_up_power(max(0.0 if can_energy else energy_gap / SECONDS_PER_YEAR, 0.0 if can_peak else peak_gap))
         )
-        need.append(round_up_power(gw))
+        need.append(
+            round_up_power(
+                max(
+                    energy_gap / (gas["capacityFactor"] * SECONDS_PER_YEAR) if can_energy else 0.0,
+                    peak_gap / gas["capacityCredit"] if can_peak else 0.0,
+                )
+            )
+        )
     power = list(need)
-    shortfall: list[dict] = []
+    rate_short: list[dict] = []
     if gas.get("maxBuildRate") is not None:
         rate = math.floor(gas["maxBuildRate"] / POWER_STEP + 1e-6) * POWER_STEP
         last = -INF if history_until is None else history_until
@@ -328,7 +342,13 @@ def fill_gas(scenario: dict, totals: list[dict], history_until: int | None = Non
             if power[i] > cap:
                 power[i] = cap
             if need[i] > power[i]:
-                shortfall.append({"year": years[i], "power": need[i] - power[i]})
+                rate_short.append({"year": years[i], "power": need[i] - power[i]})
+    # One entry per year: the build-rate gap and the unservable term, whichever is larger.
+    gap = {x["year"]: x["power"] for x in rate_short}
+    for year, b in zip(years, blocked, strict=True):
+        if b > 0:
+            gap[year] = max(gap.get(year, 0.0), b)
+    shortfall = [{"year": y, "power": gap[y]} for y in years if y in gap]
     curve = [{"year": y, "power": power[i]} for i, y in enumerate(years)]
     return _with_curve(scenario, GAS_KEY, curve), shortfall
 

@@ -53,7 +53,12 @@ export interface GasFillOptions {
   historyUntil?: number;
 }
 
-/** A year in which the gas build rate leaves the demand uncovered, and by how much (W of gas). */
+/**
+ * A year the gas cannot cover, and by how much (W of gas): the build rate leaves the need uncovered, or the gas has no
+ * capacity factor (zero) for an energy gap or no capacity credit (zero) for a peak gap, so no capacity of it could close
+ * that gap. For the zero cases `power` is the gap in the other term's unit at a reference of 1 (energy gap per
+ * year-second, peak gap as is): a lower bound of the gas that would be missing, never an inflated capacity.
+ */
 export interface GasShortfall {
   year: number;
   power: number;
@@ -67,7 +72,9 @@ export interface GasFill {
 
 /**
  * The gas fills what every other enabled source leaves, in energy and in peak:
- * `need = max(energy gap / (CF · year), peak gap / credit)`, rounded up to 0.01 GW.
+ * `need = max(energy gap / (CF · year), peak gap / credit)`, rounded up to 0.01 GW. A term the gas cannot serve (CF or
+ * credit of 0 and a gap in that term) is left out of the need and reported as a shortfall instead of being divided by a
+ * tiny floor, which used to give millions of GW.
  * With a `maxBuildRate` on the gas source the curve may not rise faster than that per year after the history years:
  * a backward pass builds early enough for a later need, a forward pass caps each year at the previous one plus the
  * rate (falls are free, as retirements). A year that the cap leaves below its need is a shortfall.
@@ -84,17 +91,24 @@ export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: G
     v.firm += p.firmPower;
     byYear.set(p.year, v);
   }
+  /** Per year: the gap (W) of a term the gas cannot serve at all (0 = none). */
+  const blocked: number[] = [];
   const need = totals.map((t) => {
     const o = byYear.get(t.year) ?? { energy: 0, firm: 0 };
+    const energyGap = Math.max(0, t.energy - o.energy);
+    const peakGap = Math.max(0, t.peak - o.firm);
+    const canEnergy = gas.capacityFactor > 0;
+    const canPeak = gas.capacityCredit > 0;
+    blocked.push(roundUpPower(Math.max(canEnergy ? 0 : energyGap / SECONDS_PER_YEAR, canPeak ? 0 : peakGap)));
     return roundUpPower(
       Math.max(
-        Math.max(0, t.energy - o.energy) / (Math.max(gas.capacityFactor, 1e-6) * SECONDS_PER_YEAR),
-        Math.max(0, t.peak - o.firm) / Math.max(gas.capacityCredit, 1e-6),
+        canEnergy ? energyGap / (gas.capacityFactor * SECONDS_PER_YEAR) : 0,
+        canPeak ? peakGap / gas.capacityCredit : 0,
       ),
     );
   });
   const power = [...need];
-  const shortfall: GasShortfall[] = [];
+  const rateShort: GasShortfall[] = [];
   if (gas.maxBuildRate !== undefined) {
     // The rate on the 0.01 GW grid, so rounding never lets a rise exceed it.
     const rate = Math.floor(gas.maxBuildRate / POWER_STEP + 1e-6) * POWER_STEP;
@@ -103,9 +117,15 @@ export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: G
     for (let i = locked; i < need.length; i++) {
       const cap = power[i - 1] + rate;
       if (power[i] > cap) power[i] = cap;
-      if (need[i] > power[i]) shortfall.push({ year: years[i], power: need[i] - power[i] });
+      if (need[i] > power[i]) rateShort.push({ year: years[i], power: need[i] - power[i] });
     }
   }
+  // One entry per year: the build-rate gap and the unservable term, whichever is larger.
+  const gap = new Map(rateShort.map((x) => [x.year, x.power]));
+  years.forEach((year, i) => {
+    if (blocked[i] > 0) gap.set(year, Math.max(gap.get(year) ?? 0, blocked[i]));
+  });
+  const shortfall: GasShortfall[] = years.filter((y) => gap.has(y)).map((year) => ({ year, power: gap.get(year)! }));
   const curve = years.map((year, i) => ({ year, power: power[i] }));
   return { scenario: withCurve(scenario, GAS_KEY, curve), shortfall };
 }

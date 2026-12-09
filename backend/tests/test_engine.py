@@ -211,6 +211,52 @@ def test_gas_filler_with_a_build_rate():
     )
 
 
+def _gas_with(rate=None, **over) -> dict:
+    s = _gas_only(rate)
+    s["sources"][0] = {**s["sources"][0], "capacityFactor": 0.55, "capacityCredit": 0.9, **over}
+    return s
+
+
+def _demand_of(rows: list[dict]) -> list[dict]:
+    return [
+        {"year": 2025 + i, "energy": GW(r.get("gw", 0)) * 0.55 * SECONDS_PER_YEAR, "peak": GW(r.get("peak", 0))}
+        for i, r in enumerate(rows)
+    ]
+
+
+def _short(short: list[dict]) -> list[tuple[int, float]]:
+    return [(x["year"], round(x["power"] / 1e9, 6)) for x in short]
+
+
+def test_gas_filler_with_zero_credit_or_capacity_factor():
+    # credit 0 with a peak gap: the energy is covered, the peak is a shortfall (not millions of GW)
+    s, short = fill_gas(_gas_with(capacityCredit=0), _demand_of([{"gw": 3, "peak": 5}]), 2026)
+    assert _curve(s) == [3] and _short(short) == [(2025, 5)]
+    # capacity factor 0 with an energy gap: the peak is covered (2 GW at credit 0.9), the energy is a shortfall
+    s, short = fill_gas(_gas_with(capacityFactor=0), _demand_of([{"gw": 4, "peak": 2}]), 2026)
+    assert _curve(s) == [2.23] and _short(short) == [(2025, 2.2)]
+    # both zero: the gas stays at 0 and every year with a need is a shortfall
+    s, short = fill_gas(
+        _gas_with(capacityFactor=0, capacityCredit=0), _demand_of([{"gw": 2, "peak": 1}, {}, {"gw": 3}]), 2026
+    )
+    assert _curve(s) == [0, 0, 0] and [y for y, _ in _short(short)] == [2025, 2027]
+    # credit 0 but no peak gap: no shortfall
+    s, short = fill_gas(_gas_with(capacityCredit=0), _demand_of([{"gw": 6}, {"gw": 7}]), 2026)
+    assert _curve(s) == [6, 7] and short == []
+    # with a build rate a year short for both reasons is listed once, with the larger gap
+    _, short = fill_gas(
+        _gas_with(GW(1), capacityCredit=0),
+        _demand_of([{"gw": 10}, {"gw": 10}, {"gw": 14, "peak": 0.5}, {"gw": 14}]),
+        2026,
+    )
+    years = [y for y, _ in _short(short)]
+    assert years == sorted(set(years)) and 2027 in years
+    assert dict(_short(short))[2027] == 3
+    # normal values: as before
+    s, short = fill_gas(_gas_with(), _demand_of([{"gw": 10}, {"gw": 14}, {"gw": 20}]), 2026)
+    assert _curve(s) == [10, 14, 20] and short == []
+
+
 @pytest.mark.parametrize(
     ("x", "js"),
     [

@@ -188,6 +188,68 @@ describe('gas filler with a build rate', () => {
   });
 });
 
+describe('gas filler with zero credit or zero capacity factor', () => {
+  const gasWith = (over: { capacityFactor?: number; capacityCredit?: number; maxBuildRate?: number }): SupplyScenario => ({
+    ...baselineSupply,
+    sources: baselineSupply.sources
+      .filter((s) => s.key === 'gas')
+      .map((s) => ({
+        ...s,
+        capacityFactor: 0.55,
+        capacityCredit: 0.9,
+        maxBuildRate: undefined,
+        ...over,
+        capacity: [{ year: 2025, power: GW(10) }],
+      })),
+  });
+  /** Demand years from 2025: `gw` GW of gas at CF 0.55 for the energy, and a peak of `peak` GW (W in the result). */
+  const demandOf = (rows: { gw?: number; peak?: number }[]) =>
+    rows.map((r, i) => ({ year: 2025 + i, energy: GW(r.gw ?? 0) * 0.55 * SECONDS_PER_YEAR, peak: GW(r.peak ?? 0) }));
+  const curve = (s: SupplyScenario) => s.sources[0].capacity.map((c) => toGW(c.power));
+  const opts = { historyUntil: 2026 };
+
+  it('credit 0 with a peak gap: the gas covers the energy only, and the peak is a shortfall (not millions of GW)', () => {
+    const { scenario, shortfall } = fillGas(gasWith({ capacityCredit: 0 }), demandOf([{ gw: 3, peak: 5 }]), opts);
+    expect(curve(scenario)).toEqual([3]);
+    expect(shortfall.map((x) => [x.year, toGW(x.power)])).toEqual([[2025, 5]]);
+  });
+  it('capacity factor 0 with an energy gap: the gas covers the peak only, and the energy is a shortfall', () => {
+    const { scenario, shortfall } = fillGas(gasWith({ capacityFactor: 0 }), demandOf([{ gw: 4, peak: 2 }]), opts);
+    expect(curve(scenario)).toEqual([2.23]); // 2 GW of peak at credit 0.9, rounded up to 0.01 GW
+    expect(shortfall.map((x) => [x.year, toGW(x.power)])).toEqual([[2025, 2.2]]); // 4 GW at CF 0.55, per year-second
+  });
+  it('both zero: the gas stays at 0 and every year with a need is a shortfall', () => {
+    const { scenario, shortfall } = fillGas(
+      gasWith({ capacityFactor: 0, capacityCredit: 0 }),
+      demandOf([{ gw: 2, peak: 1 }, {}, { gw: 3 }]),
+      opts,
+    );
+    expect(curve(scenario).every((g) => g === 0)).toBe(true); // (also true for -0, which roundUpPower gives for 0)
+    expect(shortfall.map((x) => x.year)).toEqual([2025, 2027]);
+  });
+  it('credit 0 but no peak gap: no shortfall, the energy need as before', () => {
+    const { scenario, shortfall } = fillGas(gasWith({ capacityCredit: 0 }), demandOf([{ gw: 6 }, { gw: 7 }]), opts);
+    expect(curve(scenario)).toEqual([6, 7]);
+    expect(shortfall).toEqual([]);
+  });
+  it('with a build rate a year short for both reasons is listed once, with the larger gap', () => {
+    const { shortfall } = fillGas(
+      gasWith({ capacityCredit: 0, maxBuildRate: GW(1) }),
+      demandOf([{ gw: 10 }, { gw: 10 }, { gw: 14, peak: 0.5 }, { gw: 14 }]),
+      opts,
+    );
+    const years = shortfall.map((x) => x.year);
+    expect(years).toEqual([...new Set(years)].sort());
+    expect(years).toContain(2027); // rate shortfall and the unservable peak
+    expect(toGW(shortfall.find((x) => x.year === 2027)!.power)).toBe(3);
+  });
+  it('normal values give the same result as before', () => {
+    const { scenario, shortfall } = fillGas(gasWith({}), demandOf([{ gw: 10 }, { gw: 14 }, { gw: 20 }]), opts);
+    expect(curve(scenario)).toEqual([10, 14, 20]);
+    expect(shortfall).toEqual([]);
+  });
+});
+
 describe('retargetRule (the main slider of a rule channel)', () => {
   const rules = rulesFromPlanParams(p, { baseYear: 2025, horizonYear: 2050 });
   const target = 2050;

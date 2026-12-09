@@ -477,7 +477,7 @@ electricity + fuels in toe/bcm/co2 mode (the solid total line is tagged "+ גז 
 years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
 `useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
-gas curve (tested). **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
+gas curve (tested). A gas source with a capacity factor or credit of 0 is not divided by a tiny floor (that gave millions of GW): the term it cannot serve (an energy gap at CF 0, a peak gap at credit 0) is left out of its need and the year is reported as a shortfall (`power` = that gap per year-second / as is, a lower bound), also without a `maxBuildRate`; both engines do the same. **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
 gas-burning sources at the target year and the horizon, the hint has the peak and its year), cumulative gas use in BCM
 (`cumulativeGasBcm`: gas burnt for power plus direct gas from the base year through the card year), land use (km², see
 **Land use** below) and renewable share.
