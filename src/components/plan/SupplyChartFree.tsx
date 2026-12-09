@@ -2,9 +2,8 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { planParamsOf } from '../../data/scenarioPlan';
 import { he } from '../../i18n/he';
 import { supplyCsv } from '../../io/csvExport';
-import { FUEL_KEYS, fuelSupplyPoints, measureNonElectric } from '../../model/carriers';
+import { FUEL_KEYS, fuelSupplyPoints, isFuelBand, measureNonElectric } from '../../model/carriers';
 import { factorsOf } from '../../model/fuel';
-import { flattenGroups } from '../../model/groups';
 import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
 import { computeSupply } from '../../model/supply';
 import { toGW } from '../../model/units';
@@ -16,10 +15,10 @@ import { useSupplyStore } from '../../store/supplyStore';
 import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
-import { carrierColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
+import { colorFor, sourceColors } from '../charts/palette';
 import { EnergyUnitSelect } from '../charts/EnergyUnitSelect';
 import { StackedAreaChart } from '../charts/StackedAreaChart';
-import { sourceCategoryGroups, supplyCarrierGroups } from './supplyGroups';
+import { supplyStack } from './supplyGroups';
 import { fuelValue, modeNote, supplyValue, unitInfo, useUnitFactor } from './unitSeries';
 
 interface Props {
@@ -82,7 +81,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
       supplyPoints.filter((p) => p.source === s.key).map((p) => (s.enabled ? valueOf(p) : 0));
     // A source that is also a fuel band (fossil import…) is named "(electricity)" here, like in the limited mode.
     const nameOf = (s: (typeof scenario.sources)[number]) =>
-      (FUEL_KEYS as readonly string[]).includes(s.key) ? he.scenarioPlan.powerLabel(s.label) : s.label;
+      isFuelBand(s.key) ? he.scenarioPlan.powerLabel(s.label) : s.label;
     const fuelBand = (key: string) => ({ key, name: he.scenarioPlan.sources[key] ?? key, values: nonElecFuel.get(key) ?? [] });
     const fuels = FUEL_KEYS.map(fuelBand);
     const gas = [fuelBand(GAS_DIRECT_KEY)];
@@ -95,13 +94,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
         color: colorFor(sourceColors, s.key, scenario.sources.indexOf(s)),
         values: power(s),
       }));
-    if (supplyView === 'carriers') return flattenGroups(supplyCarrierGroups(bands, fuels, gas), expandedSet, shadesOf);
-    const groups = [
-      ...sourceCategoryGroups(bands),
-      { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels, children: fuels },
-      { key: `src:${GAS_DIRECT_KEY}`, name: he.scenarioPlan.sources[GAS_DIRECT_KEY], color: sourceColors.gasDirect, children: gas },
-    ];
-    return flattenGroups(groups, expandedSet, shadesOf);
+    return supplyStack(supplyView, bands, fuels, gas, he.scenarioPlan.sources[GAS_DIRECT_KEY], expandedSet);
   }, [scenario, supplyPoints, valueOf, units, nonElecFuel, factors, supplyView, expandedSet]);
   // The gap isn't colored: it stays white, between the top of the stack and the demand line.
   const line = useMemo(

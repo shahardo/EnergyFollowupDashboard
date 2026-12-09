@@ -1,7 +1,8 @@
 import { catalog, categoryOf, sourceCategories } from '../../data/catalog';
 import { he } from '../../i18n/he';
-import { groupBy, type GroupLeaf, type SeriesGroup } from '../../model/groups';
-import { carrierColors, categoryColors, colorFor, sourceColors } from '../charts/palette';
+import { flattenGroups, groupBy, type GroupBand, type GroupLeaf, type SeriesGroup } from '../../model/groups';
+import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
+import { carrierColors, categoryColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
 
 /** The number of catalogue sources in each category. */
 const categorySize = new Map(sourceCategories.map((c) => [c.key, c.sources.length]));
@@ -54,6 +55,30 @@ export function supplyCarrierGroups(electric: GroupLeaf[], fuels: GroupLeaf[], g
     { key: 'scarrier:fuels', name: c.fuels, color: carrierColors.fuels, children: strip(fuels) },
     { key: 'scarrier:gas', name: c.gas, color: carrierColors.gas, children: strip(gas) },
   ];
+}
+
+/**
+ * The supply chart's stack, shared by the free and the demand-limited charts: the electricity bands plus the fuel bands and
+ * the direct-gas band. In the carriers view they form the three carrier groups, in the sources view the supply categories,
+ * then one group for the fuels and one for the direct gas (named `gasName`); an expanded group opens into its items.
+ */
+export function supplyStack(
+  view: 'sources' | 'carriers',
+  electric: GroupLeaf[],
+  fuels: GroupLeaf[],
+  gas: GroupLeaf[],
+  gasName: string,
+  expanded: ReadonlySet<string>,
+): GroupBand[] {
+  const groups =
+    view === 'carriers'
+      ? supplyCarrierGroups(electric, fuels, gas)
+      : [
+          ...sourceCategoryGroups(electric),
+          { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels, children: fuels },
+          { key: `src:${GAS_DIRECT_KEY}`, name: gasName, color: sourceColors.gasDirect, children: gas },
+        ];
+  return flattenGroups(groups, expanded, shadesOf);
 }
 
 /**

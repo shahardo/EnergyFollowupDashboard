@@ -104,6 +104,9 @@ export function fuelShares(year: number, params: ScenarioPlanParams, horizonYear
 /** מפתחות מקורות הדלק, מלמטה למעלה בערימה. */
 export const FUEL_KEYS = ['importClean', 'hydrogenImport', 'importFossil'] as const;
 
+/** Whether a source key is one of the fuel bands (`FUEL_KEYS`): the key a power plant and a fuel band can share. */
+export const isFuelBand = (key: string): boolean => (FUEL_KEYS as readonly string[]).includes(key);
+
 /**
  * מקורות הדלק שמספקים ביקוש דלקים (נטו, J לכל שנה) לפי תמהיל השנה (fuelShares).
  * בצורה של SupplyPoint (power ו-firmPower תמיד 0), כדי שגרף ההיצע ימיר אותם כמו כל מקור.
