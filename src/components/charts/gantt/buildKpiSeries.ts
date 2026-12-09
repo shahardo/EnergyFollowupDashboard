@@ -1,0 +1,160 @@
+import { PROJECT_STATUSES } from '../../../model/projects';
+import { he } from '../../../i18n/he';
+import { fmt, ltr } from '../../../utils/format';
+import { textWidth } from '../echartsCore';
+import { statusColors, type Api, type GanttCtx, type Params } from './ganttTypes';
+
+/** The KPI box of each source (name, status pills, % and bar) with the rotated new-GW target box (series `kpi`). */
+export function buildKpiSeries(c: GanttCtx) {
+  const { groups, min, gap, targetW, kpiW, narrow, dark, grid, boxText, channelColor } = c;
+  return {
+    // תיבת KPI לכל מקור, בצד ימין במקום שם המקור, ומשמאלה תיבת יעד ההספק המסובבת.
+    id: 'kpi',
+    type: 'custom',
+    z: 3,
+    clip: false,
+    encode: { y: 0 },
+    data: groups.map((g, i) => [g.first, g.last, i]),
+    renderItem: (params: Params, api: Api) => {
+      const cs = params.coordSys;
+      const s = groups[params.dataIndex].source;
+      const half = api.size([0, 1])[1] / 2;
+      const [, y0] = api.coord([min, api.value(0)]);
+      const [, y1] = api.coord([min, api.value(1)]);
+      const top = y0 - half + 3;
+      const h = y1 + half - 3 - top;
+      const tx = cs.x + cs.width + gap;
+      const bx = tx + targetW + 4;
+      const right = bx + kpiW;
+      const pad = narrow ? 6 : 8;
+      const boxFill = dark ? '#2c2e33' : '#ffffff';
+      const worst = s.counts.delayed > 0 ? 'delayed' : s.counts['at-risk'] > 0 ? 'at-risk' : 'on-track';
+      const tone = s.progressPct === null ? '#868e96' : statusColors[worst];
+      const children: object[] = [
+        { type: 'rect', shape: { x: bx, y: top, width: kpiW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
+        { type: 'rect', shape: { x: tx, y: top, width: targetW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
+      ];
+      // שורה 1 (צמודה לראש התיבה): ריבוע צבע ושם (מימין), גלולות סטטוס (משמאל).
+      const l1 = top + pad + 8;
+      const sq = 10;
+      children.push({
+        type: 'rect',
+        silent: true,
+        shape: { x: right - pad - sq, y: l1 - sq / 2, width: sq, height: sq, r: 2 },
+        style: { fill: channelColor(s.key) },
+      });
+      const pillFs = narrow ? 9 : 10;
+      const pillH = narrow ? 14 : 16;
+      let px = bx + pad;
+      for (const st of PROJECT_STATUSES) {
+        const n = s.counts[st];
+        if (n <= 0) continue;
+        const label = narrow ? String(n) : `${he.tracking.statuses[st]} ${n}`;
+        const w = textWidth(label, pillFs, 700) + (narrow ? 8 : 12);
+        children.push(
+          {
+            type: 'rect',
+            silent: true,
+            shape: { x: px, y: l1 - pillH / 2, width: w, height: pillH, r: pillH / 2 },
+            style: { fill: `${statusColors[st]}${dark ? '40' : '24'}` },
+          },
+          {
+            type: 'text',
+            silent: true,
+            style: {
+              text: label,
+              x: px + w / 2,
+              y: l1,
+              align: 'center',
+              verticalAlign: 'middle',
+              fill: statusColors[st],
+              fontSize: pillFs,
+              fontWeight: 700,
+              fontFamily: 'inherit',
+            },
+          },
+        );
+        px += w + 3;
+      }
+      const nameRight = right - pad - sq - 5;
+      children.push({
+        type: 'text',
+        silent: true,
+        style: {
+          text: s.label,
+          x: nameRight,
+          y: l1,
+          align: 'right',
+          verticalAlign: 'middle',
+          width: Math.max(10, nameRight - px - 4),
+          overflow: 'truncate',
+          ellipsis: '…',
+          fill: boxText,
+          fontSize: narrow ? 12 : 14,
+          fontWeight: 600,
+          fontFamily: 'inherit',
+        },
+      });
+      // שורה 2: אחוז הביצוע (מימין) והבאר באותה שורה.
+      const l2 = l1 + 24;
+      const pct = s.progressPct === null ? '–' : `${Math.round(s.progressPct)}%`;
+      const pctFs = narrow ? 12 : 14;
+      const pctW = Math.max(textWidth('100%', pctFs, 700), textWidth(pct, pctFs, 700));
+      children.push({
+        type: 'text',
+        silent: true,
+        style: {
+          text: pct,
+          x: right - pad,
+          y: l2,
+          align: 'right',
+          verticalAlign: 'middle',
+          fill: tone,
+          fontSize: pctFs,
+          fontWeight: 700,
+          fontFamily: 'inherit',
+        },
+      });
+      const barR = right - pad - pctW - 6;
+      const barW = Math.max(0, barR - (bx + pad));
+      const fillW = (barW * (s.progressPct ?? 0)) / 100;
+      children.push(
+        {
+          type: 'rect',
+          silent: true,
+          shape: { x: bx + pad, y: l2 - 3, width: barW, height: 6, r: 3 },
+          style: { fill: dark ? '#373a40' : '#e9ecef' },
+        },
+        {
+          type: 'rect',
+          silent: true,
+          shape: { x: barR - fillW, y: l2 - 3, width: fillW, height: 6, r: 3 },
+          style: { fill: tone },
+        },
+      );
+      // תיבת היעד: ההספק החדש עד שנת הייחוס, מסובב 90 מעלות.
+      children.push({
+        type: 'text',
+        silent: true,
+        x: tx + targetW / 2,
+        y: top + h / 2,
+        rotation: Math.PI / 2,
+        style: {
+          text: s.targetGW > 0 ? ltr(`+${fmt(s.targetGW)} GW`) : '–',
+          x: 0,
+          y: 0,
+          align: 'center',
+          verticalAlign: 'middle',
+          width: h - 6,
+          overflow: 'truncate',
+          ellipsis: '…',
+          fill: s.targetGW > 0 ? boxText : '#868e96',
+          fontSize: narrow ? 10 : 11,
+          fontWeight: 600,
+          fontFamily: 'inherit',
+        },
+      });
+      return { type: 'group', children };
+    },
+  };
+}
