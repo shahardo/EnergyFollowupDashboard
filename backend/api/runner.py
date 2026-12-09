@@ -178,6 +178,9 @@ class Runner:
             self.store.update_run(
                 rid, status="failed", error=f"solver process exited ({proc.exitcode})", finishedAt=now_iso()
             )
+
+    def _after_finish(self, rid: str) -> None:
+        """Calls `on_finish` (e.g. the bucket push); never raises, and never runs under the runner's lock."""
         if self.on_finish:
             try:
                 self.on_finish(rid)
@@ -192,7 +195,14 @@ class Runner:
                 log.exception("runner iteration failed")
 
     def _tick(self) -> None:
-        """One pass: collect finished or timed-out runs, then start queued ones."""
+        """One pass: collect finished or timed-out runs, then start queued ones.
+
+        Under the lock only the bookkeeping happens (detect, terminate, pop, start); joining the child, storing
+        the result and `on_finish` (a bucket upload) run after it is released, so `submit`, `queue_position` and
+        `cancel` never wait for I/O. A run that was popped but not yet finished is neither queued nor active, so a
+        `cancel` of it answers "already finished" for those moments.
+        """
+        finished: list[tuple[str, mp.Process, bool]] = []
         with self._lock:
             for rid, (proc, started) in list(self._active.items()):
                 timed_out = proc.is_alive() and time.monotonic() - started > self.time_limit + KILL_GRACE
@@ -200,11 +210,14 @@ class Runner:
                     proc.terminate()
                 if not proc.is_alive() or timed_out:
                     self._active.pop(rid, None)  # first, so a failing _finish never leaves the run "active"
-                    try:
-                        proc.join(timeout=5)
-                        self._finish(rid, proc, timed_out)
-                    except Exception as e:  # noqa: BLE001 - e.g. a full disk in save_result, an unreadable result
-                        log.exception("finishing run %s failed", rid)
-                        self._fail(rid, f"could not store the result: {type(e).__name__}: {e}")
+                    finished.append((rid, proc, timed_out))
             while self._queue and len(self._active) < self.max_active:
                 self._start_next()
+        for rid, proc, timed_out in finished:
+            try:
+                proc.join(timeout=5)
+                self._finish(rid, proc, timed_out)
+            except Exception as e:  # noqa: BLE001 - e.g. a full disk in save_result, an unreadable result
+                log.exception("finishing run %s failed", rid)
+                self._fail(rid, f"could not store the result: {type(e).__name__}: {e}")
+            self._after_finish(rid)

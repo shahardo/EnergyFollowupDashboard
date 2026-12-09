@@ -137,3 +137,36 @@ def test_a_runner_that_was_never_started_stays_stopped(tmp_path):
     _store, runner = make_runner(tmp_path)
     runner.submit({"runMode": "free"})
     assert not runner._thread.is_alive()
+
+
+def test_a_blocking_on_finish_does_not_block_the_queue_calls(tmp_path):
+    import threading
+
+    store, runner = make_runner(tmp_path)
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_on_finish(_rid):
+        entered.set()
+        assert release.wait(5)
+
+    runner.on_finish = slow_on_finish
+    a = runner.submit({"runMode": "free"})
+    runner._tick()  # starts the run (its fake child has already ended); the next tick finishes it
+    ticker = threading.Thread(target=runner._tick, daemon=True)
+    ticker.start()
+    assert entered.wait(5)  # the tick is now inside on_finish
+    done = []
+
+    def other_calls():
+        b = runner.submit({"runMode": "free"})
+        done.append(runner.queue_position(b["id"]))
+        done.append(runner.cancel(b["id"]))
+
+    t = threading.Thread(target=other_calls, daemon=True)
+    t.start()
+    t.join(5)
+    assert not t.is_alive(), "submit / queue_position / cancel waited for on_finish"
+    assert done == [0, True]
+    release.set()
+    ticker.join(5)
+    assert store.get_run(a["id"])["status"] == "done"

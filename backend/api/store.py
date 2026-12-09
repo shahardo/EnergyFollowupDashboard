@@ -134,7 +134,10 @@ class HubSync:
         self._dirty = False
         #: Files deleted locally (paths relative to the folder) that still have to be deleted from the bucket.
         self._deleted: set[str] = set()
+        #: Guards `_dirty` and `_deleted` only; never held across a network call.
         self._lock = threading.Lock()
+        #: Serialises flushers (a periodic push, a run's push and the shutdown push); held across the network calls.
+        self._flush_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -154,14 +157,17 @@ class HubSync:
 
     def flush(self, message: str = "sync") -> bool:
         """Pushes now, if anything changed (deletions first). Returns True if pushed."""
-        with self._lock:
-            if not self._dirty:
-                return False
-            self._dirty = False
+        with self._flush_lock:
+            with self._lock:  # a snapshot: `mark_*` calls arriving during the network calls wait for the next push
+                if not self._dirty:
+                    return False
+                self._dirty = False
+                pending = sorted(self._deleted)
             try:
-                if self._deleted:
-                    self.client.delete(self.bucket, sorted(self._deleted))
-                    self._deleted.clear()
+                if pending:
+                    self.client.delete(self.bucket, pending)
+                    with self._lock:
+                        self._deleted.difference_update(pending)
                 self.client.upload(self.bucket, self.folder, message)
                 return True
             except Exception:  # noqa: BLE001 - a failed push is retried on the next round
