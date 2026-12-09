@@ -666,7 +666,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
 - In RTL, the left arrow key increases a slider value (min is on the right).
 - Zustand selectors must return stable values (state fields or store actions). A selector that
   builds a new function or object each call causes an infinite render loop (React error #185).
-- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app.
+- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app. Store writes are debounced per key (`debouncedWriter.ts`, 200 ms trailing; `getItem` sees a pending value) and flushed on `visibilitychange` (hidden) and `pagehide`, so a slider drag writes once, not on every tick (about 300 KB of JSON each); `safeSetItem` (the `/backup` copy) writes at once.
   Persisted state is re-validated with Zod on load and **repaired, not replaced**: a source / sector / field / task that fails the schema takes its value from the baseline (`store/persistRecovery.ts`), a copy of the saved blob is kept under `<key>/backup`, and one notification says so. Edits that would not load again (an operating life below 1, an efficiency of 0) are clamped by `sanitizeSourcePatch` and the gear's limits (`ECONOMICS_LIMITS`).
 - File handles (Chrome/Edge "Save" to the same file) are kept in memory in `scenarioFiles.ts`,
   never persisted.

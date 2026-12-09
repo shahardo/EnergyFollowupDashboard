@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { NumberInput, Stack, Text } from '@mantine/core';
 import { supplyPresets } from '../../data/baseline';
 import { planParamsOf } from '../../data/scenarioPlan';
@@ -38,8 +39,8 @@ export function FuelRows({ gear }: Props) {
   const { plan } = useModeSupply();
   const t = he.scenarioPlan;
   const c = he.plan.carriers;
-  const params = planParamsOf(scenario);
-  const presetParams = planParamsOf(supplyPresets[demandPreset][active]);
+  const params = useMemo(() => planParamsOf(scenario), [scenario]);
+  const presetParams = useMemo(() => planParamsOf(supplyPresets[demandPreset][active]), [demandPreset, active]);
   const spacer = <DisclosureHandle opened={false} onToggle={() => {}} label="" expandable={false} />;
   const twh = (key: string) => toTWh(plan.fuels.find((p) => p.source === key && p.year === horizonYear)?.energy ?? 0);
 

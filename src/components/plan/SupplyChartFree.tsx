@@ -47,7 +47,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
   const factors = useMemo(() => factorsOf(scenario.sources), [scenario.sources]);
   const valueOf = useMemo(() => supplyValue(units, factors, energyUnit), [units, factors, energyUnit]);
   const demand = useDemandStore((s) => s.scenario);
-  const planParams = planParamsOf(scenario);
+  const planParams = useMemo(() => planParamsOf(scenario), [scenario]);
   const nePoints = useNonElectric();
   const storedPlan = usePlanSupply();
   // In toe and emissions modes: the non-electric demand (shown in the demand chart) is supplied by the clean-fuel, hydrogen

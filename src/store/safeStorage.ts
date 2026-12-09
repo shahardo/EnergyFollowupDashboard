@@ -1,22 +1,26 @@
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
+import { createDebouncedWriter } from './debouncedWriter';
+
+/** The wait before a changed store is written: a slider drag changes the store many times a second. */
+export const WRITE_DELAY_MS = 200;
 
 /** localStorage שלא זורק שגיאה: אם הגישה נכשלת (מצב פרטי, אחסון חסום), האפליקציה ממשיכה לעבוד בלי שמירה. */
-const safe: StateStorage = {
-  getItem: (k) => {
+const raw = {
+  getItem: (k: string): string | null => {
     try {
       return localStorage.getItem(k);
     } catch {
       return null;
     }
   },
-  setItem: (k, v) => {
+  setItem: (k: string, v: string) => {
     try {
       localStorage.setItem(k, v);
     } catch {
       /* מתעלמים */
     }
   },
-  removeItem: (k) => {
+  removeItem: (k: string) => {
     try {
       localStorage.removeItem(k);
     } catch {
@@ -25,15 +29,39 @@ const safe: StateStorage = {
   },
 };
 
+/** Store writes wait 200 ms and merge (each change is 100+ KB of JSON); a hidden or closing page flushes them. */
+const writer = createDebouncedWriter(raw.setItem, WRITE_DELAY_MS);
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') writer.flush();
+  });
+  window.addEventListener('pagehide', () => writer.flush());
+}
+
+const safe: StateStorage = {
+  getItem: (k) => writer.get(k) ?? raw.getItem(k),
+  setItem: (k, v) => writer.set(k, v),
+  removeItem: (k) => {
+    writer.remove(k);
+    raw.removeItem(k);
+  },
+};
+
 /** Writes one value through the safe storage (a failure is ignored). */
 export function safeSetItem(k: string, v: string): void {
-  void safe.setItem(k, v);
+  writer.remove(k);
+  raw.setItem(k, v);
 }
 
 /** אחסון JSON לחנויות Zustand, מעל localStorage הבטוח. */
 /** Removes one value through the safe storage (a failure is ignored). */
 export function safeRemoveItem(k: string): void {
   void safe.removeItem(k);
+}
+
+/** Writes every pending store change now (also done when the page is hidden or closed). */
+export function flushStorage(): void {
+  writer.flush();
 }
 
 export const safeJSONStorage = createJSONStorage(() => safe);
