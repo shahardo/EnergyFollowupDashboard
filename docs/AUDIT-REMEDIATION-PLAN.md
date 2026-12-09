@@ -465,5 +465,5 @@ Audit items judged **OK, no work needed**: no hardcoded secrets or URLs, no `inn
 ## 9. Status tracker (update as each package merges)
 
 - [x] WP-1 · [x] WP-2 · [x] WP-3 · [x] WP-4  (Phase A, critical; a `SourceRule.start` may be 0 for `residual` rules, so it is bounded 0..2100 while every other year is 2000..2100)
-- [x] WP-5 (the live provider change and the narrowed roles are manual steps in SETUP.md; `roles/run.admin` stays, see there) · [ ] WP-6 · [ ] WP-7 · [ ] WP-8 · [ ] WP-9 · [ ] WP-10 · [ ] WP-11 · [ ] WP-12 · [ ] WP-13 · [ ] WP-14 · [ ] WP-15 · [ ] WP-16 · [ ] WP-17  (Phase B, major)
+- [x] WP-5 (the live provider change and the narrowed roles are manual steps in SETUP.md; `roles/run.admin` stays, see there) · [x] WP-6 · [ ] WP-7 · [ ] WP-8 · [ ] WP-9 · [ ] WP-10 · [ ] WP-11 · [ ] WP-12 · [ ] WP-13 · [ ] WP-14 · [ ] WP-15 · [ ] WP-16 · [ ] WP-17  (Phase B, major)
 - [ ] WP-18 · [ ] WP-19 · [ ] WP-20 · [ ] WP-21 · [ ] WP-22 · [ ] WP-23 · [ ] WP-24 · [ ] WP-25 · [ ] WP-26 · [ ] WP-27 · [ ] WP-28  (Phase C, minor)

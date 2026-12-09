@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import re
+import sys
 import tempfile
 import threading
 import uuid
@@ -37,6 +38,31 @@ RUN_SUFFIXES = (".json", ".result.json", ".log", ".params.json", ".result.tmp.js
 CORRUPT_SUFFIX = ".corrupt"
 #: The longest run name.
 RUN_NAME_MAX = 80
+
+
+#: The longest `error` a run reports (one line; the full traceback is in the run's log).
+ERROR_MAX = 200
+APP_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _path_markers(extra: tuple[tuple[str, str], ...] | list[tuple[str, str]] = ()) -> list[tuple[str, str]]:
+    """The absolute paths that must not reach a reader, longest first (so `<root>/.venv` wins over `<root>`)."""
+    found = [(str(APP_ROOT), "<app>"), (sys.prefix, "<python>"), (sys.base_prefix, "<python>")]
+    found += [(str(Path.home()), "<home>"), (tempfile.gettempdir(), "<tmp>"), *extra]
+    return sorted({(p, m) for p, m in found if len(p) > 4}, key=lambda pm: len(pm[0]), reverse=True)
+
+
+def redact_paths(text: str, extra: tuple[tuple[str, str], ...] | list[tuple[str, str]] = ()) -> str:
+    """Replaces the server's absolute paths (app, Python, home, temp, `extra`) with short markers like `<app>`."""
+    for path, marker in _path_markers(extra):
+        text = text.replace(path, marker).replace(path.replace("/", "\\"), marker)
+    return text
+
+
+def short_error(message: str) -> str:
+    """A run's error as shown to readers: the first line, paths redacted, at most ERROR_MAX characters."""
+    line = next((ln.strip() for ln in (message or "").splitlines() if ln.strip()), "")
+    return redact_paths(line)[:ERROR_MAX] or "failed"
 
 
 def new_id() -> str:
@@ -195,6 +221,10 @@ class Store:
                 log.exception("could not quarantine %s", path)
             return None
 
+    def redact(self, text: str) -> str:
+        """`redact_paths` that also hides this store's own folder."""
+        return redact_paths(text, [(str(self.folder), "<state>"), (str(self.folder.resolve()), "<state>")])
+
     # ── תרחישים ──
     def save_scenario(self, envelope: dict, scenario_id: str | None = None) -> dict:
         """שומר מעטפת של קובץ (demand / supply / projects) ומחזיר את ה-meta שלה."""
@@ -316,7 +346,8 @@ class Store:
         p = self.run_path(rid, ".log")
         if not valid_id(rid) or not p.exists():
             return ""
-        return "\n".join(p.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
+        text = "\n".join(p.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
+        return self.redact(text)
 
     def read_log(self, rid: str, offset: int = 0) -> tuple[str, int]:
         """הפלט של הפותר מהבית offset (עד LOG_CHUNK בתים), בלי קודי צבע של הטרמינל; והמיקום הבא."""
@@ -329,7 +360,7 @@ class Store:
         # לא חותכים תו UTF-8 באמצע: מה שלא הושלם יגיע בקריאה הבאה
         text = data.decode("utf-8", errors="ignore")
         used = len(text.encode("utf-8"))
-        return ANSI.sub("", text), max(0, offset) + used
+        return self.redact(ANSI.sub("", text)), max(0, offset) + used
 
     def save_params(self, rid: str, params: dict) -> None:
         """פרמטרי המודל של הרצה (מה שהפותר קיבל)."""

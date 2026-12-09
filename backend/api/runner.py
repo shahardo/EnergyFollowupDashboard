@@ -16,7 +16,7 @@ import traceback
 from collections import deque
 from pathlib import Path
 
-from .store import Store, now_iso
+from .store import Store, now_iso, short_error
 
 log = logging.getLogger("energy.runner")
 
@@ -60,7 +60,8 @@ def _child(request: dict, log_path: str, result_path: str, time_limit: float) ->
             sys.stderr.write(tb)
         except OSError:
             pass
-        result = {"status": "failed", "error": f"{type(e).__name__}: {e}\n{tb}"}
+        # One short line: the traceback is in the log (written above), not in a field that unauthenticated readers get.
+        result = {"status": "failed", "error": short_error(f"{type(e).__name__}: {e}")}
     tmp = result_path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(result, f)
@@ -171,8 +172,8 @@ class Runner:
                 self.store.save_result(rid, result)
                 self.store.update_run(rid, status="done", seconds=result.get("seconds"), finishedAt=now_iso())
             else:
-                err = result.get("error") or f"solver: {result.get('termination')}"
-                self.store.update_run(rid, status="failed", error=err, finishedAt=now_iso())
+                err = short_error(result.get("error") or f"solver: {result.get('termination')}")
+                self.store.update_run(rid, status="failed", error=self.store.redact(err), finishedAt=now_iso())
         else:
             self.store.update_run(
                 rid, status="failed", error=f"solver process exited ({proc.exitcode})", finishedAt=now_iso()
