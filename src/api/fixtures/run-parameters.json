@@ -1,0 +1,254 @@
+{
+ "units": {
+  "energy": "PJ",
+  "power": "GW",
+  "capex": "$/kW",
+  "variable": "$/GJ",
+  "emission": "Mt/PJ"
+ },
+ "system": {
+  "modelId": "israel_medium_declared_follow",
+  "runMode": "follow",
+  "region": "ISRAEL",
+  "years": [
+   2025,
+   2026,
+   2027
+  ],
+  "timeslices": {
+   "SUMMER_DAY": 0.2,
+   "SUMMER_NIGHT": 0.15,
+   "WINTER_DAY": 0.15,
+   "WINTER_NIGHT": 0.15,
+   "INTERMEDIATE_DAY": 0.2,
+   "INTERMEDIATE_NIGHT": 0.15
+  },
+  "discountRate": 0.05,
+  "reserveMargin": 1.45,
+  "carbonPrice": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "technologies": 62,
+  "commodities": 27
+ },
+ "demand": [
+  {
+   "commodity": "ElecAgriculture",
+   "sector": "agri",
+   "label": "חקלאות",
+   "values": [
+    7.451517995368584,
+    7.378829821548087,
+    7.544566077054558
+   ]
+  },
+  {
+   "commodity": "ElecCommercial",
+   "sector": "commercial",
+   "label": "מסחרי ושירותים",
+   "values": [
+    61.93441557564883,
+    61.02360557261311,
+    62.08228844666213
+   ]
+  },
+  {
+   "commodity": "ElecDataCentres",
+   "sector": "ai",
+   "label": "AI ודאטה-סנטרים",
+   "values": [
+    7.2,
+    9.092040979222748,
+    11.719387146832117
+   ]
+  }
+ ],
+ "technologies": [
+  {
+   "id": "PWR_gas",
+   "group": "supply",
+   "source": "gas",
+   "label": "גז טבעי",
+   "inputs": {
+    "NaturalGas": 2.0
+   },
+   "outputs": [
+    "Electricity"
+   ],
+   "capex": 1000.0,
+   "opexFixed": 25.0,
+   "opexVariable": 0.8333333333333334,
+   "operatingLife": 30,
+   "capacityFactor": 0.9,
+   "reserveCredit": 0.95,
+   "residualCapacity": 11.45,
+   "capacityMax": {
+    "min": 11.45,
+    "max": 11.45
+   },
+   "capacityMin": {
+    "min": 6.88,
+    "max": 14.69
+   },
+   "activityMin": null,
+   "activityMax": null,
+   "firstBuildYear": 2026,
+   "buildMax": {
+    "min": 1.5,
+    "max": 1.5
+   },
+   "emission": 0.1361111111111111
+  },
+  {
+   "id": "PWR_lng",
+   "group": "supply",
+   "source": "lng",
+   "label": "יבוא LNG",
+   "inputs": {
+    "LNG": 2.0
+   },
+   "outputs": [
+    "Electricity"
+   ],
+   "capex": 1000.0,
+   "opexFixed": 25.0,
+   "opexVariable": 0.8333333333333334,
+   "operatingLife": 30,
+   "capacityFactor": 0.9,
+   "reserveCredit": 0.9,
+   "residualCapacity": 0.0,
+   "capacityMax": {
+    "min": 0.0,
+    "max": 0.0
+   },
+   "capacityMin": null,
+   "activityMin": null,
+   "activityMax": null,
+   "firstBuildYear": null,
+   "buildMax": null,
+   "emission": 0.15277777777777776
+  },
+  {
+   "id": "PWR_gasCcs",
+   "group": "supply",
+   "source": "gasCcs",
+   "label": "גז עם לכידת פחמן (CCS)",
+   "inputs": {
+    "NaturalGas": 2.380952380952381
+   },
+   "outputs": [
+    "Electricity"
+   ],
+   "capex": 2200.0,
+   "opexFixed": 60.0,
+   "opexVariable": 1.6666666666666667,
+   "operatingLife": 30,
+   "capacityFactor": 0.9,
+   "reserveCredit": 0.9,
+   "residualCapacity": 0.0,
+   "capacityMax": {
+    "min": 0.0,
+    "max": 0.0
+   },
+   "capacityMin": null,
+   "activityMin": null,
+   "activityMax": null,
+   "firstBuildYear": null,
+   "buildMax": null,
+   "emission": 0.04722222222222222
+  },
+  {
+   "id": "PWR_coal",
+   "group": "supply",
+   "source": "coal",
+   "label": "פחם",
+   "inputs": {
+    "Coal": 2.6315789473684212
+   },
+   "outputs": [
+    "Electricity"
+   ],
+   "capex": 2000.0,
+   "opexFixed": 40.0,
+   "opexVariable": 1.388888888888889,
+   "operatingLife": 40,
+   "capacityFactor": 0.9,
+   "reserveCredit": 0.9,
+   "residualCapacity": 4.8,
+   "capacityMax": {
+    "min": 4.8,
+    "max": 4.8
+   },
+   "capacityMin": {
+    "min": 0.0,
+    "max": 4.8
+   },
+   "activityMin": null,
+   "activityMax": null,
+   "firstBuildYear": 2026,
+   "buildMax": null,
+   "emission": 0.2277777777777778
+  },
+  {
+   "id": "PWR_solar",
+   "group": "supply",
+   "source": "solar",
+   "label": "PV שדות",
+   "inputs": {},
+   "outputs": [
+    "Electricity"
+   ],
+   "capex": 600.0,
+   "opexFixed": 12.0,
+   "opexVariable": null,
+   "operatingLife": 25,
+   "capacityFactor": 0.19,
+   "reserveCredit": 0.05,
+   "residualCapacity": 6.0,
+   "capacityMax": {
+    "min": 7.0,
+    "max": 7.0
+   },
+   "capacityMin": {
+    "min": 6.0,
+    "max": 31.0
+   },
+   "activityMin": null,
+   "activityMax": null,
+   "firstBuildYear": 2026,
+   "buildMax": {
+    "min": 1.2,
+    "max": 1.2
+   },
+   "emission": 0.013333333333333334
+  }
+ ],
+ "fuels": [
+  {
+   "commodity": "NaturalGas",
+   "source": "gas",
+   "label": "גז טבעי",
+   "price": 5.7,
+   "priceEnd": null,
+   "earliestYear": null
+  },
+  {
+   "commodity": "LNG",
+   "source": "lng",
+   "label": "יבוא LNG",
+   "price": 9.5,
+   "priceEnd": null,
+   "earliestYear": 2030
+  },
+  {
+   "commodity": "Coal",
+   "source": "coal",
+   "label": "פחם",
+   "price": 4.2,
+   "priceEnd": null,
+   "earliestYear": null
+  }
+ ]
+}

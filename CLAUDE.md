@@ -192,6 +192,9 @@ src/
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin; the read calls
                          take `{ signal }` (an abort by the caller is an `AbortError`, `isAbortError`; a timeout is an `ApiError`)
+  api/schemas.ts         Zod schemas of every server answer (Health, Run, RunResult, RunLog, RunParameters, ScenarioMeta, AutoAdjustResult); the client parses each response with its
+                         schema (a mismatch is an `ApiError` 502 naming the bad field) and the client's types are `z.infer` of them; `api/fixtures/` has a real run result and parameters
+                         (trimmed, captured from a backend solve) that the schema tests parse; AutoFillPanel falls back to the browser's auto-adjust when the server's answer is invalid
   pages/optimize/        latestOnly (the "newest request wins" guard: `begin()` aborts the previous request, `cancel()` on unmount), useRunPolling (polls the run on
                          display: one request at a time, aborted when the run changes or the page unmounts); OptimizePage's show / open / history Select go through
                          one `latestOnly`, and the submit watch and request end with the page

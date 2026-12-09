@@ -2,7 +2,7 @@ import { he } from '../i18n/he';
 
 /** The runs list as table rows (header first): id, name, created, mode, status, seconds. `names` are the (staged) names. */
 export function runsTable(
-  runs: { id: string; createdAt: string; seconds?: number }[],
+  runs: { id: string; createdAt: string; seconds?: number | null }[],
   names: Record<string, string>,
   mode: (id: string) => string,
   status: (id: string) => string,
@@ -16,7 +16,7 @@ export function runsTable(
       new Date(r.createdAt).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }),
       mode(r.id),
       status(r.id),
-      r.seconds === undefined ? '' : Math.round(r.seconds),
+      r.seconds == null ? '' : Math.round(r.seconds),
     ]),
   ];
 }

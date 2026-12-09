@@ -127,7 +127,13 @@ export function OptimizePage() {
       setLogOpen(active(r) || r.status === 'failed');
       setResult(null);
       if (r.status !== 'done') return;
-      const loaded = await api.getResult(r.id, { signal: req.signal }).catch(() => null);
+      const loaded = await api.getResult(r.id, { signal: req.signal }).catch((e: unknown) => {
+        // A result that does not match the schema is reported (not drawn); a missing one (404) just shows "no result".
+        if (e instanceof ApiError && e.status !== 404) {
+          notifications.show({ color: 'red', message: `${he.server.error} (${e.message})` });
+        }
+        return null;
+      });
       if (req.isLatest()) setResult(loaded);
     },
     [display],

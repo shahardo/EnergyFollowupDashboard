@@ -19,7 +19,7 @@ afterEach(() => {
 
 describe('client abort handling', () => {
   it('a normal call returns the parsed body', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'r1', status: 'done' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'r1', status: 'done', createdAt: '2026-01-01T00:00:00Z' }), { status: 200 })));
     expect(await api.getRun('r1')).toMatchObject({ id: 'r1' });
   });
 
