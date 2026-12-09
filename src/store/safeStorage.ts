@@ -31,4 +31,9 @@ export function safeSetItem(k: string, v: string): void {
 }
 
 /** אחסון JSON לחנויות Zustand, מעל localStorage הבטוח. */
+/** Removes one value through the safe storage (a failure is ignored). */
+export function safeRemoveItem(k: string): void {
+  void safe.removeItem(k);
+}
+
 export const safeJSONStorage = createJSONStorage(() => safe);

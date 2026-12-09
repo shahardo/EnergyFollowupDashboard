@@ -1,7 +1,8 @@
 import { AppShell, Container, Overlay, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { ExportDialog } from './components/layout/ExportDialog';
 import { TopBar } from './components/layout/TopBar';
 import topBarClasses from './components/layout/TopBar.module.css';
@@ -76,6 +77,7 @@ function useFileDrop() {
 
 /** מסגרת האפליקציה: הסרגל העליון, הדפים לפי הנתיב, חלון הייצוא ושכבת הגרירה. */
 function Shell() {
+  const { pathname } = useLocation();
   const dragging = useFileDrop();
   // השרת אופציונלי: בודקים פעם אחת אם הוא זמין (מוסיף את טאב האופטימיזציה ואת השמירה בשרת).
   const apiStatus = useApiStore((s) => s.status);
@@ -96,6 +98,7 @@ function Shell() {
       <AppShell.Main pt="md" className={topBarClasses.page}>
         <span className={topBarClasses.build}>{he.topBar.build(__APP_VERSION__, __BUILD_DATE__, __BUILD_TIME__)}</span>
         <Container size="xl" px={0}>
+          <ErrorBoundary resetKey={pathname}>
           <Routes>
             <Route path="/plan" element={<PlanPage />} />
             {/* הכתובות הישנות של מסכי הביקוש וההיצע מפנות לדף התכנון המשולב */}
@@ -111,6 +114,7 @@ function Shell() {
             {optimizeRoute && <Route path="/optimize" element={<OptimizePage />} />}
             <Route path="*" element={<Navigate to="/plan" replace />} />
           </Routes>
+          </ErrorBoundary>
         </Container>
       </AppShell.Main>
       <ExportDialog />

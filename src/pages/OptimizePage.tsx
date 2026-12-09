@@ -32,6 +32,7 @@ import { StackedAreaChart } from '../components/charts/StackedAreaChart';
 import { sourceCategoryGroups } from '../components/plan/supplyGroups';
 import { sectorOfCommodity, topSectorOf } from '../data/catalog';
 import { groupTotal, type SeriesGroup } from '../model/groups';
+import { ErrorBoundary } from '../components/layout/ErrorBoundary';
 import { KpiCard } from '../components/layout/KpiCard';
 import { he } from '../i18n/he';
 import { toCsv } from '../io/csvExport';
@@ -450,7 +451,8 @@ export function OptimizePage() {
       </Paper>
 
       {result ? (
-        <>
+        // a render error in one run's charts must not remove the controls, history and log above
+        <ErrorBoundary compact resetKey={run?.id}>
           <SimpleGrid cols={{ base: 1, sm: result.carbonCharge ? 4 : 3 }} spacing="sm">
             <KpiCard
               label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
@@ -559,7 +561,7 @@ export function OptimizePage() {
               <GroupToggles groups={emissionsGroups} />
             </ChartCard>
           </SimpleGrid>
-        </>
+        </ErrorBoundary>
       ) : (
         !active(run) && (
           <Text c="dimmed" size="sm">
