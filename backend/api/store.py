@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import codecs
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -180,7 +182,7 @@ class GcsClient:
             try:
                 bkt.blob(name).delete()
             except NotFound:
-                pass
+                pass  # intentional: already gone is the state we want
 
 
 class HubSync:
@@ -244,10 +246,13 @@ class HubSync:
 
     def stop(self) -> None:
         """עוצר את הרקע ודוחף את מה שנשאר."""
+        t0 = time.monotonic()
         self._stop.set()
         if self._thread:
-            self._thread.join(timeout=5)
+            self._thread.join(timeout=3)
         self.flush("shutdown sync")
+        # Cloud Run gives the whole shutdown about 10 s (runner stop + this): the time is logged so it can be watched.
+        log.info("shutdown sync took %.1f s", time.monotonic() - t0)
 
 
 class Store:
@@ -496,13 +501,16 @@ class Store:
         p = self.run_path(rid, ".log")
         if not valid_id(rid) or not p.exists():
             return "", 0
+        start = max(0, offset)
         with p.open("rb") as f:
-            f.seek(max(0, offset))
+            f.seek(start)
             data = f.read(LOG_CHUNK)
-        # לא חותכים תו UTF-8 באמצע: מה שלא הושלם יגיע בקריאה הבאה
-        text = data.decode("utf-8", errors="ignore")
-        used = len(text.encode("utf-8"))
-        return self.redact(ANSI.sub("", text)), max(0, offset) + used
+        # An incremental decoder holds back a multi-byte character cut by the chunk end (it arrives in the next
+        # read); bytes that are not UTF-8 at all become U+FFFD. The next offset counts the bytes really consumed.
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        text = decoder.decode(data, final=False)
+        pending = len(decoder.getstate()[0])
+        return self.redact(ANSI.sub("", text)), start + len(data) - pending
 
     def save_params(self, rid: str, params: dict) -> None:
         """פרמטרי המודל של הרצה (מה שהפותר קיבל)."""

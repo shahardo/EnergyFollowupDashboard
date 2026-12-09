@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -95,6 +96,7 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
     docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if is_hosted(settings) else {}
     app = FastAPI(title="Energy dashboard API", version=VERSION, lifespan=lifespan, **docs)
     app.state.settings = settings
+    app.state.waiters = threading.BoundedSemaphore(settings.max_waiting_requests)
     app.add_middleware(BodyLimit, max_bytes=settings.max_body_bytes)  # added first, so CORS wraps its 413
     app.add_middleware(
         CORSMiddleware,

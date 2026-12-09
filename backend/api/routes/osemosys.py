@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import threading
 import time
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -49,9 +52,11 @@ class RenameRequest(schema.Strict):
     name: str | None = None
 
 
-@router.get("/model")
-def model_info() -> dict:
-    """המודל שנבנה מהנתונים של הדשבורד (בתרחיש הבינוני / מדיניות מוצהרת): שנים, פרקי זמן, סחורות, טכנולוגיות."""
+@lru_cache
+def _model_info() -> dict:
+    """The model description, built once per process: the dashboard's data does not change while the server runs, and
+    building the model costs seconds, so an unauthenticated route that rebuilt it per request was a cheap way to
+    keep the CPU busy."""
     m = build_model_dict(demand_preset("medium"), supply_preset("medium", "declared"))
     return {
         "source": "dashboard data (src/data: scenarios, catalog.json, energySystem.json)",
@@ -63,6 +68,12 @@ def model_info() -> dict:
         "sectors": catalog()["sectors"],
         "sources": catalog()["sources"],
     }
+
+
+@router.get("/model")
+def model_info() -> dict:
+    """המודל שנבנה מהנתונים של הדשבורד (בתרחיש הבינוני / מדיניות מוצהרת): שנים, פרקי זמן, סחורות, טכנולוגיות."""
+    return copy.deepcopy(_model_info())  # a copy: nobody gets to edit the cached one
 
 
 def _view(request: Request, run: dict) -> dict:
@@ -84,25 +95,34 @@ def submit(r: RunRequest, request: Request) -> dict:
     overrides = schema.dump(r.system) if r.system else {}
     if overrides:
         payload["system"] = overrides  # stored with the run, so the parameters and a rerun see it
-    params = parameters(payload["demand"], payload["supply"], r.runMode, overrides or None)
     try:
-        run = request.app.state.runner.submit(payload, r.name)
+        params = parameters(payload["demand"], payload["supply"], r.runMode, overrides or None)
+    except (KeyError, TypeError, ValueError, AttributeError, ArithmeticError) as e:  # the request, not the server
+        raise HTTPException(422, f"the scenarios cannot be turned into a model: {type(e).__name__}: {e}") from e
+    try:
+        # the parameters the solver gets are saved with the run (before it can start), to see later what it ran on
+        run = request.app.state.runner.submit(payload, r.name, params)
     except QueueFull as e:
         raise HTTPException(status_code=429, detail="queue is full: wait for a run to finish") from e
-    # הפרמטרים שהפותר מקבל נשמרים עם ההרצה, כך שאפשר לראות אחר כך על מה היא רצה
-    request.app.state.store.save_params(run["id"], params)
     if warnings := request_warnings(payload["demand"], payload["supply"]):
         run = request.app.state.store.update_run(run["id"], warnings=warnings) or run  # shown with the run
     settings = request.app.state.settings
-    if settings.run_in_request:
-        # מחכים כאן (הפונקציה רצה ב-thread pool) כדי שהבקשה תישאר פתוחה עד הסוף
-        deadline = time.monotonic() + settings.run_time_limit + KILL_GRACE
-        while time.monotonic() < deadline:
-            current = request.app.state.store.get_run(run["id"])
-            if current and current["status"] not in ("queued", "running"):
-                run = current
-                break
-            time.sleep(WAIT_POLL)
+    waiters: threading.BoundedSemaphore = request.app.state.waiters
+    if settings.run_in_request and waiters.acquire(blocking=False):
+        # Wait here (this function runs in the thread pool) so the request stays open until the run ends: Cloud Run
+        # throttles the CPU without an open request. At most `max_waiting_requests` threads wait at once; the next
+        # submit is answered at once as queued (the page polls it). The wait ends at the run's own deadline: its time
+        # limit plus the kill grace; a run still going then is returned as it is.
+        try:
+            deadline = time.monotonic() + settings.run_time_limit + KILL_GRACE
+            while time.monotonic() < deadline:
+                current = request.app.state.store.get_run(run["id"])
+                if current and current["status"] not in ("queued", "running"):
+                    run = current
+                    break
+                time.sleep(WAIT_POLL)
+        finally:
+            waiters.release()
     return _view(request, run)
 
 

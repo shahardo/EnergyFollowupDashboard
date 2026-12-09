@@ -49,6 +49,8 @@ class Settings:
     max_queued_runs: int = field(default_factory=lambda: _env("MAX_QUEUED_RUNS", int, 20))
     #: How many finished runs are kept; older ones are deleted (named runs younger than 30 days survive).
     run_keep: int = field(default_factory=lambda: _env("RUN_KEEP", int, 200))
+    #: With `RUN_IN_REQUEST`: how many submit requests may wait for their run at once (each holds a pool thread).
+    max_waiting_requests: int = field(default_factory=lambda: _env("MAX_WAITING_REQUESTS", int, 8))
     #: The largest request body (by Content-Length) the server reads; bigger ones get 413.
     max_body_bytes: int = field(default_factory=lambda: _env("MAX_BODY_BYTES", int, 5 * 1024 * 1024))
     #: בקשת ההרצה מחכה עד שההרצה מסתיימת (Cloud Run: בלי בקשה פתוחה ה-CPU מואט, וההרצה ברקע הייתה נתקעת).
@@ -83,6 +85,7 @@ def check_settings(settings: Settings) -> None:
         ("SYNC_EVERY", settings.sync_every, 1, 86_400),
         ("MAX_ACTIVE_RUNS", settings.max_active_runs, 1, 16),
         ("RUN_TIME_LIMIT", settings.run_time_limit, 1, 86_400),
+        ("MAX_WAITING_REQUESTS", settings.max_waiting_requests, 1, 30),
         ("MAX_QUEUED_RUNS", settings.max_queued_runs, 1, 1000),
         ("RUN_KEEP", settings.run_keep, 1, 100_000),
         ("MAX_BODY_BYTES", settings.max_body_bytes, 1024, 1024**3),

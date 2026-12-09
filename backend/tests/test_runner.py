@@ -197,3 +197,92 @@ def test_a_finished_run_prunes_the_old_ones_before_on_finish(tmp_path):
     assert len(seen) == 4
     assert seen[-1] == 2  # the push that follows the last run already sees the pruned state
     assert [r["id"] for r in store.list_runs(10)] == ids[::-1][:2]
+
+
+# ── WP-19: stopping children, cancel, shutdown, params ──
+class StubbornProc(FakeProc):
+    """A child that ignores terminate() and dies only on kill()."""
+
+    def __init__(self):
+        super().__init__()
+        self.alive, self.terminated, self.killed, self.pid = True, 0, 0, 4242
+
+    def is_alive(self):
+        return self.alive
+
+    def terminate(self):
+        self.terminated += 1
+
+    def kill(self):
+        self.killed += 1
+        self.alive = False
+
+
+def test_stop_process_kills_a_child_that_ignores_terminate():
+    from api.runner import stop_process
+
+    proc = StubbornProc()
+    stop_process(proc, grace=0)
+    assert proc.terminated == 1 and proc.killed == 1 and not proc.alive
+
+
+def test_cancelling_a_running_run_kills_it_cleans_up_and_calls_on_finish(tmp_path):
+    store, runner = make_runner(tmp_path)
+    finished: list[str] = []
+    runner.on_finish = finished.append
+    run = runner.submit({"runMode": "free"})
+    proc = StubbornProc()
+    runner._queue.clear()
+    runner._active[run["id"]] = (proc, 0.0)
+    store.update_run(run["id"], status="running")
+    tmp = store.run_path(run["id"], ".result.tmp.json")
+    tmp.write_text("{}")
+    assert runner.cancel(run["id"]) is True
+    assert proc.killed == 1
+    assert not tmp.exists()
+    assert store.get_run(run["id"])["status"] == "cancelled"
+    assert finished == []  # the request does not wait for the push ...
+    runner._tick()
+    assert finished == [run["id"]]  # ... the loop thread does it
+
+
+def test_stop_marks_queued_runs_failed_too(tmp_path):
+    store, runner = make_runner(tmp_path)
+    queued = runner.submit({"runMode": "free"})
+    running = runner.submit({"runMode": "free"})
+    runner._queue.remove(running["id"])
+    runner._active[running["id"]] = (StubbornProc(), 0.0)
+    runner.stop()
+    for rid in (queued["id"], running["id"]):
+        run = store.get_run(rid)
+        assert run["status"] == "failed" and "server stopped" in run["error"]
+    assert not runner._queue and not runner._active
+
+
+def test_params_are_saved_before_the_run_is_queued(tmp_path):
+    store, runner = make_runner(tmp_path)
+    run = runner.submit({"runMode": "free"}, None, {"system": {"x": 1}})
+    assert store.get_params(run["id"]) == {"system": {"x": 1}}  # no tick has run yet
+
+
+def test_fail_interrupted_covers_every_run_file(tmp_path):
+    store = Store(tmp_path)
+    ids = [store.create_run({"runMode": "free"})["id"] for _ in range(25)]
+    assert len(store.list_runs(limit=5)) == 5
+    assert store.fail_interrupted() == 25
+    assert all(store.get_run(i)["status"] == "failed" for i in ids)
+
+
+# ── the log is read by bytes ──
+def test_read_log_follows_bytes_and_never_splits_a_character(tmp_path):
+    store = Store(tmp_path)
+    p = store.run_path("r1", ".log")
+    p.write_bytes("שלום".encode() + b"\xff\xfe!" + "é".encode()[:1])  # Hebrew, two invalid bytes, half of an é
+    text, nxt = store.read_log("r1", 0)
+    assert text == "שלום��!"  # the invalid bytes are replaced, the half character waits
+    assert nxt == len("שלום".encode()) + 3
+    with p.open("ab") as f:
+        f.write("é".encode()[1:] + b"\n")
+    text, nxt2 = store.read_log("r1", nxt)
+    assert text == "é\n" and nxt2 == p.stat().st_size
+    assert store.read_log("r1", nxt2) == ("", nxt2)

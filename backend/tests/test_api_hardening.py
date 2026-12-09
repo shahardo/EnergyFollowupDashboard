@@ -209,3 +209,58 @@ def test_presets_still_validate_with_the_stricter_schema():
         for policy in ("reference", "declared", "tested"):
             schema.SupplyScenario.model_validate(supply_preset(level, policy))
     assert Path(__file__).exists()
+
+
+# ── WP-19 ──
+def test_a_request_that_cannot_become_a_model_is_422(tmp_path, monkeypatch):
+    import api.routes.osemosys as routes
+
+    def boom(*a, **k):
+        raise KeyError("sector")
+
+    monkeypatch.setattr(routes, "parameters", boom)
+    with make_client(tmp_path) as c:
+        c.app.state.runner.max_active = 0  # nothing may start
+        assert c.post("/api/osemosys/runs", json=pair()).status_code == 422
+        assert c.get("/api/osemosys/runs").json() == []  # and no run was created
+
+
+def test_the_model_description_is_built_once_and_returned_as_a_copy(client):
+    import api.routes.osemosys as routes
+
+    routes._model_info.cache_clear()
+    first = client.get("/api/osemosys/model").json()
+    first["years"].clear()
+    second = client.get("/api/osemosys/model").json()
+    assert second["years"] and routes._model_info.cache_info().hits >= 1
+
+
+def test_waiting_submits_are_capped(tmp_path):
+    with make_client(tmp_path, run_in_request=True, run_token="t", max_waiting_requests=1) as c:
+        c.app.state.runner.max_active = 0  # the run stays queued
+        c.app.state.waiters.acquire()  # the only waiting slot is taken
+        r = c.post("/api/osemosys/runs", json=pair(), headers={"X-Run-Token": "t"})
+        assert r.status_code == 200 and r.json()["status"] == "queued"  # answered at once, not held for 30 minutes
+
+
+def test_hubsync_stop_logs_how_long_the_shutdown_push_took(tmp_path, caplog):
+    import logging
+
+    from api.store import HubSync
+
+    class Fake:
+        def download(self, *a):
+            pass
+
+        def upload(self, *a):
+            pass
+
+        def delete(self, *a):
+            pass
+
+    sync = HubSync(Fake(), "b", tmp_path, every=60)
+    sync.start()
+    sync.mark_dirty()
+    with caplog.at_level(logging.INFO, logger="energy.store"):
+        sync.stop()
+    assert any("shutdown sync took" in r.message for r in caplog.records)
