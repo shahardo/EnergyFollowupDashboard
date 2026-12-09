@@ -19,8 +19,10 @@ from energy_model.demand import (
 from energy_model.jsjson import js_number, stringify
 from energy_model.plan import (
     fill_gas,
+    fill_missing_rules,
+    fuel_rules_of,
     fuel_shares,
-    plan_params_from_rules,
+    plan_supply,
     refill_gas,
     rule_capacity,
     rules_from_plan_params,
@@ -161,10 +163,53 @@ def test_common_rule_matches_the_old_formulas(policy):
             old = 0 if y < q["start"] else q["share"] * linear_share(y, q["start"], 2050)
             assert rule_capacity(rules[rule_key], y) == pytest.approx(old, abs=1e-12)
     s = with_plan_params(supply_preset("medium", "declared"), p)
-    assert plan_params_from_rules(s["sources"]) == p
-    s = fuel_shares(2050, p, 2050)
-    assert s["importClean"] == pytest.approx(p["cleanFuels"]["share"])
-    assert math.isclose(sum(s.values()), 1)
+    shares = fuel_shares(2050, fuel_rules_of(s["sources"]))
+    assert shares["importClean"] == pytest.approx(p["cleanFuels"]["share"])
+    assert shares["hydrogenImport"] == pytest.approx(p["hydrogen"]["share"])
+    assert math.isclose(sum(shares.values()), 1)
+
+
+def test_fuel_shares_from_rules():
+    sources = supply_preset("medium", "declared")["sources"]
+    rules = fuel_rules_of(sources)
+    assert fuel_shares(2029, rules) == {"importClean": 0, "hydrogenImport": 0, "importFossil": 1}
+    assert fuel_shares(2039, rules)["hydrogenImport"] == 0
+    # a detached (points mode) fuel rule still stands for its band
+    detached = {k: {**r, "mode": "points"} for k, r in rules.items()}
+    assert fuel_shares(2050, detached) == fuel_shares(2050, rules)
+    # clean + hydrogen above 1 scale down together; a source without a rule has no share
+    big = {k: {**r, "total": 0.8, "rate": 1, "start": 2025} for k, r in rules.items()}
+    s = fuel_shares(2050, big)
+    assert s["importClean"] + s["hydrogenImport"] == pytest.approx(1) and s["importFossil"] == 0
+    assert fuel_shares(2050, {}) == {"importClean": 0, "hydrogenImport": 0, "importFossil": 1}
+    assert fuel_rules_of([s for s in sources if s["key"] != "importClean"]).get("importClean") is None
+
+
+def test_a_fuel_source_without_a_rule_is_all_fossil_in_the_plan():
+    scenario = supply_preset("medium", "declared")
+    bare = {**scenario, "sources": [{k: v for k, v in s.items() if k != "rule"} for s in scenario["sources"]]}
+    plan = plan_supply(
+        bare, [2050], [{"year": 2050, "energy": 0.0, "peak": 0.0}], [{"year": 2050, "fuels": 5.0, "gas": 1.0}]
+    )
+    by = {p["source"]: p["energy"] for p in plan["fuels"]}
+    assert by["importFossil"] == 5.0 and by["importClean"] == 0 and by["hydrogenImport"] == 0
+
+
+def test_fill_missing_rules_gives_a_scenario_the_presets_rules_explicitly():
+    declared = supply_preset("medium", "declared")
+    partial = {
+        **declared,
+        "sources": [
+            {k: v for k, v in s.items() if k != "rule"} if s["key"] in ("importClean", "fusion") else s
+            for s in declared["sources"]
+        ],
+    }
+    filled = fill_missing_rules(partial)
+    rule = lambda sc, k: next(s for s in sc["sources"] if s["key"] == k).get("rule")  # noqa: E731
+    assert rule(filled, "importClean") == rule(declared, "importClean")
+    assert rule(filled, "fusion") == rule(declared, "fusion")
+    # a scenario that has all its rules comes back as it is
+    assert fill_missing_rules(declared) is declared
 
 
 def test_rule_semantics():

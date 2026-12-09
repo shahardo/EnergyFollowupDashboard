@@ -1,5 +1,5 @@
 import type { ScenarioPlanParams, SourceRule, SupplySource } from '../schema';
-import { interpolateCapacity } from './supply';
+import { clamp } from './math';
 
 /** The power channels a rule can build, bottom to top in the scenario stack. */
 export const POWER_RULE_KEYS = ['solar', 'solarRooftop', 'solarAgro', 'importElectricity', 'geothermal', 'fusion'] as const;
@@ -89,11 +89,6 @@ export function rulesFromPlanParams(
   p: ScenarioPlanParams,
   years: { baseYear: number; horizonYear: number },
 ): Record<string, SourceRule> {
-  const share = ({ start, share: total }: { start: number; share: number }): SourceRule =>
-    // share · linearShare(year, start, horizon): 0 in the start year, then equal steps up to `share` at the horizon.
-    years.horizonYear <= start
-      ? rule(start, total, 0, 0, total)
-      : rule(start + 1, 0, total / (years.horizonYear - start), 0, total);
   const imp = p.importElectricity;
   const importRate = imp.step / imp.stepYears;
   return {
@@ -104,49 +99,39 @@ export function rulesFromPlanParams(
     importElectricity: rule(imp.start, imp.step - importRate, importRate, 0, imp.steps * imp.step),
     geothermal: rule(p.geothermal.start, 0, p.geothermal.rate, p.geothermal.rampYears),
     fusion: rule(p.fusion.start, 0, p.fusion.rate, p.fusion.rampYears),
-    importClean: share(p.cleanFuels),
-    hydrogenImport: share(p.hydrogen),
+    importClean: fuelBandRule(p.cleanFuels.share, p.cleanFuels.start, years.horizonYear),
+    hydrogenImport: fuelBandRule(p.hydrogen.share, p.hydrogen.start, years.horizonYear),
     gas: residualRule(),
     importFossil: residualRule(),
   };
 }
 
 /**
- * The inverse of `rulesFromPlanParams`, for the views that still speak in `ScenarioPlanParams` (the scenario-planning
- * tab's sliders, the fuel mix): undefined when a rule is missing (the channel's points are the truth).
+ * The rule of a fuel band (clean fuels, hydrogen): a linear ramp from 0 in `start` to `share` of the fuel demand at
+ * `horizonYear`, `share · linearShare(year, start, horizon)`. The rate counts in its first year, so the rule starts a year
+ * after `start`; a `start` at or after the horizon is a step to `share` in `start`.
  */
-export function planParamsFromRules(sources: SupplySource[]): ScenarioPlanParams | undefined {
-  // A detached rule (points mode) keeps its fields, so it still stands for its group.
-  const ruleOf = (key: string) => {
-    const r = sources.find((s) => s.key === key)?.rule;
-    return r && r.mode !== 'residual' ? r : undefined;
-  };
-  const [solar, rooftop, agro, imp, geothermal, fusion, clean, hydrogen] = [
-    ...POWER_RULE_KEYS,
-    ...FUEL_RULE_KEYS,
-  ].map(ruleOf);
-  if (!solar || !rooftop || !agro || !imp || !geothermal || !fusion || !clean || !hydrogen) return undefined;
-  const solarSource = sources.find((s) => s.key === 'solar')!;
-  const baseYear = Math.min(...solarSource.capacity.map((c) => c.year));
-  const step = imp.initial + imp.rate;
-  const share = (r: SourceRule) => ({
-    // Converted rules start one year after the plan's start year (see rulesFromPlanParams).
-    start: r.rate > 0 || r.initial === 0 ? r.start - 1 : r.start,
-    share: r.total ?? 0,
-  });
-  return {
-    solar: { base: interpolateCapacity(solarSource.capacity, baseYear), slope: solar.rate },
-    solarRooftop: { start: rooftop.start, slope: rooftop.rate },
-    solarAgro: { start: agro.start, slope: agro.rate },
-    importElectricity: {
-      start: imp.start,
-      step,
-      stepYears: imp.rate > 0 ? Math.max(1, Math.round(step / imp.rate)) : 5,
-      steps: step > 0 ? Math.max(1, Math.round((imp.total ?? step) / step)) : 1,
-    },
-    geothermal: { start: geothermal.start, rate: geothermal.rate, rampYears: geothermal.rampYears },
-    fusion: { start: fusion.start, rate: fusion.rate, rampYears: fusion.rampYears },
-    cleanFuels: share(clean),
-    hydrogen: share(hydrogen),
-  };
+export function fuelBandRule(share: number, start: number, horizonYear: number): SourceRule {
+  // share · linearShare(year, start, horizon): 0 in the start year, then equal steps up to `share` at the horizon.
+  return horizonYear <= start
+    ? rule(start, share, 0, 0, share)
+    : rule(start + 1, 0, share / (horizonYear - start), 0, share);
+}
+
+/** What the fuel band's slider shows: its share of the fuel demand at the horizon and its start year (the last year without a share). */
+export function fuelBandOf(r: SourceRule, horizonYear: number): { share: number; start: number } {
+  const reached = fuelShareAt(r, horizonYear);
+  // a rule built by `fuelBandRule` ends exactly on its total, up to float sums
+  const share = r.total !== undefined && Math.abs(reached - r.total) < 1e-9 ? r.total : reached;
+  // a ramp starts a year after its `start`; only the step form (`start` at or after the horizon) has its share from the first year
+  return { share, start: r.initial > 0 ? r.start : r.start - 1 };
+}
+
+/**
+ * The share of the fuel demand a fuel band supplies in `year` (0..1); no rule = no share. A detached band (points mode)
+ * keeps its fields and still stands for its share, since its rule is the only place the share is stored.
+ */
+export function fuelShareAt(r: SourceRule | undefined, year: number): number {
+  if (!r || r.mode === 'residual') return 0;
+  return clamp(ruleCapacity({ ...r, mode: 'rule' }, year), 0, 1);
 }

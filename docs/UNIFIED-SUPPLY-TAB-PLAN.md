@@ -1,6 +1,6 @@
 # Development plan: one unified planning tab
 
-Status: **phase 1 (model) done on branch `unified-supply-phase1`; phase 2 (unified tab) done on `unified-supply-phase2`; phase 3 not started.** Written 2026-12-05, after PR #34
+Status: **phase 1 (model) done on branch `unified-supply-phase1`; phase 2 (unified tab) done on `unified-supply-phase2`; phase 3 (cleanup) done as audit WP-16: the fuel mix is read from the sources' rules, `ruleMatches`, `planParamsFromRules` and `planParamsOf` are gone.** Written 2026-12-05, after PR #34
 (the tabbed three-dots parameter panel) was merged.
 
 ### Phase 2 notes (what differs from the text below)
@@ -335,7 +335,12 @@ Acceptance:
 - Units, view selector, detail level and shared Y scale behave as on the old tabs; works embedded (no `confirm()`,
   no downloads in the iframe path).
 
-### Phase 3: docs and cleanup
+### Phase 3: docs and cleanup (done, audit WP-16)
+
+Done: `planSupply` / `fuelShares` read the fuel sources' rules (`fuelRulesOf`), `setFuelBand` writes them (undoable), `ruleMatches`, `planParamsFromRules`,
+`planParamsOf`, `planGroupSource`, `setPlanParams` and the Python `rule_matches` / `plan_params_from_rules` / `plan_params_of` are removed, and a scenario with
+missing rules gets the policy's explicitly (`upgradeSupply`, `fill_missing_rules`). Kept: `rulesFromPlanParams` / `withPlanParams` (the fit, old files, v1).
+The original task list:
 
 Tasks: update CLAUDE.md (layout, scenario planning / plan sections, status, deferred-work items 1 and 2 marked done,
 the version / persist numbers), `docs/ARCHITECTURE.md` if it describes the two tabs, remove dead code

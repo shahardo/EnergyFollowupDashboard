@@ -1,5 +1,4 @@
 import { HISTORY_UNTIL } from '../data/history';
-import { planParamsOf } from '../data/scenarioPlan';
 import { measureNonElectric, projectNonElectric, type NonElectricPoint } from '../model/carriers';
 import { computeGap, type GapPoint } from '../model/gap';
 import { fillGas, planSupply, type GasShortfall, type PlanSupply } from '../model/scenarioPlan';
@@ -42,7 +41,7 @@ export function usePlanSupply(): PlanSupply {
     planCache = {
       totals: series.totals,
       supply,
-      value: planSupply(supply, planParamsOf(supply), series.years, series.totals, fuels, demand.horizonYear),
+      value: planSupply(supply, series.years, series.totals, fuels),
     };
   }
   return planCache.value;
@@ -73,7 +72,7 @@ export function useLimitedSupply(enabled: boolean): LimitedSupply | null {
     const m = measureNonElectric(demand, nonElectricFor(demand, series), series.years);
     const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
     const filled = fillGas(supply, series.totals, { historyUntil: HISTORY_UNTIL });
-    const plan = planSupply(filled.scenario, planParamsOf(supply), series.years, series.totals, fuels, demand.horizonYear);
+    const plan = planSupply(filled.scenario, series.years, series.totals, fuels);
     limitedCache = {
       totals: series.totals,
       supply,

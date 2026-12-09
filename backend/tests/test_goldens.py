@@ -13,7 +13,7 @@ from energy_model.demand import project_sub_sectors
 from energy_model.fuel import factors_of, fuel_ratios
 from energy_model.landuse import compute_land_use
 from energy_model.lcoe import lcoe_table
-from energy_model.plan import measure_non_electric, plan_params_of, plan_supply, project_non_electric
+from energy_model.plan import measure_non_electric, plan_supply, project_non_electric
 from energy_model.priority import ideal_supply, mix_metrics
 from energy_model.supply import compute_demand_series, compute_series
 
@@ -73,7 +73,7 @@ def test_plan_supply(golden):
         {"year": y, "fuels": m["fuels"][i]["netEnergy"], "gas": m["gas"][i]["netEnergy"]}
         for i, y in enumerate(ds["years"])
     ]
-    plan = plan_supply(supply, plan_params_of(supply), ds["years"], ds["totals"], fuels, demand["horizonYear"])
+    plan = plan_supply(supply, ds["years"], ds["totals"], fuels)
     assert_close(plan, golden["plan"])
     assert_close(
         fuel_ratios(compute_series(ds, supply)["supplyPoints"], ds["years"], factors_of(supply["sources"])),

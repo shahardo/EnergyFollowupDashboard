@@ -1,4 +1,4 @@
-import { planParamsFromRules, rulesFromPlanParams } from '../model/rules';
+import { rulesFromPlanParams } from '../model/rules';
 import { interpolateCapacity } from '../model/supply';
 import {
   ScenarioPlanParamsSchema,
@@ -58,14 +58,3 @@ export function withPlanParams<T extends SupplyScenario>(s: T, params: ScenarioP
     }),
   };
 }
-
-/** The source key a `ScenarioPlanParams` group writes its rule to. */
-export const planGroupSource = (group: keyof ScenarioPlanParams): string =>
-  group === 'cleanFuels' ? 'importClean' : group === 'hydrogen' ? 'hydrogenImport' : group;
-
-/**
- * The plan rules of a supply scenario as `ScenarioPlanParams` (the view the scenario-planning tab speaks): built from
- * its sources' rules; a legacy `planParams` still on the scenario wins; a scenario without rules gets its policy's.
- */
-export const planParamsOf = (s: { sources: SupplyScenario['sources']; planParams?: ScenarioPlanParams; preset?: SupplyPreset }): ScenarioPlanParams =>
-  s.planParams ?? planParamsFromRules(s.sources) ?? planPresets[s.preset ?? 'declared'];

@@ -71,6 +71,21 @@ def test_series_matches_the_engine(client):
     assert_close(r.json(), compute_series(compute_demand_series(p["demand"]), p["supply"]))
 
 
+def test_a_scenario_without_rules_gets_the_policys_rules_explicitly(client):
+    p = pair("medium", "tested")
+    bare = {
+        **p,
+        "supply": {
+            **p["supply"],
+            "sources": [{k: v for k, v in s.items() if k != "rule"} for s in p["supply"]["sources"]],
+        },
+    }
+    full = client.post("/api/plan-supply", json=p).json()
+    filled = client.post("/api/plan-supply", json=bare).json()
+    assert [x["energy"] for x in filled["fuels"]] == [x["energy"] for x in full["fuels"]]
+    assert any(x["source"] == "importClean" and x["energy"] > 0 for x in filled["fuels"])
+
+
 def test_compute_endpoints(client):
     p = pair("high", "tested")
     assert client.post("/api/plan-supply", json=p).json()["electricKeys"][0] == "solar"

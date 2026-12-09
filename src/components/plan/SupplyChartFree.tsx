@@ -1,8 +1,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
-import { planParamsOf } from '../../data/scenarioPlan';
 import { he } from '../../i18n/he';
 import { supplyCsv } from '../../io/csvExport';
-import { FUEL_KEYS, fuelSupplyPoints, isFuelBand, measureNonElectric } from '../../model/carriers';
+import { FUEL_KEYS, fuelRulesOf, fuelSupplyPoints, isFuelBand, measureNonElectric } from '../../model/carriers';
 import { factorsOf } from '../../model/fuel';
 import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
 import { computeSupply } from '../../model/supply';
@@ -46,7 +45,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
   const factors = useMemo(() => factorsOf(scenario.sources), [scenario.sources]);
   const valueOf = useMemo(() => supplyValue(units, factors, energyUnit), [units, factors, energyUnit]);
   const demand = useDemandStore((s) => s.scenario);
-  const planParams = useMemo(() => planParamsOf(scenario), [scenario]);
+  const fuelRules = useMemo(() => fuelRulesOf(scenario.sources), [scenario.sources]);
   const nePoints = useNonElectric();
   const storedPlan = usePlanSupply();
   // In toe and emissions modes: the non-electric demand (shown in the demand chart) is supplied by the clean-fuel, hydrogen
@@ -58,8 +57,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
     const m = measureNonElectric(demand, nePoints, years);
     const pts = fuelSupplyPoints(
       m.fuels.map((f) => ({ year: f.year, energy: f.netEnergy })),
-      planParams,
-      demand.horizonYear,
+      fuelRules,
     );
     for (const key of FUEL_KEYS) {
       byKey.set(
@@ -69,7 +67,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
     }
     byKey.set(GAS_DIRECT_KEY, m.gas.map((g) => fuelValue(units, GAS_DIRECT_KEY, g.netEnergy, energyUnit)));
     return byKey;
-  }, [units, demand, nePoints, years, planParams, energyUnit]);
+  }, [units, demand, nePoints, years, fuelRules, energyUnit]);
   // The demand line (J) is converted to the display unit by each year's supply mix.
   const factor = useUnitFactor(units, supplyPoints, years, factors, energyUnit);
 

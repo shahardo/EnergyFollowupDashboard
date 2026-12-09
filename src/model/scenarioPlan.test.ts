@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { fromGW as GW, fromTWh as TWh, toGW, toTWh } from './units';
 import { baselineSupply, demandPresets, SUPPLY_PRESETS } from '../data/baseline';
-import { defaultPlanParams as p, planParamsOf, planPresets, withPlanParams } from '../data/scenarioPlan';
+import { defaultPlanParams as p, planPresets, withPlanParams } from '../data/scenarioPlan';
 import type { ScenarioPlanParams, SupplyScenario } from '../schema';
 import { linearShare } from './math';
-import { planParamsFromRules, retargetRule, ruleCapacity, rulesFromPlanParams } from './rules';
-import { applyRule, fillGas, planSupply, refillGas, ruleMatches } from './scenarioPlan';
+import { retargetRule, ruleCapacity, rulesFromPlanParams } from './rules';
+import { applyRule, fillGas, planSupply, refillGas } from './scenarioPlan';
 import { computeDemandSeries } from './series';
 import { computeSupply, interpolateCapacity } from './supply';
 import { SECONDS_PER_YEAR } from './units';
@@ -55,11 +55,6 @@ describe('common rule = the old per-group formulas', () => {
         expect(ruleCapacity(rules.importClean, y)).toBeCloseTo(part(q.cleanFuels), 12);
         expect(ruleCapacity(rules.hydrogenImport, y)).toBeCloseTo(part(q.hydrogen), 12);
       }
-    });
-    it(`round-trips the ${policy} policy through the sources' rules`, () => {
-      const q = planPresets[policy];
-      const s = withPlanParams(baselineSupply, q);
-      expect(planParamsFromRules(s.sources)).toEqual(q);
     });
   }
   it('lands the first import step exactly on `step` in the start year', () => {
@@ -111,10 +106,7 @@ describe('rules on the supply scenario', () => {
       1,
     );
     expect(s.sources.find((x) => x.key === 'wind')!.capacity).toEqual([{ year: 2025, power: GW(4) }]);
-    expect(ruleMatches(base, 'solar', 2025, 2050)).toBe(true);
     expect(s.sources.find((x) => x.key === 'solar')).toEqual(edited.sources.find((x) => x.key === 'solar'));
-    expect(ruleMatches(s, 'geothermal', 2025, 2050)).toBe(true);
-    expect(ruleMatches(s, 'solar', 2025, 2050)).toBe(false);
   });
 });
 
@@ -122,7 +114,7 @@ describe('planSupply (display)', () => {
   const fuels = years.map((year) => ({ year, fuels: TWh(100), gas: TWh(20) }));
   it('stacks rule sources first and gas last, and never goes above demand', () => {
     const big = applyRule(withPlanParams(base, { ...p, solar: { ...p.solar, slope: GW(6) } }), 'solar', totals);
-    const r = planSupply(big, planParamsOf(big), years, totals, fuels, 2050);
+    const r = planSupply(big, years, totals, fuels);
     expect(r.electricKeys[0]).toBe('solar');
     expect(r.electricKeys.at(-1)).toBe('gas');
     for (const t of totals) {
@@ -132,10 +124,20 @@ describe('planSupply (display)', () => {
     }
   });
   it('splits fuels by the mix and supplies direct gas', () => {
-    const r = planSupply(base, p, years, totals, fuels, 2050);
+    const r = planSupply(base, years, totals, fuels);
     const y = r.fuels.filter((x) => x.year === 2050);
     expect(toTWh(y.find((x) => x.source === 'importClean')!.energy)).toBeCloseTo(20);
     expect(y.find((x) => x.source === 'gasDirect')!.energy).toBe(TWh(20));
+  });
+  it('supplies all fuels from the fossil import when the fuel sources have no rule', () => {
+    const bare: SupplyScenario = {
+      ...base,
+      sources: base.sources.map((s) => (s.key === 'importClean' || s.key === 'hydrogenImport' ? { ...s, rule: undefined } : s)),
+    };
+    const y = planSupply(bare, years, totals, fuels).fuels.filter((x) => x.year === 2050);
+    expect(y.find((x) => x.source === 'importClean')!.energy).toBe(0);
+    expect(y.find((x) => x.source === 'hydrogenImport')!.energy).toBe(0);
+    expect(toTWh(y.find((x) => x.source === 'importFossil')!.energy)).toBeCloseTo(100);
   });
 });
 

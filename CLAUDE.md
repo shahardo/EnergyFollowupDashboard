@@ -70,7 +70,7 @@ src/
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
                          and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, the authoring input of
-                         the fit; planParamsOf: the legacy view derived from the sources' rules; withPlanParams, scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         the fit; withPlanParams: write a `ScenarioPlanParams` as per-source rules, for the fit, `upgradeSupply` and the v1 migration only; scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
                          defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
                          policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
@@ -91,13 +91,14 @@ src/
     gap.ts               computeGap
     fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
-                         measureNonElectric (same measures as electricity), fuelShares / fuelSupplyPoints (clean / hydrogen / fossil)
+                         measureNonElectric (same measures as electricity), fuelRulesOf / fuelShares / fuelSupplyPoints (clean / hydrogen / fossil: read straight from the two fuel sources' rules)
     rules.ts             the common build-out rule (`SourceRule` on a supply source): ruleCapacity (initial + rate from the start year, smoothstep
-                         ramp, capped by total), rulesFromPlanParams / planParamsFromRules (the exact mapping from / to the legacy per-group
-                         `ScenarioPlanParams`, which the scenario-planning tab still speaks), POWER / FUEL / RESIDUAL key lists
+                         ramp, capped by total), rulesFromPlanParams (the legacy per-group `ScenarioPlanParams` → rules, for presets, old files and v1 only; there is no mapping back),
+                         fuelBandRule / fuelBandOf / fuelShareAt (a fuel band is a linear ramp from its start year to its share at the horizon: the slider's two
+                         values and the share in a year, read from the rule), POWER / FUEL / RESIDUAL key lists
     scenarioPlan.ts      ruleCurveOf, applyRule / applyRules (write rule curves into a supply scenario, gas fills the rest), fillGas / refillGas
                          (the gas filler: obeys the gas source's `maxBuildRate` after the history years, returns the shortfall years),
-                         ruleMatches (to go in phase 3), planSupply (the limited mode's chart data, curtailed at demand)
+                         planSupply (the limited mode's chart data, curtailed at demand)
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
@@ -119,7 +120,7 @@ src/
                          optional cap → yearly points), `anchorYears` / `setAnchorPrice` (the custom-points row), `carbonSummary`, `samePath`
     landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
-  store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
+  store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setFuelBand for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
                          scores and caps; useScoreOf) + useSeries (derived data, memoised at module
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
                          same module-level memo)
@@ -334,7 +335,7 @@ tab the fuel bands form a `scarrier:fuels` group. Supply, final-energy view: ele
 hydrogen / fossil, direct gas. Panels: a group row keeps an **aggregate slider**: demand shifts every growth rate in the
 group by the same percentage points (mean shift vs. the preset at the centre; `demandStore.updateSectors`); supply scales
 every enabled source's horizon GW by one factor and has an "enable all" checkbox (`supplyStore.updateSources`); the
-scenario tab's solar group scales the three solar slopes (`supplyStore.setPlanParams`). Gas (demand) and fuels / gas
+scenario tab's solar group scaled the three solar slopes (gone with the legacy per-group view). Gas (demand) and fuels / gas
 (supply, plan tab) are summary rows: gas grows with the fuels rate, the fuel mix is set on the scenario tab. Panel layout: every top-level row (a group or a single item) gets its own line, one under the other, held to half the
 width (`HalfRow`) so its slider is as short as the items'; an expanded
 group's items open below it, indented, in two columns (`GroupCell`; `columns={1}` when the items are groups themselves,
@@ -493,12 +494,13 @@ rule's shape and is rescaled by `retargetRule`; any other scales its points from
 `setRule`, which rewrites the channel's curve (existing fleet + rule, capped by `maxPower`) and refills gas. **Editing a point
 detaches the channel from its rule** (`updateSource` with a `capacity` sets `mode: 'points'`; shown as "מותאם", and an auto-adjust
 that changes a channel's curve detaches it too); "החל כלל מחדש" (`attachRule`) reattaches it. A detached rule keeps its fields.
-`setRule`, `setHorizonPower`, `detachRule` and the fuel-share sliders (`setPlanParam`) are **undoable** (`previous` keeps the
+`setRule`, `setHorizonPower`, `detachRule` and the fuel-share sliders (`setFuelBand`) are **undoable** (`previous` keeps the
 scenario from before the first such edit since the last other edit, so a slider drag is one step; the header's ביטול button and
-the auto-adjust panel's Undo use it). Fuel shares still go through the per-group `ScenarioPlanParams` view (`planParamsOf` /
-`withPlanParams(…, only)`, which writes only the edited groups' rules); a legacy `SupplyScenario.planParams` in an old file or
-persisted state is converted by `upgradeSupply` and dropped. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md` (phases 1 and 2 done; phase 3 is
-cleanup: `ruleMatches`, the legacy view). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
+the auto-adjust panel's Undo use it). The fuel shares are read and written straight on the two fuel sources' rules (`fuelBandOf` / `fuelBandRule`, `setFuelBand`; a
+source with no rule has no share, and `upgradeSupply` / the server's `fill_missing_rules` give a scenario the policy's rules explicitly, never at read
+time); `ScenarioPlanParams` survives only as the authoring input of the fit (`planPresets.json`, `withPlanParams`) and to read a legacy
+`SupplyScenario.planParams` in an old file or persisted state, which `upgradeSupply` converts and drops. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md`
+(all three phases done). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
 old scenarios, and a legacy `planParams` / v1 file reads them as rooftop / agro-PV): PV fields (`solar`, "PV שדות"), rooftop PV (`solarRooftop`, "PV גגות")
 and agro-PV (`solarAgro`, "אגרו-סולאר", panels raised above crops), all with sample Gantt tasks (`upgradeSupply` renames a saved source
 that still has an earlier default label). The existing thermo-solar fleet (`csp`, Ashalim) is on by default in every policy at a constant 240 MW. Declared defaults: PV fields (base + 1 GW/y), rooftop (from 2030,
@@ -899,7 +901,7 @@ What was left out of the unification on purpose is listed under **Deferred work*
 
 **Unified supply tab, phases 1 and 2: done.** The two planning tabs became one: a free / demand-limited supply switch, one
 control per channel (rule or points, "מותאם"), new KPI cards (max gas capacity, cumulative gas BCM), a coverage panel, undoable rule
-edits, and a rate-limited gas filler. Left for phase 3: docs cleanup and removing `ruleMatches` and the legacy per-group view.
+edits, and a rate-limited gas filler. Phase 3 (audit WP-16): `ruleMatches`, `planParamsFromRules` / `planParamsOf` and the legacy per-group view are gone; the fuel mix is read from the rules.
 
 **Solar channels and land use: done.** The 30% / 40% panel channels were replaced by three PV channels (fields, rooftop, agro-PV; the
 legacy keys map to rooftop / agro-PV in old plan params and v1 files), and every supply channel got a land-use footprint (m²/W) with a
@@ -955,13 +957,10 @@ Not bugs: choices that were deferred on purpose. Decide them before changing the
 
 Left out of the channel / sector unification on purpose (steps above), each with the reason and what it would take. None blocks anything.
 
-1. **Plan rules as a trajectory on the channel, plus the key rename.** Today `SupplyScenario.planParams` holds the rules by group; a rule
-   slider writes the channel's whole curve into `source.capacity`, and `ruleMatches` guesses whether it was edited by hand. The two fuel
-   mix rules are keyed `cleanFuels` / `hydrogen`, while the bands (and sources) they drive are `importClean` / `hydrogenImport`
-   (`fuelShares` in `model/carriers.ts` bridges them). The idea: a `rule` on the source, attached or detached explicitly by an edit, and
-   the fuel shares on the two import sources. *Cost:* a saved-file format change (`planParams` leaves the scenario), about 20 files in both
-   engines, compatibility for saved files and persisted state, new goldens. *Gain:* replaces a heuristic and removes one mapping. Do it only
-   together with another reason to change the scenario format.
+1. **Plan rules as a trajectory on the channel: mostly done** (WP-16). Rules live on the sources, attached or detached explicitly, the fuel
+   shares are read from the two import sources' rules, and `ruleMatches` and the round trip through `ScenarioPlanParams` are gone. What
+   remains: `planParams` is still in the Zod schema (read-only, to open an old file) and `planPresets.json` keeps the fit's authoring input in
+   the legacy per-group shape; dropping them is a file-format change, to do with another reason to change it.
 2. **One key, two meanings.** `importFossil` / `importClean` / `hydrogenImport` are both power technologies and the final-use fuel bands;
    the UI patches it with a "(חשמל)" label suffix (`label` in `SupplyChartLimited`), and `he.scenarioPlan.sources` repeats names that
    the catalogue and the scenario already hold. Fix: an explicit carrier on the channel; do it with item 1.

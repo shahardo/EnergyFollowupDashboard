@@ -3,15 +3,25 @@ import { fromGW as GW, fromTWh as TWh } from '../model/units';
 import { demandTotals, projectDemand } from '../model/demand';
 import { computeGap } from '../model/gap';
 import { applyMeasures, netTotals } from '../model/measures';
-import { ruleMatches, PLAN_RULE_KEYS, fillGas } from '../model/scenarioPlan';
+import { POWER_STEP } from '../model/math';
+import { fillGas, PLAN_RULE_KEYS, ruleCurveOf } from '../model/scenarioPlan';
 import { computeSupply, interpolateCapacity } from '../model/supply';
 import { toGW } from '../model/units';
 import { yearRange } from '../model/years';
-import type { DemandPreset, SupplyPreset } from '../schema';
+import type { DemandPreset, SupplyPreset, SupplyScenario } from '../schema';
 import { DEMAND_PRESETS, SUPPLY_PRESETS, demandPresets, supplyPresets } from './baseline';
 import { HISTORY_UNTIL } from './history';
 import { upgradeDemand } from './upgradeDemand';
 import { upgradeSupply } from './upgradeSupply';
+
+/** Whether a rule channel's stored curve is what its rule gives (within 0.01 GW), so it was not edited by hand. */
+const curveFollowsRule = (s: SupplyScenario, key: string): boolean => {
+  const src = s.sources.find((x) => x.key === key);
+  if (src?.rule?.mode !== 'rule') return true;
+  return ruleCurveOf(s, key, 2025, 2050).every(
+    (c) => Math.abs(interpolateCapacity(src.capacity, c.year) - c.power) <= 1.1 * POWER_STEP,
+  );
+};
 
 const net = (p: DemandPreset) => {
   const s = demandPresets[p];
@@ -73,7 +83,7 @@ describe('scenario presets', () => {
   it('every rule channel of a preset is on its rule (the stored curve is what the rule gives)', () => {
     for (const d of DEMAND_PRESETS)
       for (const p of SUPPLY_PRESETS)
-        for (const k of PLAN_RULE_KEYS) expect(ruleMatches(supplyPresets[d][p], k, 2025, 2050), `${d}/${p}/${k}`).toBe(true);
+        for (const k of PLAN_RULE_KEYS) expect(curveFollowsRule(supplyPresets[d][p], k), `${d}/${p}/${k}`).toBe(true);
   });
   it('the demand-limited gas of an unedited preset is its stored gas (toggling the mode changes no band)', () => {
     for (const d of DEMAND_PRESETS)

@@ -1,8 +1,8 @@
-import type { DemandScenario, ScenarioPlanParams, SectorDemand } from '../schema';
+import type { DemandScenario, SectorDemand, SourceRule, SupplySource } from '../schema';
 import { seriesAt, type DemandPoint } from './demand';
 import type { SupplyPoint } from './supply';
-import { linearShare } from './math';
 import { applyMeasures, type MeasuredTotal } from './measures';
+import { fuelShareAt } from './rules';
 
 /** הביקוש שאינו חשמל של מגזר אחד בשנה אחת (J אנרגיה סופית, לפני התייעלות וחיסכון). */
 export interface NonElectricPoint {
@@ -84,15 +84,26 @@ export interface FuelShares {
   importFossil: number;
 }
 
+/** The rules of the two fuel bands that carry a share (clean fuels, hydrogen); a band without a rule has no share. */
+export interface FuelRules {
+  importClean?: SourceRule;
+  hydrogenImport?: SourceRule;
+}
+
+/** The fuel bands' rules of a scenario's sources. */
+export const fuelRulesOf = (sources: SupplySource[]): FuelRules => ({
+  importClean: sources.find((s) => s.key === 'importClean')?.rule,
+  hydrogenImport: sources.find((s) => s.key === 'hydrogenImport')?.rule,
+});
+
 /**
- * תמהיל הדלקים בשנה: הדלקים הנקיים והמימן עולים לינארית משנת ההתחלה שלהם (0) ועד share בשנת האופק;
- * יבוא הדלקים הפוסיליים משלים. אם הנקיים והמימן עוברים יחד 1, הם מוקטנים באותו יחס.
+ * The fuel mix in a year: clean fuels and hydrogen follow their sources' rules (`fuelShareAt`: a ramp from their start
+ * year to their share at the horizon); fossil-fuel import fills the rest. If clean and hydrogen together exceed 1 they are
+ * scaled down by the same factor.
  */
-export function fuelShares(year: number, params: ScenarioPlanParams, horizonYear: number): FuelShares {
-  const part = ({ start, share }: { start: number; share: number }) =>
-    year < start ? 0 : share * linearShare(year, start, horizonYear);
-  let clean = part(params.cleanFuels);
-  let hydrogen = part(params.hydrogen);
+export function fuelShares(year: number, rules: FuelRules): FuelShares {
+  let clean = fuelShareAt(rules.importClean, year);
+  let hydrogen = fuelShareAt(rules.hydrogenImport, year);
   const sum = clean + hydrogen;
   if (sum > 1) {
     clean /= sum;
@@ -113,11 +124,10 @@ export const isFuelBand = (key: string): boolean => (FUEL_KEYS as readonly strin
  */
 export function fuelSupplyPoints(
   fuels: { year: number; energy: number }[],
-  params: ScenarioPlanParams,
-  horizonYear: number,
+  rules: FuelRules,
 ): SupplyPoint[] {
   return fuels.flatMap(({ year, energy }) => {
-    const shares = fuelShares(year, params, horizonYear);
+    const shares = fuelShares(year, rules);
     return FUEL_KEYS.map((source) => ({ year, source, power: 0, energy: energy * shares[source], firmPower: 0 }));
   });
 }

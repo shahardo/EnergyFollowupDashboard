@@ -2,13 +2,13 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_DEMAND_PRESET, DEFAULT_SUPPLY_PRESET, DEMAND_PRESETS, SUPPLY_PRESETS, supplyPresets } from '../data/baseline';
 import { HISTORY_UNTIL } from '../data/history';
-import { planGroupSource, planParamsOf, withPlanParams } from '../data/scenarioPlan';
+import { scenarioYears } from '../data/scenarioPlan';
 import { upgradeSupply } from '../data/upgradeSupply';
 import type { DemandTotal } from '../model/demand';
 import { migrateSupplyV1 } from '../io/migrateV1';
-import { defaultRule, isFuelRuleKey, retargetRule } from '../model/rules';
+import { defaultRule, fuelBandOf, fuelBandRule, isFuelRuleKey, retargetRule } from '../model/rules';
 import { interpolateCapacity, SCALE_FROM_YEAR, scaleCapacityFrom } from '../model/supply';
-import { applyRule, isRuleKey } from '../model/scenarioPlan';
+import { applyRule } from '../model/scenarioPlan';
 import { SupplyScenarioSchemaV1 } from '../schema/v1';
 import {
   DemandPresetSchema,
@@ -16,7 +16,6 @@ import {
   SupplyScenarioSchema,
   SupplySourceSchema,
   type DemandPreset,
-  type ScenarioPlanParams,
   type SourceRule,
   type SupplyPreset,
   type SupplyScenario,
@@ -27,8 +26,8 @@ import { backupRaw, markRepaired, repairKeyed, repairObject } from './persistRec
 import { safeJSONStorage } from './safeStorage';
 import { sanitizeSourcePatch } from './sourcePatch';
 
-/** קבוצת פרמטרים אחת (מקור או דלק) בכללי תכנון התרחישים. */
-export type PlanParamGroup = keyof ScenarioPlanParams;
+/** The fuel bands that carry a share of the fuel demand (their rule is a ramp, see `fuelBandRule`). */
+export type FuelBandKey = 'importClean' | 'hydrogenImport';
 
 /** תשעת תרחישי ההיצע: [תרחיש ביקוש][מדיניות]. */
 type Grid = Record<DemandPreset, Record<SupplyPreset, SupplyScenario>>;
@@ -59,10 +58,10 @@ interface SupplyState {
   /** Patches several sources in one update (a category slider or checkbox), keyed by source key. */
   updateSources: (patches: Record<string, Partial<SupplySource>>) => void;
   /**
-   * משנה כלל של טאב תכנון התרחישים בתרחיש הפעיל. כלל של מקור חשמל כותב מחדש את העקומה של אותו מקור
-   * וממלא את הגז מחדש מול totals (הביקוש נטו); שאר המקורות לא משתנים. תמהיל הדלקים לא נוגע בעקומות.
+   * Sets a fuel band's share of the fuel demand at the horizon and/or its start year (the last year without a share): its rule
+   * becomes the linear ramp `fuelBandRule` gives. Fuel bands have no capacity curve, so nothing else changes; one undoable step.
    */
-  setPlanParam: <G extends PlanParamGroup>(group: G, patch: Partial<ScenarioPlanParams[G]>, totals: DemandTotal[]) => void;
+  setFuelBand: (key: FuelBandKey, patch: { share?: number; start?: number }) => void;
   /**
    * טוען תרחיש (פתיחה או שכפול) למקום שלו לפי preset ו-demandPreset (בהיעדרם: הנבחרים), ובוחר בו.
    * אם הוא שייך לתרחיש ביקוש אחר, גם הביקוש עובר אליו.
@@ -85,8 +84,6 @@ interface SupplyState {
   attachRule: (key: string, totals: DemandTotal[]) => void;
   /** Detaches a channel from its rule: its stored curve is the truth, and the rule is kept for later. */
   detachRule: (key: string) => void;
-  /** Like setPlanParam for several rule groups at once (a group slider): each rule is applied, then gas refilled. */
-  setPlanParams: (patches: Partial<{ [G in PlanParamGroup]: Partial<ScenarioPlanParams[G]> }>, totals: DemandTotal[]) => void;
   rename: (name: string) => void;
   /** מחזיר רק את התרחיש הפעיל לערכי הדוגמה שלו. */
   reset: () => void;
@@ -245,20 +242,22 @@ export const useSupplyStore = create<SupplyState>()(
             ),
           })),
         ),
-      setPlanParams: (patches, totals) =>
+      setFuelBand: (key, patch) =>
         set(
           patchUndoable((sc) => {
-            const params = planParamsOf(sc);
-            const groups = Object.keys(patches) as PlanParamGroup[];
-            const planParams = { ...params };
-            for (const g of groups) Object.assign(planParams, { [g]: { ...params[g], ...patches[g] } });
-            // The groups are written as per-source rules; each changed power rule rewrites its curve, then gas refills.
-            let next = withPlanParams(sc, planParams, groups.map(planGroupSource));
-            for (const g of groups) if (isRuleKey(g)) next = applyRule(next, g, totals, { historyUntil: HISTORY_UNTIL });
-            return next;
+            const { baseYear, horizonYear } = scenarioYears(sc);
+            return {
+              ...sc,
+              sources: sc.sources.map((s) => {
+                if (s.key !== key) return s;
+                const now = s.rule ? fuelBandOf(s.rule, horizonYear) : { share: 0, start: baseYear };
+                const next = fuelBandRule(patch.share ?? now.share, patch.start ?? now.start, horizonYear);
+                // a band detached from its rule (points mode) stays detached
+                return { ...s, rule: s.rule?.mode === 'points' ? { ...next, mode: 'points' as const } : next };
+              }),
+            };
           }),
         ),
-      setPlanParam: (group, patch, totals) => get().setPlanParams({ [group]: patch }, totals),
       setScenario: (s) => {
         const st = useSupplyStore.getState();
         const demandPreset = s.demandPreset ?? st.demandPreset;

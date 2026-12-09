@@ -12,8 +12,8 @@ from energy_model.autofill import auto_adjust
 from energy_model.data import history_until
 from energy_model.plan import (
     apply_rules,
+    fill_missing_rules,
     measure_non_electric,
-    plan_params_of,
     plan_supply,
     project_non_electric,
     upgrade_legacy_plan_params,
@@ -46,8 +46,8 @@ class IdealRequest(Pair):
 
 
 def _dicts(p: Pair) -> tuple[dict, dict]:
-    # A legacy `planParams` on an uploaded scenario becomes per-source rules.
-    return schema.dump(p.demand), upgrade_legacy_plan_params(schema.dump(p.supply))
+    # A legacy `planParams` becomes per-source rules; a source with no rule gets the policy rule.
+    return schema.dump(p.demand), fill_missing_rules(upgrade_legacy_plan_params(schema.dump(p.supply)))
 
 
 @router.post("/series")
@@ -67,7 +67,7 @@ def plan(p: Pair) -> dict:
         {"year": y, "fuels": m["fuels"][i]["netEnergy"], "gas": m["gas"][i]["netEnergy"]}
         for i, y in enumerate(ds["years"])
     ]
-    return plan_supply(s, plan_params_of(s), ds["years"], ds["totals"], fuels, d["horizonYear"])
+    return plan_supply(s, ds["years"], ds["totals"], fuels)
 
 
 @router.post("/auto-adjust")

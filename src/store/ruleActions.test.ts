@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { computeDemandSeries } from '../model/series';
-import { ruleCapacity } from '../model/rules';
+import { fuelBandOf, ruleCapacity } from '../model/rules';
 import { interpolateCapacity } from '../model/supply';
 import { fromGW, toGW } from '../model/units';
 import { useDemandStore } from './demandStore';
@@ -54,7 +54,7 @@ describe('rule actions of the supply store', () => {
   it('a detached rule stays detached when another rule is edited and keeps its fields', () => {
     st().updateSource('solar', { capacity: source('solar').capacity.map((p) => ({ ...p, power: p.power + 1e9 })) });
     const rule = source('solar').rule;
-    st().setPlanParam('cleanFuels', { share: 0.3 }, totals());
+    st().setFuelBand('importClean', { share: 0.3 });
     expect(source('solar').rule).toEqual(rule);
     expect(source('importClean').rule?.total).toBeCloseTo(0.3, 9);
   });
@@ -62,8 +62,21 @@ describe('rule actions of the supply store', () => {
   it('editing a rule beyond what the plan params can say survives a fuel-share edit', () => {
     st().setRule('solar', { start: 2030, initial: fromGW(3) }, totals());
     const rule = source('solar').rule;
-    st().setPlanParam('hydrogen', { share: 0.2 }, totals());
+    st().setFuelBand('hydrogenImport', { share: 0.2 });
     expect(source('solar').rule).toEqual(rule);
+  });
+
+  it('setFuelBand writes the band as a rule, keeps the other field, and is one undo step', () => {
+    const before = st().scenario;
+    const start = fuelBandOf(source('hydrogenImport').rule!, 2050).start;
+    st().setFuelBand('hydrogenImport', { share: 0.25 });
+    expect(fuelBandOf(source('hydrogenImport').rule!, 2050)).toEqual({ share: 0.25, start });
+    st().setFuelBand('hydrogenImport', { start: 2036 });
+    expect(fuelBandOf(source('hydrogenImport').rule!, 2050)).toEqual({ share: 0.25, start: 2036 });
+    expect(source('importFossil').rule?.mode).toBe('residual');
+    expect(st().scenario.sources.find((s) => s.key === 'gas')!.capacity).toEqual(before.sources.find((s) => s.key === 'gas')!.capacity);
+    st().undoAutoFill();
+    expect(st().scenario).toBe(before);
   });
 
   it('setHorizonPower lands a rule channel on the target and keeps it a rule', () => {

@@ -5,7 +5,6 @@
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { catalog } from '../data/catalog';
 import { defaultLcoeSystem, sourceOutputs } from '../data/lcoeSystem';
-import { planParamsOf } from '../data/scenarioPlan';
 import { defaultMaxPower, defaultWeights, scoreFor, trilemmaScores } from '../data/trilemma';
 import type { DemandPreset, SupplyPreset, SupplyScenario } from '../schema';
 import { autoAdjust } from './autofill';
@@ -51,7 +50,7 @@ export function goldenFor(d: DemandPreset, p: SupplyPreset) {
   const ne = projectNonElectric(demand, ds.demandPoints);
   const m = measureNonElectric(demand, ne, ds.years);
   const fuels = ds.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
-  const plan = planSupply(supply, planParamsOf(supply), ds.years, ds.totals, fuels, demand.horizonYear);
+  const plan = planSupply(supply, ds.years, ds.totals, fuels);
   const base = demand.baseYear;
   const system = defaultLcoeSystem(base);
   const outputs = sourceOutputs(catalog.sources);

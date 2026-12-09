@@ -1,6 +1,6 @@
-import type { CapacityPoint, ScenarioPlanParams, SourceRule, SupplyScenario, SupplySource } from '../schema';
+import type { CapacityPoint, SourceRule, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
-import { fuelSupplyPoints } from './carriers';
+import { fuelRulesOf, fuelSupplyPoints } from './carriers';
 import { POWER_STEP, roundPower, roundUpPower } from './math';
 import { FUEL_RULE_KEYS, POWER_RULE_KEYS, ruleCapacity } from './rules';
 import { computeSupply, interpolateCapacity, type SupplyPoint } from './supply';
@@ -163,19 +163,6 @@ export function applyRules(scenario: SupplyScenario, totals: DemandTotal[], opts
   return refillGas(s, totals, opts);
 }
 
-/** Whether a source's curve still equals its rule's (within 0.01 GW), or was edited by hand. */
-export function ruleMatches(scenario: SupplyScenario, key: PlanRuleKey, baseYear: number, horizonYear: number): boolean {
-  const src = scenario.sources.find((s) => s.key === key);
-  if (!buildsCapacity(src)) return true;
-  if (!src.enabled) return false;
-  const fleet = interpolateCapacity(src.capacity, baseYear);
-  const cap = capOf(scenario, key);
-  const rule = (y: number) => Math.min(cap, fleet + ruleCapacity(src.rule, y));
-  return yearRange(baseYear, horizonYear).every(
-    (y) => Math.abs(interpolateCapacity(src.capacity, y) - rule(y)) <= 1.1 * POWER_STEP,
-  );
-}
-
 /** הביקוש שאינו חשמל (נטו, J) בשנה. */
 export interface FuelDemand {
   year: number;
@@ -196,15 +183,14 @@ export interface PlanSupply {
 /**
  * האספקה לגרף של טאב תכנון התרחישים, מתוך תרחיש ההיצע המשותף: מקורות הכללים מלמטה, אחריהם שאר המקורות
  * הפעילים, והגז אחרון. כל מקור מספק רק עד הביקוש שעוד לא מכוסה (באנרגיה ובשיא); העודף מקוצץ מלמעלה
- * ו-power נשאר ההספק המותקן. הדלקים מתחלקים לפי planParams, והגז הישיר מסופק כולו בגז טבעי.
+ * ו-power נשאר ההספק המותקן. הדלקים מתחלקים לפי הכללים של
+ * מקורות הדלק (importClean, hydrogenImport; מקור בלי כלל: אין לו חלק), והגז הישיר מסופק כולו בגז טבעי.
  */
 export function planSupply(
   scenario: SupplyScenario,
-  params: ScenarioPlanParams,
   years: number[],
   electric: DemandTotal[],
   fuels: FuelDemand[],
-  horizonYear: number,
 ): PlanSupply {
   const enabled = scenario.sources.filter((s) => s.enabled);
   const rank = (k: string) => (isRuleKey(k) ? PLAN_RULE_KEYS.indexOf(k) : k === GAS_KEY ? 1000 : 100);
@@ -216,6 +202,7 @@ export function planSupply(
   const elecByYear = new Map(electric.map((t) => [t.year, t]));
   const fuelByYear = new Map(fuels.map((f) => [f.year, f]));
   const out: PlanSupply = { electricKeys, electric: [], fuels: [] };
+  const fuelRules = fuelRulesOf(scenario.sources);
   for (const year of years) {
     const d = elecByYear.get(year) ?? { energy: 0, peak: 0 };
     let energyLeft = d.energy;
@@ -229,7 +216,7 @@ export function planSupply(
       out.electric.push({ year, source: key, power: p.power, energy, firmPower });
     }
     const f = fuelByYear.get(year) ?? { fuels: 0, gas: 0 };
-    out.fuels.push(...fuelSupplyPoints([{ year, energy: f.fuels }], params, horizonYear));
+    out.fuels.push(...fuelSupplyPoints([{ year, energy: f.fuels }], fuelRules));
     out.fuels.push({ year, source: GAS_DIRECT_KEY, power: 0, energy: f.gas, firmPower: 0 });
   }
   return out;
