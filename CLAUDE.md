@@ -551,7 +551,7 @@ service authenticates as its own Cloud Run service account): restored on start,
 pushed every `SYNC_EVERY` s when changed, right after a run and on shutdown. Deleted files (runs, scenarios) are queued with
 `HubSync.mark_deleted` and deleted from the bucket on the next push (`HubClient.delete`), so a restore doesn't bring them back. Runs are child processes (spawn), at most
 `MAX_ACTIVE_RUNS`, with `RUN_TIME_LIMIT`; runs cut off by a restart are marked failed on start. `RUN_TOKEN` (header
-`X-Run-Token`) guards writes; reads stay open. Settings are env vars (`api/deps.py`). `RUN_IN_REQUEST=1` (set on Cloud
+`X-Run-Token`) guards writes; reads stay open. On Cloud Run (`K_SERVICE`) or with `RUN_IN_REQUEST` an empty or blank token stops the server at start (fail closed). Every year in a request is bounded (2000..2100) and the lists have maximum lengths, so one request cannot pin the instance. A state file that cannot be parsed is renamed `<name>.corrupt` (never listed or uploaded) and the runner loop survives a failing run: that run is marked failed and the queue goes on. Settings are env vars (`api/deps.py`). `RUN_IN_REQUEST=1` (set on Cloud
 Run, which throttles the CPU between requests) makes `POST /api/osemosys/runs` wait until its run ends and return it
 finished; the run is still a child process, so status, log and cancel work, and `OptimizePage` shows the active run from
 the run list while the request is open. The client's health check waits up to 25 s with one retry (cold start).
@@ -658,7 +658,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
 - Zustand selectors must return stable values (state fields or store actions). A selector that
   builds a new function or object each call causes an infinite render loop (React error #185).
 - `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app.
-  Persisted state is re-validated with Zod on load; invalid state falls back to the baseline.
+  Persisted state is re-validated with Zod on load and **repaired, not replaced**: a source / sector / field / task that fails the schema takes its value from the baseline (`store/persistRecovery.ts`), a copy of the saved blob is kept under `<key>/backup`, and one notification says so. Edits that would not load again (an operating life below 1, an efficiency of 0) are clamped by `sanitizeSourcePatch` and the gear's limits (`ECONOMICS_LIMITS`).
 - File handles (Chrome/Edge "Save" to the same file) are kept in memory in `scenarioFiles.ts`,
   never persisted.
 - **The app must also work embedded in a sandboxed iframe** (the claude.ai Artifact). There,

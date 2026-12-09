@@ -14,6 +14,7 @@ import {
   DemandPresetSchema,
   SupplyPresetSchema,
   SupplyScenarioSchema,
+  SupplySourceSchema,
   type DemandPreset,
   type ScenarioPlanParams,
   type SourceRule,
@@ -22,7 +23,9 @@ import {
   type SupplySource,
 } from '../schema';
 import { useDemandStore } from './demandStore';
+import { backupRaw, markRepaired, repairKeyed, repairObject } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
+import { sanitizeSourcePatch } from './sourcePatch';
 
 /** קבוצת פרמטרים אחת (מקור או דלק) בכללי תכנון התרחישים. */
 export type PlanParamGroup = keyof ScenarioPlanParams;
@@ -136,6 +139,24 @@ const detachChanged = (prev: SupplyScenario, next: SupplyScenario): SupplyScenar
   }),
 });
 
+/**
+ * A saved scenario, repaired: a source (or a field of a source) that fails the schema takes its value from the preset's
+ * source of the same key, instead of the whole scenario falling back to the preset. `scenario` is null when the slot
+ * holds nothing usable; `repaired` says whether anything saved was invalid (absent = nothing to repair).
+ */
+export function repairSupplyScenario(
+  raw: unknown,
+  base: SupplyScenario,
+): { scenario: SupplyScenario | null; repaired: boolean } {
+  if (raw === undefined) return { scenario: null, repaired: false };
+  const ok = SupplyScenarioSchema.safeParse(raw);
+  if (ok.success) return { scenario: ok.data, repaired: false };
+  if (typeof raw !== 'object' || raw === null) return { scenario: null, repaired: true };
+  const { items } = repairKeyed(SupplySourceSchema, (raw as { sources?: unknown }).sources, base.sources);
+  const res = repairObject(SupplyScenarioSchema, { ...raw, sources: items }, base);
+  return { scenario: res.value, repaired: true };
+}
+
 /** חנות תרחישי ההיצע (נשמרת ב-localStorage, גרסה 3). עוקבת אחרי תרחיש הביקוש הנבחר. */
 export const useSupplyStore = create<SupplyState>()(
   persist(
@@ -164,14 +185,14 @@ export const useSupplyStore = create<SupplyState>()(
         set(
           patchActive((sc) => ({
             ...sc,
-            sources: sc.sources.map((s) => (s.key === key ? detachIfEdited(s, patch) : s)),
+            sources: sc.sources.map((s) => (s.key === key ? detachIfEdited(s, sanitizeSourcePatch(patch)) : s)),
           })),
         ),
       updateSources: (patches) =>
         set(
           patchActive((sc) => ({
             ...sc,
-            sources: sc.sources.map((s) => (patches[s.key] ? detachIfEdited(s, patches[s.key]) : s)),
+            sources: sc.sources.map((s) => (patches[s.key] ? detachIfEdited(s, sanitizeSourcePatch(patches[s.key])) : s)),
           })),
         ),
       setRules: (patches, totals) =>
@@ -293,14 +314,20 @@ export const useSupplyStore = create<SupplyState>()(
         const active = SupplyPresetSchema.safeParse(p.active).data ?? current.active;
         const demandPreset = DemandPresetSchema.safeParse(useDemandStore.getState().active).data ?? current.demandPreset;
         let scenarios = current.scenarios;
+        let repaired = false;
         for (const d of DEMAND_PRESETS) {
           for (const preset of SUPPLY_PRESETS) {
-            const parsed = SupplyScenarioSchema.safeParse(p.scenarios?.[d]?.[preset]);
-            if (parsed.success) {
-              const s = upgradeSupply({ ...parsed.data, preset, demandPreset: d }, supplyPresets[d][preset]);
+            const { scenario, repaired: fixed } = repairSupplyScenario(p.scenarios?.[d]?.[preset], supplyPresets[d][preset]);
+            if (fixed) repaired = true;
+            if (scenario) {
+              const s = upgradeSupply({ ...scenario, preset, demandPreset: d }, supplyPresets[d][preset]);
               scenarios = withSlot(scenarios, d, preset, s);
             }
           }
+        }
+        if (repaired) {
+          backupRaw('energy-dashboard/supply', persisted);
+          markRepaired('supply');
         }
         return { ...current, demandPreset, active, scenarios, scenario: scenarios[demandPreset][active] };
       },

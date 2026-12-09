@@ -260,6 +260,17 @@ export const SupplySourceSchema = z.object({
   rule: SourceRuleSchema.optional(),
 });
 
+/**
+ * The smallest values the UI and the stores accept for a source's economics fields. The schema rejects the values below
+ * them (`operatingLife` must be a positive integer, `efficiency` above 0), and a file or saved state holding one fails
+ * to load, so no edit may produce it.
+ */
+export const ECONOMICS_LIMITS = {
+  operatingLife: { min: 1 },
+  /** Fraction: 1%. */
+  efficiency: { min: 0.01 },
+} as const;
+
 /** תרחיש היצע: המקורות וסדר ההשלמה האוטומטית (fillPriority, מפתחות מקורות). */
 export const SupplyScenarioSchema = z.object({
   id: z.string(),

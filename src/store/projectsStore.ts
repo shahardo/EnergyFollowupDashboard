@@ -2,8 +2,9 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { baselineProjects } from '../data/baseline';
 import { migrateProjectsV1 } from '../io/migrateV1';
-import { ProjectsDataSchema, type Project, type ProjectsData } from '../schema';
+import { ProjectSchema, ProjectsDataSchema, type Project, type ProjectsData } from '../schema';
 import { ProjectsDataSchemaV1 } from '../schema/v1';
+import { backupRaw, markRepaired, repairList, repairObject } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
 /** רשימת המשימות של גאנט המעקב, והפעולות עליה. */
@@ -56,8 +57,16 @@ export const useProjectsStore = create<ProjectsState>()(
       },
       partialize: (st) => ({ data: st.data }),
       merge: (persisted, current) => {
-        const parsed = ProjectsDataSchema.safeParse((persisted as Partial<ProjectsState>)?.data);
-        return parsed.success ? { ...current, data: parsed.data } : current;
+        const raw = (persisted as Partial<ProjectsState> | undefined)?.data;
+        if (raw === undefined) return current;
+        const parsed = ProjectsDataSchema.safeParse(raw);
+        if (parsed.success) return { ...current, data: parsed.data };
+        // One bad field or task costs only itself: the other tasks are kept, the bad ones dropped.
+        const projects = repairList(ProjectSchema, (raw as { projects?: unknown } | null)?.projects).items;
+        const fixed = repairObject(ProjectsDataSchema, { ...(raw as object), projects }, current.data);
+        backupRaw('energy-dashboard/projects', persisted);
+        markRepaired('projects');
+        return { ...current, data: fixed.value ?? current.data };
       },
     },
   ),

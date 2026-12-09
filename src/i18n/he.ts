@@ -4,6 +4,10 @@
  */
 export const he = {
   appTitle: 'משק האנרגיה: ביקוש, היצע ומעקב',
+  /** Shown once when saved data in the browser was invalid and got repaired. */
+  recovery: {
+    repaired: 'חלק מהנתונים השמורים בדפדפן היו פגומים ותוקנו (שאר הנתונים נשמרו). נשמר גיבוי של הנתונים המקוריים.',
+  },
   sampleData: 'ערכי דוגמה. יש לאמת מול מקורות רשמיים לפני קבלת החלטות.',
   tabs: {
     plan: 'תרחישים',

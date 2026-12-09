@@ -25,5 +25,10 @@ const safe: StateStorage = {
   },
 };
 
+/** Writes one value through the safe storage (a failure is ignored). */
+export function safeSetItem(k: string, v: string): void {
+  void safe.setItem(k, v);
+}
+
 /** אחסון JSON לחנויות Zustand, מעל localStorage הבטוח. */
 export const safeJSONStorage = createJSONStorage(() => safe);

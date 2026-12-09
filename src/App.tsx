@@ -1,4 +1,5 @@
 import { AppShell, Container, Overlay, Text } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ExportDialog } from './components/layout/ExportDialog';
@@ -7,6 +8,7 @@ import topBarClasses from './components/layout/TopBar.module.css';
 import { he } from './i18n/he';
 import { useScenarioActions } from './io/useScenarioActions';
 import { useApiStore } from './store/apiStore';
+import { takeRepaired } from './store/persistRecovery';
 import { useUiStore } from './store/uiStore';
 import { OptimizePage } from './pages/OptimizePage';
 import { PlanPage } from './pages/PlanPage';
@@ -81,6 +83,10 @@ function Shell() {
   const optimizeRoute = apiStatus !== 'offline';
   useEffect(() => {
     void useApiStore.getState().check();
+  }, []);
+  // Saved data that was invalid was repaired while the stores loaded: say so once.
+  useEffect(() => {
+    if (takeRepaired().length > 0) notifications.show({ color: 'yellow', message: he.recovery.repaired, autoClose: 10000 });
   }, []);
   return (
     <AppShell header={{ height: 'auto' }} padding="md">

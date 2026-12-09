@@ -5,7 +5,7 @@ import { computeLandUse, landTotalAt } from '../../model/landUse';
 import { isFuelRuleKey } from '../../model/rules';
 import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
 import { fromDunamPerMW, fromGW, fromPct, toDunamPerMW, toGW, toKm2, toPct } from '../../model/units';
-import type { SupplySource } from '../../schema';
+import { ECONOMICS_LIMITS, type SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
@@ -83,17 +83,21 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
   ) => {
     const v = source[field];
     const integer = field === 'operatingLife' || field === 'earliestYear' || field === 'realisticYear';
+    // The schema's lower limits (a life of 0 years or an efficiency of 0 would not load again).
+    const lower = field === 'operatingLife' || field === 'efficiency' ? ECONOMICS_LIMITS[field].min : 0;
     return (
       <NumberInput
         key={field}
         size="xs"
         label={label}
-        min={0}
+        min={lower * scale}
         step={step}
         decimalScale={integer ? 0 : 3}
         value={v === undefined ? '' : Number((v * scale).toPrecision(6))}
         onChange={(x) =>
-          onChange({ [field]: typeof x === 'number' ? (integer ? Math.round(x) : Math.max(0, x) / scale) : undefined })
+          onChange({
+            [field]: typeof x === 'number' ? (integer ? Math.max(lower, Math.round(x)) : Math.max(lower, x / scale)) : undefined,
+          })
         }
       />
     );

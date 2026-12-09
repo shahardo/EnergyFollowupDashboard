@@ -7,6 +7,7 @@ import { migrateScoreV1 } from '../io/migrateV1';
 import { PRIORITY_AXES, type PriorityAxis, type PriorityWeights } from '../model/priority';
 import { fromPct } from '../model/units';
 import { TrilemmaScoreSchema, type TrilemmaScore } from '../schema';
+import { backupRaw, markRepaired } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
 /** שנות ההשבתה המוקדמת שאפשר לבחור. */
@@ -68,6 +69,47 @@ function migratePriorityV1(persisted: unknown): unknown {
   return out;
 }
 
+/**
+ * Merges saved priority state into the defaults, field by field: weights, each edited score, and each option are checked
+ * on their own, so one bad value costs only itself. A repair keeps a backup of the saved blob and is reported once.
+ */
+export function mergePriority<T extends PriorityOptions & { weights: PriorityWeights; scores: Record<string, TrilemmaScore> }>(
+  persisted: unknown,
+  current: T,
+): T {
+  const p = (typeof persisted === 'object' && persisted !== null ? persisted : {}) as Record<string, unknown>;
+  let bad = persisted !== undefined && persisted !== null && typeof persisted !== 'object';
+  const out: Record<string, unknown> = {};
+  for (const [k, field] of Object.entries(PersistedSchema.shape)) {
+    if (k === 'scores') continue;
+    const r = field.safeParse(p[k]);
+    if (r.success) {
+      if (r.data !== undefined) out[k] = r.data;
+    } else bad = true;
+  }
+  if (p.scores !== undefined) {
+    if (typeof p.scores !== 'object' || p.scores === null) bad = true;
+    else {
+      const scores: Record<string, TrilemmaScore> = {};
+      for (const [key, v] of Object.entries(p.scores)) {
+        const r = TrilemmaScoreSchema.safeParse(v);
+        if (r.success) scores[key] = r.data;
+        else bad = true;
+      }
+      out.scores = scores;
+    }
+  }
+  if (typeof out.retireByYear === 'number' && !(RETIRE_YEARS as readonly number[]).includes(out.retireByYear)) {
+    delete out.retireByYear;
+    bad = true;
+  }
+  if (bad) {
+    backupRaw('energy-dashboard/priority', persisted);
+    markRepaired('priority');
+  }
+  return { ...current, ...out };
+}
+
 /** חנות כלי התעדוף (נשמרת ב-localStorage; מצב לא תקין מוחלף בברירות המחדל, שדה אחר שדה). */
 export const usePriorityStore = create<PriorityState>()(
   persist(
@@ -95,18 +137,7 @@ export const usePriorityStore = create<PriorityState>()(
         retireBelow: st.retireBelow,
         retireByYear: st.retireByYear,
       }),
-      merge: (persisted, current) => {
-        const parsed = PersistedSchema.safeParse(persisted ?? {});
-        if (!parsed.success) return current;
-        const p = parsed.data;
-        return {
-          ...current,
-          ...p,
-          ...(p.retireByYear !== undefined && !(RETIRE_YEARS as readonly number[]).includes(p.retireByYear)
-            ? { retireByYear: current.retireByYear }
-            : {}),
-        };
-      },
+      merge: (persisted, current) => mergePriority(persisted, current),
     },
   ),
 );

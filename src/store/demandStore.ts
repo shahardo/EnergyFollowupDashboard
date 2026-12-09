@@ -6,12 +6,32 @@ import { NO_MEASURES } from '../model/measures';
 import {
   DemandPresetSchema,
   DemandScenarioSchema,
+  SectorDemandSchema,
   type DemandPreset,
   type DemandScenario,
   type Measures,
   type SectorDemand,
 } from '../schema';
+import { backupRaw, markRepaired, repairKeyed, repairObject } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
+
+/**
+ * A saved demand scenario, repaired: a sector (or a field of a sector) that fails the schema takes its value from the
+ * preset's sector of the same key, instead of the whole scenario falling back to the preset. `scenario` is null when the
+ * slot holds nothing usable; `repaired` says whether anything saved was invalid (absent = nothing to repair).
+ */
+export function repairDemandScenario(
+  raw: unknown,
+  base: DemandScenario,
+): { scenario: DemandScenario | null; repaired: boolean } {
+  if (raw === undefined) return { scenario: null, repaired: false };
+  const ok = DemandScenarioSchema.safeParse(raw);
+  if (ok.success) return { scenario: ok.data, repaired: false };
+  if (typeof raw !== 'object' || raw === null) return { scenario: null, repaired: true };
+  const { items } = repairKeyed(SectorDemandSchema, (raw as { sectors?: unknown }).sectors, base.sectors);
+  const res = repairObject(DemandScenarioSchema, { ...raw, sectors: items }, base);
+  return { scenario: res.value, repaired: true };
+}
 
 /** מצב הביקוש: שלושת התרחישים המוכנים, כל אחד עם העריכות שלו, והתרחיש הנבחר. */
 interface DemandState {
@@ -104,9 +124,15 @@ export const useDemandStore = create<DemandState>()(
         const p = (persisted ?? {}) as { active?: unknown; scenarios?: Record<string, unknown> };
         const active = DemandPresetSchema.safeParse(p.active).data ?? current.active;
         const scenarios = { ...current.scenarios };
+        let repaired = false;
         for (const preset of DEMAND_PRESETS) {
-          const parsed = DemandScenarioSchema.safeParse(p.scenarios?.[preset]);
-          if (parsed.success) scenarios[preset] = upgradeDemand({ ...parsed.data, preset }, demandPresets[preset]);
+          const r = repairDemandScenario(p.scenarios?.[preset], demandPresets[preset]);
+          if (r.repaired) repaired = true;
+          if (r.scenario) scenarios[preset] = upgradeDemand({ ...r.scenario, preset }, demandPresets[preset]);
+        }
+        if (repaired) {
+          backupRaw('energy-dashboard/demand', persisted);
+          markRepaired('demand');
         }
         return { ...current, active, scenarios, scenario: scenarios[active] };
       },
