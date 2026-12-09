@@ -136,6 +136,24 @@ def sector_commodities() -> dict[str, dict]:
     return out
 
 
+def request_warnings(demand: dict, supply: dict) -> list[str]:
+    """What the model builder silently leaves out: demand sectors / sub-sectors and supply sources that the catalogue
+    does not know (an old or hand-edited file). The run still goes ahead; the caller reports these to the user."""
+    known_sectors = set(sector_commodities()) | {s["key"] for s in catalog()["sectors"]}
+    known_sources = {s["key"] for s in catalog()["sources"]}
+    out = []
+    for sec in demand.get("sectors", []):
+        if sec["key"] not in known_sectors:
+            out.append(f"demand sector {sec['key']!r} is not in the catalogue: it is not in the model")
+        for sub in sec.get("subSectors") or []:
+            if sub["key"] not in known_sectors:
+                out.append(f"demand sub-sector {sub['key']!r} is not in the catalogue: it is not in the model")
+    for src in supply.get("sources", []):
+        if src["key"] not in known_sources:
+            out.append(f"supply source {src['key']!r} is not in the catalogue: it is not in the model")
+    return out
+
+
 def end_use_spec(kind: str, carrier: str, override: dict | None = None) -> dict:
     """The end-use technology of a kind and carrier (energySystem.json), with the demand sector's own values on top."""
     spec = _clean(energy_system()["endUse"][kind][carrier])

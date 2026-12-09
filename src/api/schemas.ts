@@ -21,6 +21,8 @@ export const HealthSchema = z.object({
   version: z.string(),
   osemosys: z.object({ model: z.string(), solver: z.string() }),
   stateMirror: z.boolean(),
+  /** "off" (no mirror), "ok", or "failed" (the mirror is set up but its restore failed at start). */
+  stateRestore: z.enum(['off', 'ok', 'failed']).optional(),
   tokenRequired: z.boolean(),
   maxActiveRuns: num,
 });
@@ -44,6 +46,8 @@ export const RunSchema = z.object({
   seconds: z.number().nullish(),
   error: z.string().nullish(),
   queuePosition: z.number().nullish(),
+  /** What the model builder left out of the request (unknown sectors or sources). */
+  warnings: z.array(z.string()).optional(),
   log: z.string().nullish(),
   runMode: RunModeSchema.nullish(),
   /** The name the user gave the run (none = shown by its date). */

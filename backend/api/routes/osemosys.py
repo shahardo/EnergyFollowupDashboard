@@ -6,11 +6,11 @@ import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, model_validator
+from pydantic import model_validator
 
 from energy_model import schema
 from energy_model.data import catalog, demand_preset, supply_preset
-from energy_model.osemosys.build import build_model_dict, energy_system
+from energy_model.osemosys.build import build_model_dict, energy_system, request_warnings
 from energy_model.osemosys.params import parameters
 
 from ..deps import require_token
@@ -22,7 +22,7 @@ WAIT_POLL = 0.5
 router = APIRouter(prefix="/api/osemosys", tags=["osemosys"])
 
 
-class RunRequest(BaseModel):
+class RunRequest(schema.Strict):
     demand: schema.DemandScenario
     supply: schema.SupplyScenario
     #: free: הזול ביותר; capped: גם maxPower של הדשבורד; follow: עקומות הדשבורד הן מינימום.
@@ -44,7 +44,7 @@ class RunRequest(BaseModel):
         return self
 
 
-class RenameRequest(BaseModel):
+class RenameRequest(schema.Strict):
     #: The run's display name; empty or null removes it.
     name: str | None = None
 
@@ -91,6 +91,8 @@ def submit(r: RunRequest, request: Request) -> dict:
         raise HTTPException(status_code=429, detail="queue is full: wait for a run to finish") from e
     # הפרמטרים שהפותר מקבל נשמרים עם ההרצה, כך שאפשר לראות אחר כך על מה היא רצה
     request.app.state.store.save_params(run["id"], params)
+    if warnings := request_warnings(payload["demand"], payload["supply"]):
+        run = request.app.state.store.update_run(run["id"], warnings=warnings) or run  # shown with the run
     settings = request.app.state.settings
     if settings.run_in_request:
         # מחכים כאן (הפונקציה רצה ב-thread pool) כדי שהבקשה תישאר פתוחה עד הסוף
@@ -139,9 +141,12 @@ def get_parameters(rid: str, request: Request) -> dict:
         run = store.get_run(rid)
         if run is None:
             raise HTTPException(404, "run not found")
-        req = run["request"]
-        params = parameters(req["demand"], req["supply"], req.get("runMode", "free"), req.get("system"))
-        store.save_params(rid, params)
+        req = run.get("request")
+        try:
+            params = parameters(req["demand"], req["supply"], req.get("runMode", "free"), req.get("system"))
+        except (KeyError, TypeError, ValueError, AttributeError) as e:  # a damaged stored request: not a server error
+            raise HTTPException(422, f"the run's stored request cannot be read: {type(e).__name__}") from e
+        store.save_params(rid, params)  # an older run: computed once, then it is read-only like the others
     return params
 
 

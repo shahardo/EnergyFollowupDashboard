@@ -24,16 +24,28 @@ IsoDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 
 
 class Model(BaseModel):
-    """בסיס: שדות לא מוכרים נדחים (כמו strict ב-Zod? לא: Zod מתעלם מהם, ולכן גם כאן מתעלמים)."""
+    """Base of the file models: unknown fields are ignored, like Zod's default `z.object` (a saved file may carry
+    fields from a newer version; they are dropped on load). NaN / Infinity are refused in every float. The request
+    bodies of the API (`Pair`, `RunRequest`, ...) are `Strict` instead: an unknown field there is a mistake."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
+
+
+class Strict(BaseModel):
+    """Base of the API's request bodies: an unknown field is a 422, and NaN / Infinity are refused."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+#: A yearly growth rate as a fraction: more than -100% and at most +100% per year (a larger one overflows `(1+g)^t`).
+GrowthRate = Annotated[float, Field(gt=-1, le=1)]
 
 
 # ---------- ביקוש ----------
 class NonElectric(Model):
     fuels: NonNeg
     gas: NonNeg
-    growthRate: float
+    growthRate: GrowthRate
     electrifyOffset: NonNeg | None = None
 
 
@@ -52,7 +64,7 @@ class SubSector(Model):
     label: str
     elecShare: Unit
     fuelShare: Unit
-    growthRate: float | None = None
+    growthRate: GrowthRate | None = None
     series: DemandSeries | None = None
 
 
@@ -74,7 +86,7 @@ class SectorDemand(Model):
     key: Annotated[str, Field(min_length=1)]
     label: str
     baseEnergy: NonNeg
-    growthRate: float
+    growthRate: GrowthRate
     curve: Literal["linear", "exp", "s"]
     sMidYear: Year | None = None
     efficiencyRate: Unit

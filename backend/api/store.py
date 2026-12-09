@@ -27,7 +27,12 @@ from typing import Any, Protocol
 
 log = logging.getLogger("energy.store")
 
-_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+#: The blobs the mirror restores and uploads: scenarios/<id>.json and runs/<id> + one of the run suffixes below.
+_MIRRORED = {
+    "scenarios": (".json",),
+    "runs": (".json", ".result.json", ".log", ".params.json"),
+}
 #: קודי צבע ותנועת סמן של הטרמינל (פסי ההתקדמות של linopy) שלא מוצגים בדפדפן.
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 #: הכי הרבה בתים של לוג בקריאה אחת.
@@ -74,7 +79,7 @@ def new_id() -> str:
 
 def valid_id(i: str) -> bool:
     """מזהה בטוח לשם קובץ."""
-    return bool(_ID.match(i))
+    return bool(_ID.fullmatch(i))  # fullmatch: `$` would also accept a trailing newline
 
 
 def _parse_time(value: str) -> datetime:
@@ -89,6 +94,42 @@ def _parse_time(value: str) -> datetime:
 def now_iso() -> str:
     """הזמן הנוכחי ב-UTC, ISO 8601 עם מיקרו-שניות (כדי שהמיון לפי זמן יהיה יציב)."""
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def mirrored_name(name: str) -> bool:
+    """Whether a bucket blob / local file (`runs/<id>.json`, `scenarios/<id>.json`, ...) belongs to the state: a safe id
+    and one of the known suffixes. Anything else (`.tmp-*`, `.corrupt`, `../x`, nested paths) is neither restored nor
+    pushed."""
+    folder, _, base = name.partition("/")
+    suffixes = _MIRRORED.get(folder)
+    if suffixes is None or "/" in base:
+        return False
+    return any(base.endswith(x) and valid_id(base[: -len(x)]) for x in suffixes)
+
+
+def _stamp(path: Path) -> tuple[int, int]:
+    """(mtime_ns, size): what tells a file changed since it was last pushed."""
+    st = path.stat()
+    return st.st_mtime_ns, st.st_size
+
+
+def changed_files(local_dir: Path, sent: dict[str, tuple[int, int]]) -> list[tuple[str, Path]]:
+    """The state files to push: the mirrored names only, and only those whose (mtime, size) differs from `sent`."""
+    out = []
+    for folder in _MIRRORED:
+        for path in sorted((local_dir / folder).glob("*")):
+            name = f"{folder}/{path.name}"
+            if path.is_file() and mirrored_name(name):
+                try:
+                    if sent.get(name) != _stamp(path):
+                        out.append((name, path))
+                except OSError:  # deleted between the listing and the stat
+                    continue
+    return out
+
+
+class PreconditionFailed(Exception):
+    """An `If-Match` did not match the stored scenario."""
 
 
 class HubClient(Protocol):
@@ -109,21 +150,25 @@ class GcsClient:
         from google.cloud import storage
 
         self.client = storage.Client()
+        #: name -> stamp of what the bucket holds (restored or pushed), so a push uploads only what changed.
+        self._sent: dict[str, tuple[int, int]] = {}
 
     def download(self, bucket: str, local_dir: Path) -> None:
         for blob in self.client.bucket(bucket).list_blobs():
-            if blob.name.endswith("/"):
+            if not mirrored_name(blob.name):  # never write a path the state does not use (`../x`, nested, temp files)
+                log.warning("skipping unexpected blob %r in the state bucket", blob.name)
                 continue
             dest = local_dir / blob.name
             dest.parent.mkdir(parents=True, exist_ok=True)
             blob.download_to_filename(str(dest))
+            self._sent[blob.name] = _stamp(dest)
 
     def upload(self, bucket: str, local_dir: Path, message: str) -> None:
         bkt = self.client.bucket(bucket)
-        for pattern in ("scenarios/*", "runs/*"):
-            for path in local_dir.glob(pattern):
-                if path.is_file() and not path.name.endswith(CORRUPT_SUFFIX):
-                    bkt.blob(f"{path.parent.name}/{path.name}").upload_from_filename(str(path))
+        for name, path in changed_files(local_dir, self._sent):
+            stamp = _stamp(path)
+            bkt.blob(name).upload_from_filename(str(path))
+            self._sent[name] = stamp
 
     def delete(self, bucket: str, names: list[str]) -> None:
         """Deletes these blobs (paths relative to the state folder); ones already gone are ignored."""
@@ -131,6 +176,7 @@ class GcsClient:
 
         bkt = self.client.bucket(bucket)
         for name in names:
+            self._sent.pop(name, None)
             try:
                 bkt.blob(name).delete()
             except NotFound:
@@ -213,6 +259,8 @@ class Store:
         (folder / "scenarios").mkdir(parents=True, exist_ok=True)
         (folder / "runs").mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        #: One lock per scenario id, so two replaces of the same scenario are serialised (`_scenario_lock`).
+        self._scenario_locks: dict[str, threading.Lock] = {}
         #: Run summaries (no `request`) by file, with the (mtime_ns, size) they were read at; guarded by `_cache_lock`.
         self._run_cache: dict[Path, tuple[tuple[int, int], dict]] = {}
         self._cache_lock = threading.Lock()
@@ -221,9 +269,15 @@ class Store:
     def _write(self, path: Path, data: Any) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
-        os.replace(tmp, path)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, allow_nan=False)  # NaN / Infinity are not JSON
+                f.flush()
+                os.fsync(f.fileno())  # the bytes are on disk before the rename makes them the file
+            os.replace(tmp, path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)  # a failed write leaves no `.tmp-*` behind
+            raise
         with self._cache_lock:
             self._run_cache.pop(path, None)  # the stat key could miss two writes inside one timestamp tick
         if self.sync:
@@ -260,6 +314,27 @@ class Store:
         }
         self._write(self.folder / "scenarios" / f"{sid}.json", {"meta": meta, "file": envelope})
         return meta
+
+    def _scenario_lock(self, sid: str) -> threading.Lock:
+        with self._lock:
+            return self._scenario_locks.setdefault(sid, threading.Lock())
+
+    def scenario_etag(self, sid: str) -> str | None:
+        """The entity tag of a stored scenario (its `storedAt`, unique per write), or None if there is none."""
+        row = self._read(self.folder / "scenarios" / f"{sid}.json") if valid_id(sid) else None
+        stored = row.get("meta", {}).get("storedAt") if isinstance(row, dict) else None
+        return f'"{stored}"' if stored else None
+
+    def replace_scenario(self, sid: str, envelope: dict, if_match: str | None = None) -> dict | None:
+        """Replaces a stored scenario. None = there is none; `PreconditionFailed` = `if_match` is not its current etag
+        (somebody saved over it since it was read). The check and the write happen under the scenario's own lock."""
+        with self._scenario_lock(sid):
+            current = self.scenario_etag(sid)
+            if current is None:
+                return None
+            if if_match is not None and if_match.strip() not in ("*", current):
+                raise PreconditionFailed(sid)
+            return self.save_scenario(envelope, sid)
 
     def list_scenarios(self) -> list[dict]:
         """ה-meta של כל התרחישים, החדשים קודם."""

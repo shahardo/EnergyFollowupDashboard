@@ -9,6 +9,8 @@
 import { z } from 'zod';
 
 const fraction = z.number().min(0).max(1);
+/** A yearly growth rate (fraction per year): above -100% and at most +100% (a larger one overflows `(1 + g)^t`). */
+const growthRate = z.number().gt(-1).lte(1);
 /** A calendar year the model can work with. Bounds every year field, so no request can ask for a billion-year loop. */
 export const Year = z.number().int().min(2000).max(2100);
 /** A rule's start year: 0 is allowed (a `residual` rule has no start year of its own). */
@@ -45,7 +47,7 @@ export const SubSectorSchema = z.object({
   /** החלק מהביקוש שאינו חשמל של המגזר (0..1), קבוע לאורך השנים. */
   fuelShare: fraction,
   /** צמיחה שנתית (שבר לשנה) של החשמל בתת-המגזר. אם חסר: של המגזר. */
-  growthRate: z.number().optional(),
+  growthRate: growthRate.optional(),
   /** Yearly demand of the sub-sector from a data file (see DemandSeriesSchema). */
   series: DemandSeriesSchema.optional(),
 });
@@ -74,7 +76,7 @@ export const SectorDemandSchema = z.object({
   /** ביקוש החשמל בשנת הבסיס (J). */
   baseEnergy: z.number().nonnegative(),
   /** צמיחה שנתית (שבר לשנה). */
-  growthRate: z.number(),
+  growthRate: growthRate,
   curve: z.enum(['linear', 'exp', 's']),
   sMidYear: Year.optional(),
   /** התייעלות שנתית של המגזר (שבר לשנה). */
@@ -89,7 +91,7 @@ export const SectorDemandSchema = z.object({
       /** גז טבעי בשימוש ישיר (לא לייצור חשמל) בשנת הבסיס (J). */
       gas: z.number().nonnegative(),
       /** צמיחה שנתית (שבר לשנה), ריבית דריבית. */
-      growthRate: z.number(),
+      growthRate: growthRate,
       /** J דלק שנחסכים על כל J חשמל שנוסף במגזר (חשמול, למשל רכב חשמלי). */
       electrifyOffset: z.number().nonnegative().optional(),
     })

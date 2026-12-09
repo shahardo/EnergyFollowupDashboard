@@ -63,8 +63,14 @@ def _child(request: dict, log_path: str, result_path: str, time_limit: float) ->
         # One short line: the traceback is in the log (written above), not in a field that unauthenticated readers get.
         result = {"status": "failed", "error": short_error(f"{type(e).__name__}: {e}")}
     tmp = result_path + ".tmp"
+    try:
+        text = json.dumps(result, allow_nan=False)  # NaN / Infinity would not parse in the browser
+    except ValueError:
+        text = json.dumps({"status": "failed", "error": "the solver returned a non-finite number"})
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(result, f)
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, result_path)
 
 

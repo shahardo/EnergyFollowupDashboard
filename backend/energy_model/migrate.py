@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
+from typing import get_args
+
 from .data import supply_preset
+from .schema import DemandPreset, SupplyPreset
 from .units import from_gw, from_pct, from_twh
 
 ECONOMIC_FIELDS = (
@@ -104,7 +107,11 @@ def _ramp(r: dict) -> dict:
 
 def migrate_supply_v1(s: dict) -> dict:
     """תרחיש היצע v1 → v2, עם הנתונים הכלכליים מהתרחיש המוכן."""
-    preset = supply_preset(s.get("demandPreset") or "medium", s.get("preset") or "declared")
+    demand_name, policy = s.get("demandPreset") or "medium", s.get("preset") or "declared"
+    # The names pick a file under src/data/scenarios: only the known ones (no `../x`).
+    if demand_name not in get_args(DemandPreset) or policy not in get_args(SupplyPreset):
+        raise ValueError(f"unknown preset: demandPreset={demand_name!r}, preset={policy!r}")
+    preset = supply_preset(demand_name, policy)
     base = {x["key"]: x for x in preset["sources"]}
     sources = []
     for x in s["sources"]:

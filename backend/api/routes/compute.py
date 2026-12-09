@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from energy_model import schema
 from energy_model.autofill import auto_adjust
@@ -24,12 +24,12 @@ from energy_model.supply import compute_demand_series, compute_series
 router = APIRouter(prefix="/api", tags=["compute"])
 
 
-class Pair(BaseModel):
+class Pair(schema.Strict):
     demand: schema.DemandScenario
     supply: schema.SupplyScenario
 
 
-class PriorityOptions(BaseModel):
+class PriorityOptions(schema.Strict):
     weights: dict[Literal["sustainability", "affordability", "security", "feasibility"], float]
     minFeasibility: float = Field(ge=0, le=1)
     retireBelow: float = Field(ge=0, le=10)
