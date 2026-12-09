@@ -132,7 +132,7 @@ src/
   components/
     charts/GroupToggles.tsx  GroupToggles (legend list under a chart without a panel: priority, optimisation; one line per group, a triangle opens its item names below),
                          useGroupBands (groups → bands under the shared expand state)
-    charts/              StackedAreaChart, GanttChart (energy-sources Gantt with a KPI box per source; both: ref → toPng), ChartCard (title, `controls`
+    charts/              StackedAreaChart, GanttChart (energy-sources Gantt with a KPI box per source; both: ref → toPng; the Gantt's option is composed from `charts/gantt/`: `buildBackgroundSeries`, `buildKpiSeries`, `buildTaskSeries`, `buildTooltip` over one `GanttCtx`, types and constants in `ganttTypes.ts`), ChartCard (title, `controls`
                          slot, CSV/PNG/טבלה, compare chip; the chart goes in as children), palette, echartsCore.ts (ChartHandle,
                          themeColors, BASE_OPTION, textWidth with the page font read once, useChartPng)
     charts/patterns.ts   striped canvas fill (reduction band, Gantt progress)
@@ -149,7 +149,7 @@ src/
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
     plan/                demandSeries.ts (useDemandChart: the demand chart's series for both tabs: sectors / carriers view, fuel scope),
                          demandGroups.ts (demandGroups, topSectors, demandGroupKeys), supplyGroups.ts (sourceCategoryGroups, categoryTotals,
-                         supplyCarrierGroups, supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
+                         supplyCarrierGroups, supplyStack (the supply chart's stack, shared by the free and limited charts), supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
                          SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
                          chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name, the open list is wider; ChartCard's header is a grid (`ChartCard.module.css`, the card is a container): title | controls | טבלה / CSV / PNG on one row, and when the card is too narrow (container query: 31rem, 39rem with `wideControls`, the supply card's switch + select) the controls drop to a row under the title + buttons, so the buttons never wrap alone),
@@ -160,7 +160,7 @@ src/
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
     layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
                          drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
-                         UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
+                         UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (+ `actionParts.tsx`: ActionHeader / Card / PairRow, and `ServerCard.tsx`: the server card) (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete), ErrorBoundary (+ errorReset.ts: the fallback for a render error: Hebrew message, reload, and
                          "reset saved data" with an inline confirm that removes `PERSISTED_KEYS` (every persisted store key and its `/backup`, except the api token; a test checks the list against the
                          stores' `name:` fields); wraps `<Routes>` in App (reset when the route changes) and the optimisation tab's result charts (reset when the run changes); the only `console.error` in `src/`)
@@ -200,6 +200,7 @@ src/
                          display: one request at a time, aborted when the run changes or the page unmounts); OptimizePage's show / open / history Select go through
                          one `latestOnly`, and the submit watch and request end with the page
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
+  pages/optimize/useOsemosysSeries.ts the optimisation tab's derived series (per source / carrier, groups, bands, the scenario's comparison lines); runText.ts (statusText, describeRun, runLabel)
   pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
