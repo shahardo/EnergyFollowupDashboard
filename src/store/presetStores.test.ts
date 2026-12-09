@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { useDemandStore } from './demandStore';
+import { linkStores } from './linkStores';
 import { useSupplyStore } from './supplyStore';
 import { SupplyFileSchema } from '../schema';
 
 describe('demand store presets', () => {
+  beforeAll(() => void linkStores());
   beforeEach(() => {
     useDemandStore.getState().select('medium');
     for (const p of ['low', 'medium', 'high'] as const) {

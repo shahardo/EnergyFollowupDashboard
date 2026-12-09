@@ -200,6 +200,7 @@ src/
   pages/optimize/        latestOnly (the "newest request wins" guard: `begin()` aborts the previous request, `cancel()` on unmount), useRunPolling (polls the run on
                          display: one request at a time, aborted when the run changes or the page unmounts); OptimizePage's show / open / history Select go through
                          one `latestOnly`, and the submit watch and request end with the page
+  store/linkStores.ts    linkStores(): the explicit demand → supply preset link (idempotent, returns an unlink function)
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
   pages/optimize/useOsemosysSeries.ts the optimisation tab's derived series (per source / carrier, groups, bands, the scenario's comparison lines); runText.ts (statusText, describeRun, runLabel)
   pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
@@ -297,7 +298,7 @@ main calculation. Loading it doesn't touch the active scenario's save handle.
 `declared` = stated policy / `tested` = net-zero), each fitted so that its demand is fully met (energy and peak) in
 every year: 9 supply presets. A `Select` in each chart card's title row (its chevron replaced by a small recessed glossy
 "LED" rectangle, `ScenarioSwatch`; in the open list it sits at the left of each option; colours `demandPresetColors` / `supplyPresetColors` in `palette.ts`, also shown in the list) picks the demand preset / the policy (it replaced
-the name box). The supply store follows the demand store's `active` (subscription → `setDemandPreset`), so switching
+the name box). The supply store follows the demand store's `active` (`src/store/linkStores.ts`: `linkStores()` subscribes demand → `setDemandPreset`, called once from `main.tsx`; importing a store registers nothing, so a test that needs the link calls it), so switching
 demand keeps the policy and shows its version for the new demand.
 Demand store: `active`, `scenarios: Record<DemandPreset, …>`; supply store: `demandPreset`, `active`,
 `scenarios: Record<DemandPreset, Record<SupplyPreset, …>>`. Every slot keeps its own edits (persisted), and `scenario`

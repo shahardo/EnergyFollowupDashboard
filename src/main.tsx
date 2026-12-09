@@ -6,6 +6,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import sliderClasses from './components/controls/Slider.module.css';
+import { linkStores } from './store/linkStores';
+
+// Both persisted stores have hydrated at import; now the supply store starts following the demand preset.
+linkStores();
 
 // כשהדף עטוף במסמך אחר (Artifact), ה-<html> שלו לא נושא dir ו-lang, ולכן קובעים אותם כאן.
 document.documentElement.dir = 'rtl';

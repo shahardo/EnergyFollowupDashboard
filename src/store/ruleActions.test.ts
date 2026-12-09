@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { computeDemandSeries } from '../model/series';
 import { fuelBandOf, ruleCapacity } from '../model/rules';
 import { interpolateCapacity } from '../model/supply';
 import { fromGW, toGW } from '../model/units';
 import { useDemandStore } from './demandStore';
+import { linkStores } from './linkStores';
 import { useSupplyStore } from './supplyStore';
 import { useUiStore } from './uiStore';
 
@@ -12,6 +13,7 @@ const source = (key: string) => st().scenario.sources.find((s) => s.key === key)
 const totals = () => computeDemandSeries(useDemandStore.getState().scenario).totals;
 
 describe('rule actions of the supply store', () => {
+  beforeAll(() => void linkStores());
   beforeEach(() => {
     useDemandStore.getState().select('medium');
     st().select('declared');

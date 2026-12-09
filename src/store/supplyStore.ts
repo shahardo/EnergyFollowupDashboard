@@ -154,7 +154,10 @@ export function repairSupplyScenario(
   return { scenario: res.value, repaired: true };
 }
 
-/** חנות תרחישי ההיצע (נשמרת ב-localStorage, גרסה 3). עוקבת אחרי תרחיש הביקוש הנבחר. */
+/**
+ * The supply scenarios store (persisted, version 6). It follows the demand store's chosen preset through `linkStores()`
+ * (called from `main.tsx`), not as a side effect of importing this module.
+ */
 export const useSupplyStore = create<SupplyState>()(
   persist(
     (set, get) => ({
@@ -164,12 +167,11 @@ export const useSupplyStore = create<SupplyState>()(
       scenario: structuredClone(supplyPresets[useDemandStore.getState().active][DEFAULT_SUPPLY_PRESET]),
       previous: null,
       select: (active) => set((st) => ({ active, scenario: st.scenarios[st.demandPreset][active], previous: null })),
-      setDemandPreset: (demandPreset) =>
-        set((st) =>
-          st.demandPreset === demandPreset
-            ? {}
-            : { demandPreset, scenario: st.scenarios[demandPreset][st.active], previous: null },
-        ),
+      setDemandPreset: (demandPreset) => {
+        // A real no-op: `set({})` would still notify every subscriber.
+        if (get().demandPreset === demandPreset) return;
+        set((st) => ({ demandPreset, scenario: st.scenarios[demandPreset][st.active], previous: null }));
+      },
       setFillPriority: (fillPriority) => set(patchActive((sc) => ({ ...sc, fillPriority }))),
       applyAutoFill: (next) =>
         set((st) => ({ ...patchActive(() => detachChanged(st.scenario, next))(st), previous: st.scenario })),
@@ -259,7 +261,7 @@ export const useSupplyStore = create<SupplyState>()(
           }),
         ),
       setScenario: (s) => {
-        const st = useSupplyStore.getState();
+        const st = get();
         const demandPreset = s.demandPreset ?? st.demandPreset;
         const active = s.preset ?? st.active;
         const scenario = upgradeSupply({ ...s, preset: active, demandPreset }, supplyPresets[demandPreset][active]);
@@ -270,7 +272,8 @@ export const useSupplyStore = create<SupplyState>()(
           scenarios: withSlot(st.scenarios, demandPreset, active, scenario),
           previous: null,
         });
-        // ההיצע הותאם לתרחיש ביקוש מסוים: מציגים אותו מולו.
+        // The supply was fitted to a specific demand scenario: show it against that one. The supply store already
+        // holds `demandPreset`, so the demand store's change reaches `setDemandPreset` (via linkStores) as a no-op.
         if (useDemandStore.getState().active !== demandPreset) useDemandStore.getState().select(demandPreset);
       },
       rename: (name) => set(patchActive((sc) => ({ ...sc, name }))),
@@ -280,9 +283,10 @@ export const useSupplyStore = create<SupplyState>()(
     {
       name: 'energy-dashboard/supply',
       storage: safeJSONStorage,
-      // גרסה 4: מקורות חדשים (upgradeSupply ב-merge מוסיף אותם, כבויים).
+      // Version 4: new sources (upgradeSupply in merge adds them, disabled).
+      // Version 5: SI units (file format v2) and economics; scenarios of earlier versions are converted by `migrate`
+      // and upgradeSupply fills in the rest.
       // Version 6: build-out rules on the sources (a legacy `planParams` is converted by upgradeSupply in merge).
-      // גרסה 5: יחידות SI (פורמט v2) ונתונים כלכליים; התרחישים מגרסאות קודמות מומרים, ו-upgradeSupply משלים.
       version: 6,
       partialize: (st) => ({ active: st.active, scenarios: st.scenarios }),
       // גרסאות קודמות שמרו תרחיש אחד (1) או שלושה (2): הם נכנסים לשורה של הביקוש הבינוני.
@@ -333,8 +337,3 @@ export const useSupplyStore = create<SupplyState>()(
     },
   ),
 );
-
-// תרחיש ההיצע עוקב אחרי תרחיש הביקוש הנבחר.
-useDemandStore.subscribe((s, prev) => {
-  if (s.active !== prev.active) useSupplyStore.getState().setDemandPreset(s.active);
-});
