@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -82,3 +83,50 @@ def test_only_jobs_that_need_it_get_the_identity_token():
     for path in WORKFLOWS:
         wf = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert "id-token" not in (wf.get("permissions") or {}), path.name
+
+
+def test_python_installs_are_locked():
+    """The image and CI install with the committed constraints, which pin every package (runtime and dev) exactly."""
+    constraints = (ROOT / "backend" / "constraints.txt").read_text(encoding="utf-8")
+    pins = [line for line in constraints.splitlines() if line and not line.startswith(("#", " "))]
+    assert pins and all(re.fullmatch(r"[\w.-]+==[\w.+!-]+", line) for line in pins), pins
+    names = {line.split("==")[0].lower() for line in pins}
+    declared = (ROOT / "backend" / "pyproject.toml").read_text(encoding="utf-8")
+    wanted = (
+        "fastapi",
+        "uvicorn",
+        "numpy",
+        "pandas",
+        "pyyaml",
+        "google-cloud-storage",
+        "highspy",
+        "tz-osemosys",
+        "pytest",
+    )
+    for dep in wanted:
+        assert dep in names, dep
+    assert "highspy==1.14.0" in declared and "highspy==1.14.0" in constraints
+    assert "-c backend/constraints.txt" in dockerfile()
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "-c constraints.txt" in ci  # the python job runs in backend/
+
+
+def test_base_images_are_pinned_by_digest():
+    """A tag moves; a digest does not. The tag stays in a comment so a human can see what it stands for."""
+    lines = dockerfile().splitlines()
+    froms = [i for i, line in enumerate(lines) if line.startswith("FROM ")]
+    assert len(froms) == 2
+    for i in froms:
+        tag = re.match(r"FROM ([\w.-]+:[\w.-]+)@sha256:[0-9a-f]{64}( AS \w+)?$", lines[i])
+        assert tag, lines[i]
+        # a Dockerfile comment must be on its own line, so the tag the digest stands for sits just above
+        assert lines[i - 1].startswith("# " + tag.group(1)), lines[i - 1]
+
+
+def test_vite_node_is_declared():
+    """Four npm scripts run through `vite-node`; relying on vitest to install it breaks them silently."""
+    pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    assert "vite-node" in pkg["devDependencies"]
+    assert re.match(r">=\d+", pkg["engines"]["node"])
+    for script in pkg["scripts"].values():
+        assert "vite-node" not in script or "vite-node" in pkg["devDependencies"]

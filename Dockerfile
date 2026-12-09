@@ -4,7 +4,8 @@
 # default 7860).
 
 # ── 1. the dashboard ──────────────────────────────────────────────────────────
-FROM node:22-slim AS web
+# node:22-slim (a Dockerfile comment must be on its own line)
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -17,7 +18,8 @@ COPY backend/tests/zod-schema.json ./backend/tests/zod-schema.json
 RUN npm run build
 
 # ── 2. the API ────────────────────────────────────────────────────────────────
-FROM python:3.12-slim
+# python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -28,10 +30,11 @@ ENV PYTHONUNBUFFERED=1 \
 # an unprivileged user
 RUN useradd -m -u 1000 user
 WORKDIR /home/user/app
-# dependencies first (cached while only the code changes)
-COPY backend/pyproject.toml backend/pyproject.toml
+# dependencies first (cached while only the code changes); backend/constraints.txt pins every package exactly
+# (regenerate it as its header says), so two builds of the same commit install the same versions
+COPY backend/pyproject.toml backend/constraints.txt backend/
 RUN python -c "import tomllib; d = tomllib.load(open('backend/pyproject.toml', 'rb')); print('\n'.join(d['project']['dependencies']))" > /tmp/requirements.txt \
-    && pip install -r /tmp/requirements.txt
+    && pip install -c backend/constraints.txt -r /tmp/requirements.txt
 COPY backend/energy_model backend/energy_model
 COPY backend/api backend/api
 COPY src/data src/data

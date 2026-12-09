@@ -32,10 +32,11 @@ is actually organised.
 | `npm run fit:supply` | Regenerate the 9 supply presets from `src/data/policies/` (run after editing a policy or a demand preset) |
 | `npm run goldens` | Rewrite `backend/tests/goldens/*.json` (TS engine outputs for every preset pair) after changing a calculation |
 | `npm run schema` | Rewrite `backend/tests/zod-schema.json` after changing a Zod schema (then mirror it in `backend/energy_model/schema.py`) |
-| `npm run api` | The Python server at http://localhost:8000 (needs `backend/.venv`: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"`; **Python must be 3.11 or 3.12**, `requires-python` is `<3.13` because `highspy==1.14.0` / `pandas<3` / `h5py` have no wheels for newer versions; on Windows `py -3.12 -m venv .venv`, `.venv\Scripts\pip`); `npm run dev` proxies `/api` to it |
+| `npm run api` | The Python server at http://localhost:8000 (needs `backend/.venv`: `python3.12 -m venv .venv && .venv/bin/pip install -c constraints.txt -e ".[dev]"`; **Python must be 3.11 or 3.12**, `requires-python` is `<3.13` because `highspy==1.14.0` / `pandas<3` / `h5py` have no wheels for newer versions; on Windows `py -3.12 -m venv .venv`, `.venv\Scripts\pip`); `npm run dev` proxies `/api` to it |
 | `npm run test:py` | pytest (ruff: `cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .`) |
 | `python -m energy_model.fit_presets [--check]` | (in `backend/`) the Python twin of `fit:supply`; `--check` = byte-identical to the committed presets |
 | `python -m energy_model.osemosys.export --demand medium --policy declared --out <dir>` | (in `backend/`) write the generated OSeMOSYS model in osemosys_israel's layout (`osemosys_data_yaml/israel_energy_model.yaml` + README) |
+| `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.12 -o constraints.txt --no-header` | Regenerate `backend/constraints.txt`, the exact version of every Python package (runtime + dev); the Dockerfile and the CI python job install with `-c constraints.txt`; run `npm run test:py` after it |
 | `docker build -t energy-dashboard .` | The server image (listens on `$PORT`, default 7860); deployed with `gcloud run deploy --source .` |
 
 CI (`.github/workflows/ci.yml`) runs lint, test, and build, a **python** job (ruff, `fit_presets --check`, pytest
