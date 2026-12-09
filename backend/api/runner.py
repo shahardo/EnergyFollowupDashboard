@@ -81,9 +81,18 @@ class Runner:
         self._stop = threading.Event()
         self._ctx = mp.get_context("spawn")
         self._thread = threading.Thread(target=self._loop, name="runner", daemon=True)
+        self._started = False
 
     def start(self) -> None:
+        self._started = True
         self._thread.start()
+
+    def _ensure_thread(self) -> None:
+        """Restarts the loop thread if it died (a dead loop would leave every queued run waiting forever)."""
+        if self._started and not self._stop.is_set() and not self._thread.is_alive():
+            log.error("the runner thread was dead; restarting it")
+            self._thread = threading.Thread(target=self._loop, name="runner", daemon=True)
+            self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
@@ -100,6 +109,7 @@ class Runner:
         run = self.store.create_run(request)
         with self._lock:
             self._queue.append(run["id"])
+            self._ensure_thread()
         return run
 
     def queue_position(self, rid: str) -> int | None:
@@ -119,20 +129,34 @@ class Runner:
         self.store.update_run(rid, status="cancelled", finishedAt=now_iso())
         return True
 
+    def _fail(self, rid: str, error: str) -> None:
+        """Marks a run failed with a short message; never raises (the loop must go on)."""
+        try:
+            self.store.update_run(rid, status="failed", error=error[:200], finishedAt=now_iso())
+        except Exception:  # noqa: BLE001
+            log.exception("could not mark run %s as failed", rid)
+
     def _start_next(self) -> None:
+        """Starts the next queued run. A run that cannot start (corrupt file, no process) is failed, not raised."""
         rid = self._queue.popleft()
-        run = self.store.get_run(rid)
-        if run is None:
-            return
-        log_path = self.store.run_path(rid, ".log")
-        result_path = self.store.run_path(rid, ".result.tmp.json")
-        Path(log_path).write_text("", encoding="utf-8")
-        proc = self._ctx.Process(
-            target=_child, args=(run["request"], str(log_path), str(result_path), self.time_limit), daemon=True
-        )
-        proc.start()
-        self._active[rid] = (proc, time.monotonic())
-        self.store.update_run(rid, status="running", startedAt=now_iso())
+        try:
+            run = self.store.get_run(rid)
+            if run is None:
+                log.warning("queued run %s has no readable file; skipping it", rid)
+                return
+            log_path = self.store.run_path(rid, ".log")
+            result_path = self.store.run_path(rid, ".result.tmp.json")
+            Path(log_path).write_text("", encoding="utf-8")
+            proc = self._ctx.Process(
+                target=_child, args=(run["request"], str(log_path), str(result_path), self.time_limit), daemon=True
+            )
+            proc.start()
+            self._active[rid] = (proc, time.monotonic())
+            self.store.update_run(rid, status="running", startedAt=now_iso())
+        except Exception as e:  # noqa: BLE001
+            log.exception("run %s could not be started", rid)
+            self._active.pop(rid, None)
+            self._fail(rid, f"could not start: {type(e).__name__}: {e}")
 
     def _finish(self, rid: str, proc: mp.Process, timed_out: bool) -> None:
         import json
@@ -161,14 +185,25 @@ class Runner:
 
     def _loop(self) -> None:
         while not self._stop.wait(0.5):
-            with self._lock:
-                for rid, (proc, started) in list(self._active.items()):
-                    timed_out = proc.is_alive() and time.monotonic() - started > self.time_limit + KILL_GRACE
-                    if timed_out:
-                        proc.terminate()
-                    if not proc.is_alive() or timed_out:
+            try:
+                self._tick()
+            except Exception:  # noqa: BLE001 - one bad iteration must not kill the thread
+                log.exception("runner iteration failed")
+
+    def _tick(self) -> None:
+        """One pass: collect finished or timed-out runs, then start queued ones."""
+        with self._lock:
+            for rid, (proc, started) in list(self._active.items()):
+                timed_out = proc.is_alive() and time.monotonic() - started > self.time_limit + KILL_GRACE
+                if timed_out:
+                    proc.terminate()
+                if not proc.is_alive() or timed_out:
+                    self._active.pop(rid, None)  # first, so a failing _finish never leaves the run "active"
+                    try:
                         proc.join(timeout=5)
-                        self._active.pop(rid)
                         self._finish(rid, proc, timed_out)
-                while self._queue and len(self._active) < self.max_active:
-                    self._start_next()
+                    except Exception as e:  # noqa: BLE001 - e.g. a full disk in save_result, an unreadable result
+                        log.exception("finishing run %s failed", rid)
+                        self._fail(rid, f"could not store the result: {type(e).__name__}: {e}")
+            while self._queue and len(self._active) < self.max_active:
+                self._start_next()
