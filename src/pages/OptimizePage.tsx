@@ -16,7 +16,9 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
+import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
+import { latestOnly } from './optimize/latestOnly';
+import { isActive as active, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
@@ -65,7 +67,6 @@ const isFinalUse = (key: string) => key === FINAL_USE || key.startsWith(`${FINAL
 const finalUseName = (key: string) => he.optimize.emissionsFuels[key.slice(FINAL_USE.length + 1)] ?? he.optimize.emissionsFinalUse;
 /** Its colour in the emissions chart (brown: no source uses it). */
 const FINAL_USE_COLOR = '#8d5524';
-const active = (r: Run | null) => r?.status === 'queued' || r?.status === 'running';
 
 /**
  * טאב האופטימיזציה: שולח את הביקוש וההיצע הפעילים להרצת OSeMOSYS בשרת, עוקב אחרי ההרצה, ומציג את התוצאה
@@ -99,7 +100,8 @@ export function OptimizePage() {
   const nonElectric = useNonElectric();
   const t = he.optimize;
 
-  const fail = (e: unknown) =>
+  const fail = (e: unknown) => {
+    if (isAbortError(e)) return; // a request a newer one replaced, or the page closing: nothing to tell the user
     notifications.show({
       color: 'red',
       message:
@@ -109,15 +111,37 @@ export function OptimizePage() {
             : `${he.server.error} (${e.message})`
           : he.server.error,
     });
+  };
 
   const refreshRuns = useCallback(() => api.listRuns().then(setRuns).catch(() => undefined), []);
 
-  const show = useCallback(async (r: Run) => {
-    setRun(r);
-    // Open while the run is active, and for a failed one (its output says why); a successful run collapses it.
-    setLogOpen(active(r) || r.status === 'failed');
-    setResult(r.status === 'done' ? await api.getResult(r.id).catch(() => null) : null);
-  }, []);
+  // "Which run is on display" is one chain of requests: the newest one wins, an older response is dropped.
+  const [display] = useState(() => latestOnly());
+  useEffect(() => () => display.cancel(), [display]);
+
+  const show = useCallback(
+    async (r: Run) => {
+      const req = display.begin();
+      setRun(r);
+      // Open while the run is active, and for a failed one (its output says why); a successful run collapses it.
+      setLogOpen(active(r) || r.status === 'failed');
+      setResult(null);
+      if (r.status !== 'done') return;
+      const loaded = await api.getResult(r.id, { signal: req.signal }).catch(() => null);
+      if (req.isLatest()) setResult(loaded);
+    },
+    [display],
+  );
+
+  /** Fetches a run and shows it (a newer pick, poll result or unmount drops this one). */
+  const openRun = useCallback(
+    async (id: string) => {
+      const req = display.begin();
+      const r = await api.getRun(id, { signal: req.signal });
+      if (req.isLatest()) await show(r);
+    },
+    [display, show],
+  );
 
   // בטעינה: ההרצות הקודמות, והאחרונה שבהן מוצגת.
   useEffect(() => {
@@ -125,27 +149,33 @@ export function OptimizePage() {
       .listRuns()
       .then((list) => {
         setRuns(list);
-        if (list[0]) return api.getRun(list[0].id).then(show);
+        if (list[0]) return openRun(list[0].id);
       })
       .catch(() => undefined);
-  }, [show]);
+  }, [openRun]);
 
-  // מעקב אחרי הרצה שעוד לא הסתיימה.
-  useEffect(() => {
-    if (!run || !active(run)) return;
-    const timer = setInterval(async () => {
-      try {
-        const next = await api.getRun(run.id);
-        if (!active(next)) {
-          await show(next);
-          refreshRuns();
-        } else setRun(next);
-      } catch {
-        /* ננסה שוב בפעם הבאה */
-      }
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [run, show, refreshRuns]);
+  // מעקב אחרי הרצה שעוד לא הסתיימה (בקשה אחת בכל פעם, מבוטלת כשההרצה מתחלפת או כשהדף נסגר).
+  useRunPolling(
+    run?.id ?? null,
+    active(run),
+    setRun,
+    (next) => {
+      void show(next);
+      refreshRuns();
+    },
+    POLL_MS,
+  );
+
+  // The submit watch (below) and the request itself end with the page: no 35-minute poll after unmount.
+  const watchTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const submitCtrl = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      if (watchTimer.current) clearInterval(watchTimer.current);
+      submitCtrl.current?.abort();
+    },
+    [],
+  );
 
   const submit = async () => {
     setBusy(true);
@@ -153,13 +183,29 @@ export function OptimizePage() {
     setLogOpen(true);
     // שרת שמחכה עד סוף ההרצה (RUN_IN_REQUEST, Cloud Run) עונה רק בסופה: בינתיים מציגים את ההרצה הפעילה מהרשימה,
     // כך שהמצב, הלוג והביטול עובדים גם אז
+    const ctrl = new AbortController();
+    submitCtrl.current = ctrl;
+    let looking = false; // a slow list request makes the next tick skip
     const watch = setInterval(async () => {
-      const list = await api.listRuns().catch(() => null);
-      const current = list?.find(active);
-      if (current) setRun((prev) => (prev?.id === current.id && active(prev) ? prev : current));
+      if (looking) return;
+      looking = true;
+      try {
+        const list = await api.listRuns(undefined, { signal: ctrl.signal }).catch(() => null);
+        const current = list?.find(active);
+        if (current && !ctrl.signal.aborted) {
+          setRun((prev) => (prev?.id === current.id && active(prev) ? prev : current));
+        }
+      } finally {
+        looking = false;
+      }
     }, WATCH_MS);
+    watchTimer.current = watch;
     try {
-      const r = await api.submitRun({ demand, supply, runMode: mode, system: overridesForRun(overrides), name: runName.trim() || undefined });
+      const r = await api.submitRun(
+        { demand, supply, runMode: mode, system: overridesForRun(overrides), name: runName.trim() || undefined },
+        { signal: ctrl.signal },
+      );
+      if (ctrl.signal.aborted) return;
       if (active(r)) setRun(r);
       else await show(r);
       refreshRuns();
@@ -167,7 +213,8 @@ export function OptimizePage() {
       fail(e);
     } finally {
       clearInterval(watch);
-      setBusy(false);
+      watchTimer.current = null;
+      if (!ctrl.signal.aborted) setBusy(false);
     }
   };
 
@@ -175,7 +222,7 @@ export function OptimizePage() {
     if (!run) return;
     try {
       await api.cancelRun(run.id);
-      await show(await api.getRun(run.id));
+      await openRun(run.id);
       refreshRuns();
     } catch (e) {
       fail(e);
@@ -352,7 +399,7 @@ export function OptimizePage() {
     if (!list) return;
     setRuns(list);
     if (run && deleted.includes(run.id)) {
-      if (list[0]) await api.getRun(list[0].id).then(show).catch(() => undefined);
+      if (list[0]) await openRun(list[0].id).catch(() => undefined);
       else {
         setRun(null);
         setResult(null);
@@ -433,7 +480,7 @@ export function OptimizePage() {
               label={t.history}
               data={runs.map((r) => ({ value: r.id, label: runLabel(r) }))}
               value={run?.id ?? null}
-              onChange={(id) => id && api.getRun(id).then(show).catch(fail)}
+              onChange={(id) => id && openRun(id).catch(fail)}
               allowDeselect={false}
             />
           )}

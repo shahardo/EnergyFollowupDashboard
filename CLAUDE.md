@@ -190,7 +190,11 @@ src/
   pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
   i18n/he.ts             Every user-visible string
-  api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin
+  api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin; the read calls
+                         take `{ signal }` (an abort by the caller is an `AbortError`, `isAbortError`; a timeout is an `ApiError`)
+  pages/optimize/        latestOnly (the "newest request wins" guard: `begin()` aborts the previous request, `cancel()` on unmount), useRunPolling (polls the run on
+                         display: one request at a time, aborted when the run changes or the page unmounts); OptimizePage's show / open / history Select go through
+                         one `latestOnly`, and the submit watch and request end with the page
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
   pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)

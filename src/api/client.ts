@@ -179,9 +179,24 @@ export const setApiToken = (t: string | null) => {
   token = t;
 };
 
-async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 30_000): Promise<T> {
+/** Options of a read call: a signal the caller aborts (a newer request, unmount). */
+export interface CallOptions {
+  signal?: AbortSignal;
+}
+
+/** Whether an error is a request the caller aborted on purpose (to be ignored, not shown). */
+export const isAbortError = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
+
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 30_000, signal?: AbortSignal): Promise<T> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
+  const onAbort = () => ctrl.abort();
+  if (signal?.aborted) ctrl.abort();
+  else signal?.addEventListener('abort', onAbort, { once: true });
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       ...init,
@@ -196,13 +211,18 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 30_000)
     const body = text ? JSON.parse(text) : null;
     if (!res.ok) throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : res.statusText);
     return body as T;
+  } catch (e) {
+    // A timeout is an error the user should see; an abort by the caller is not (it keeps its AbortError).
+    if (timedOut && isAbortError(e)) throw new ApiError(0, 'timeout');
+    throw e;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 }
 
-const post = <T>(path: string, body: unknown, timeoutMs?: number) =>
-  call<T>(path, { method: 'POST', body: JSON.stringify(body) }, timeoutMs);
+const post = <T>(path: string, body: unknown, timeoutMs?: number, signal?: AbortSignal) =>
+  call<T>(path, { method: 'POST', body: JSON.stringify(body) }, timeoutMs, signal);
 
 /** הפעולות של השרת. */
 export const api = {
@@ -236,17 +256,19 @@ export const api = {
     system?: SystemOverrides;
     /** The run's display name (optional). */
     name?: string;
-  }) =>
-    post<Run>('/api/osemosys/runs', req, SUBMIT_TIMEOUT_MS),
+  }, o: CallOptions = {}) => post<Run>('/api/osemosys/runs', req, SUBMIT_TIMEOUT_MS, o.signal),
   /** The latest runs, newest first (the server's default is 20; up to 500). */
-  listRuns: (limit?: number) => call<Run[]>(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`),
-  getRun: (id: string) => call<Run>(`/api/osemosys/runs/${encodeURIComponent(id)}`),
+  listRuns: (limit?: number, o: CallOptions = {}) =>
+    call<Run[]>(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`, {}, undefined, o.signal),
+  getRun: (id: string, o: CallOptions = {}) =>
+    call<Run>(`/api/osemosys/runs/${encodeURIComponent(id)}`, {}, undefined, o.signal),
   /** הפלט של הפותר מהבית offset (מעקב בזמן אמת). */
   getLog: (id: string, offset = 0) =>
     call<RunLog>(`/api/osemosys/runs/${encodeURIComponent(id)}/log?offset=${offset}`),
   /** הפרמטרים שנשמרו עם ההרצה. */
   getParameters: (id: string) => call<RunParameters>(`/api/osemosys/runs/${encodeURIComponent(id)}/parameters`),
-  getResult: (id: string) => call<RunResult>(`/api/osemosys/runs/${encodeURIComponent(id)}/result`),
+  getResult: (id: string, o: CallOptions = {}) =>
+    call<RunResult>(`/api/osemosys/runs/${encodeURIComponent(id)}/result`, {}, undefined, o.signal),
   cancelRun: (id: string) => post<unknown>(`/api/osemosys/runs/${encodeURIComponent(id)}/cancel`, {}),
   /** Renames a run (an empty name removes it). */
   renameRun: (id: string, name: string) =>
