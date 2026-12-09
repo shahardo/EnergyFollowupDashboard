@@ -21,7 +21,7 @@ import sys
 import tempfile
 import threading
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -32,6 +32,8 @@ _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 #: הכי הרבה בתים של לוג בקריאה אחת.
 LOG_CHUNK = 256 * 1024
+#: `log_tail` reads at most this many bytes from the end of the log.
+TAIL_BYTES = 64 * 1024
 #: The files of a run (runs/<id><suffix>).
 RUN_SUFFIXES = (".json", ".result.json", ".log", ".params.json", ".result.tmp.json")
 #: Suffix of a state file that could not be parsed: it is renamed so it is never listed, read or uploaded.
@@ -73,6 +75,15 @@ def new_id() -> str:
 def valid_id(i: str) -> bool:
     """מזהה בטוח לשם קובץ."""
     return bool(_ID.match(i))
+
+
+def _parse_time(value: str) -> datetime:
+    """A stored `createdAt` as an aware datetime; an unparsable one counts as very old."""
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def now_iso() -> str:
@@ -202,6 +213,9 @@ class Store:
         (folder / "scenarios").mkdir(parents=True, exist_ok=True)
         (folder / "runs").mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        #: Run summaries (no `request`) by file, with the (mtime_ns, size) they were read at; guarded by `_cache_lock`.
+        self._run_cache: dict[Path, tuple[tuple[int, int], dict]] = {}
+        self._cache_lock = threading.Lock()
 
     # ── כלים ──
     def _write(self, path: Path, data: Any) -> None:
@@ -210,6 +224,8 @@ class Store:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
         os.replace(tmp, path)
+        with self._cache_lock:
+            self._run_cache.pop(path, None)  # the stat key could miss two writes inside one timestamp tick
         if self.sync:
             self.sync.mark_dirty()
 
@@ -330,14 +346,52 @@ class Store:
             self._write(self.run_path(rid), run)
             return run
 
+    def _run_summaries(self) -> list[dict]:
+        """Every run's summary (no `request`), newest first. Only a file that changed since the last call (by
+        mtime and size, or by a write through this store) is parsed again, so polling does not re-read them all."""
+        summaries: list[dict] = []
+        seen: set[Path] = set()
+        for p in (self.folder / "runs").glob("*.json"):  # only runs/<id>.json (not results, temp files or logs)
+            if not valid_id(p.stem):
+                continue
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            seen.add(p)
+            key = (st.st_mtime_ns, st.st_size)
+            with self._cache_lock:
+                hit = self._run_cache.get(p)
+            if hit and hit[0] == key:
+                summaries.append(hit[1])
+                continue
+            run = self._read(p)
+            if isinstance(run, dict) and "createdAt" in run:
+                summary = {k: v for k, v in run.items() if k != "request"}
+                with self._cache_lock:
+                    self._run_cache[p] = (key, summary)
+                summaries.append(summary)
+        with self._cache_lock:
+            for gone in set(self._run_cache) - seen:
+                del self._run_cache[gone]
+        return sorted(summaries, key=lambda r: r["createdAt"], reverse=True)
+
     def list_runs(self, limit: int = 20) -> list[dict]:
         """ההרצות האחרונות (בלי הבקשה המלאה)."""
-        # רק runs/<id>.json (לא התוצאות, קבצים זמניים או לוגים)
-        runs = [self._read(p) for p in (self.folder / "runs").glob("*.json") if valid_id(p.stem)]
-        runs = sorted(
-            (r for r in runs if isinstance(r, dict) and "createdAt" in r), key=lambda r: r["createdAt"], reverse=True
-        )[:limit]
-        return [{k: v for k, v in r.items() if k != "request"} for r in runs]
+        return [dict(r) for r in self._run_summaries()[:limit]]
+
+    def prune_runs(self, keep: int = 200, named_days: float = 30) -> int:
+        """Deletes the oldest finished runs beyond the newest `keep` (here and, on the next push, in the bucket),
+        except runs that have a name and are younger than `named_days`. Queued and running runs are never touched.
+        Returns how many were deleted."""
+        finished = [r for r in self._run_summaries() if r.get("status") not in ("queued", "running")]
+        cutoff = datetime.now(UTC) - timedelta(days=named_days)
+        removed = 0
+        for r in finished[keep:]:
+            if r.get("name") and _parse_time(r["createdAt"]) >= cutoff:
+                continue
+            removed += bool(self.delete_run(r["id"]))
+        return removed
 
     def save_result(self, rid: str, result: dict) -> None:
         """התוצאה של הרצה."""
@@ -352,8 +406,15 @@ class Store:
         p = self.run_path(rid, ".log")
         if not valid_id(rid) or not p.exists():
             return ""
-        text = "\n".join(p.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
-        return self.redact(text)
+        with p.open("rb") as f:  # only the end of the file: a solver log can be tens of MB
+            size = f.seek(0, os.SEEK_END)
+            start = max(0, size - TAIL_BYTES)
+            f.seek(start)
+            data = f.read()
+        rows = data.decode("utf-8", errors="replace").splitlines()
+        if start > 0 and rows:
+            rows = rows[1:]  # the first line began before the window
+        return self.redact("\n".join(rows[-lines:]))
 
     def read_log(self, rid: str, offset: int = 0) -> tuple[str, int]:
         """הפלט של הפותר מהבית offset (עד LOG_CHUNK בתים), בלי קודי צבע של הטרמינל; והמיקום הבא."""
@@ -379,9 +440,8 @@ class Store:
     def fail_interrupted(self) -> int:
         """הרצות שנשארו בתור או באמצע מהפעלה קודמת (השרת הופעל מחדש): מסומנות כנכשלו."""
         n = 0
-        for p in sorted((self.folder / "runs").glob("*.json")):  # every run file, not just the newest N
-            r = self._read(p) if valid_id(p.stem) else None
-            if isinstance(r, dict) and r.get("status") in ("queued", "running"):
+        for r in self._run_summaries():  # every run file, not just the newest N
+            if r.get("status") in ("queued", "running"):
                 self.update_run(
                     r["id"], status="failed", error="interrupted: the server restarted", finishedAt=now_iso()
                 )

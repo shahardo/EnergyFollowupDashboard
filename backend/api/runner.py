@@ -68,11 +68,25 @@ def _child(request: dict, log_path: str, result_path: str, time_limit: float) ->
     os.replace(tmp, result_path)
 
 
+class QueueFull(Exception):
+    """The queue already holds `max_queued` runs."""
+
+
 class Runner:
     """תור ההרצות ותהליכי הפתרון."""
 
-    def __init__(self, store: Store, max_active: int = 1, time_limit: float = 1800, on_finish=None):
+    def __init__(
+        self,
+        store: Store,
+        max_active: int = 1,
+        time_limit: float = 1800,
+        on_finish=None,
+        max_queued: int = 20,
+        keep: int = 200,
+    ):
         self.store = store
+        self.max_queued = max(1, max_queued)  # runs waiting in the queue; one more raises QueueFull
+        self.keep = max(1, keep)  # finished runs kept by `Store.prune_runs`
         self.max_active = max(1, max_active)
         self.time_limit = time_limit
         self.on_finish = on_finish  # נקרא אחרי כל הרצה שהסתיימה (למשל דחיפה למראה)
@@ -106,9 +120,11 @@ class Runner:
                 )
 
     def submit(self, request: dict, name: str | None = None) -> dict:
-        """מוסיף הרצה לתור (עם שם לתצוגה, אם ניתן)."""
-        run = self.store.create_run(request, name)
+        """Adds a run to the queue (with a display name, if any); raises QueueFull, creating nothing, if it is full."""
         with self._lock:
+            if len(self._queue) >= self.max_queued:
+                raise QueueFull(f"queue is full ({self.max_queued} runs waiting)")
+            run = self.store.create_run(request, name)  # a small local write; under the lock so the cap is exact
             self._queue.append(run["id"])
             self._ensure_thread()
         return run
@@ -180,7 +196,12 @@ class Runner:
             )
 
     def _after_finish(self, rid: str) -> None:
-        """Calls `on_finish` (e.g. the bucket push); never raises, and never runs under the runner's lock."""
+        """Prunes old runs, then calls `on_finish` (e.g. the bucket push, which so also deletes what was pruned).
+        Never raises, and never runs under the runner's lock."""
+        try:
+            self.store.prune_runs(self.keep)
+        except Exception:  # noqa: BLE001
+            log.exception("pruning old runs failed")
         if self.on_finish:
             try:
                 self.on_finish(rid)

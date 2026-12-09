@@ -14,7 +14,7 @@ from energy_model.osemosys.build import build_model_dict, energy_system
 from energy_model.osemosys.params import parameters
 
 from ..deps import require_token
-from ..runner import KILL_GRACE
+from ..runner import KILL_GRACE, QueueFull
 
 #: כל כמה שניות בקשה שמחכה להרצה בודקת אותה (RUN_IN_REQUEST).
 WAIT_POLL = 0.5
@@ -85,7 +85,10 @@ def submit(r: RunRequest, request: Request) -> dict:
     if overrides:
         payload["system"] = overrides  # stored with the run, so the parameters and a rerun see it
     params = parameters(payload["demand"], payload["supply"], r.runMode, overrides or None)
-    run = request.app.state.runner.submit(payload, r.name)
+    try:
+        run = request.app.state.runner.submit(payload, r.name)
+    except QueueFull as e:
+        raise HTTPException(status_code=429, detail="queue is full: wait for a run to finish") from e
     # הפרמטרים שהפותר מקבל נשמרים עם ההרצה, כך שאפשר לראות אחר כך על מה היא רצה
     request.app.state.store.save_params(run["id"], params)
     settings = request.app.state.settings

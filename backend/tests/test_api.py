@@ -359,3 +359,28 @@ def test_stuck_runs_are_failed_even_when_there_are_many_files(tmp_path):
         store._write(store.run_path(f"r{i:02d}"), {"id": f"r{i:02d}", "status": "running", "createdAt": f"{i:02d}"})
     assert store.fail_interrupted() == 30
     assert store.get_run("r00")["status"] == "failed"
+
+
+def test_a_full_queue_answers_429_and_an_oversized_body_413(tmp_path, monkeypatch):
+    from api.runner import Runner
+
+    monkeypatch.setattr(Runner, "_tick", lambda self: None)  # nothing starts, so the runs stay queued
+    with make_client(tmp_path, max_queued_runs=2, max_body_bytes=2_000_000) as c:
+        assert c.post("/api/osemosys/runs", json=pair()).status_code == 200
+        assert c.post("/api/osemosys/runs", json=pair()).status_code == 200
+        full = c.post("/api/osemosys/runs", json=pair())
+        assert full.status_code == 429 and "queue is full" in full.json()["detail"]
+        assert len(c.get("/api/osemosys/runs").json()) == 2
+        big = c.post("/api/series", content=b"x" * 2_500_000, headers={"content-type": "application/json"})
+        assert big.status_code == 413
+        assert c.post("/api/series", json=pair()).status_code == 200  # an ordinary request is unaffected
+
+
+def test_settings_are_range_checked():
+    import pytest
+
+    from api.deps import check_settings
+
+    for bad in ({"max_queued_runs": 0}, {"run_keep": 0}, {"max_body_bytes": 10}):
+        with pytest.raises(RuntimeError):
+            check_settings(Settings(**bad))

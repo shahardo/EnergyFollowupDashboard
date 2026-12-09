@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import JSONResponse
 
 from .deps import Settings, check_settings
 from .routes import compute, osemosys, scenarios
@@ -21,6 +22,28 @@ from .store import GcsClient, HubSync, Store
 
 log = logging.getLogger("energy")
 VERSION = "0.1.0"
+
+
+class BodyLimit:
+    """ASGI middleware: a request whose Content-Length is above `max_bytes` gets 413 before its body is read.
+    (A chunked upload has no Content-Length and is not covered.)"""
+
+    def __init__(self, app, max_bytes: int):
+        self.app, self.max_bytes = app, max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            for key, value in scope["headers"]:
+                if key == b"content-length":
+                    try:
+                        too_big = int(value) > self.max_bytes
+                    except ValueError:
+                        too_big = False
+                    if too_big:
+                        response = JSONResponse({"detail": "request body too large"}, status_code=413)
+                        await response(scope, receive, send)
+                        return
+        await self.app(scope, receive, send)
 
 
 def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
@@ -51,6 +74,8 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
             settings.max_active_runs,
             settings.run_time_limit,
             on_finish=(lambda _rid: sync.flush("run finished")) if sync else None,
+            max_queued=settings.max_queued_runs,
+            keep=settings.run_keep,
         )
         app.state.settings, app.state.store, app.state.runner, app.state.sync = settings, store, runner, sync
         if sync:
@@ -63,6 +88,7 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
 
     app = FastAPI(title="Energy dashboard API", version=VERSION, lifespan=lifespan)
     app.state.settings = settings
+    app.add_middleware(BodyLimit, max_bytes=settings.max_body_bytes)  # added first, so CORS wraps its 413
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

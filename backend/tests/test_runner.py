@@ -170,3 +170,30 @@ def test_a_blocking_on_finish_does_not_block_the_queue_calls(tmp_path):
     release.set()
     ticker.join(5)
     assert store.get_run(a["id"])["status"] == "done"
+
+
+def test_the_queue_is_capped_and_a_refused_run_leaves_no_file(tmp_path):
+    import pytest
+
+    from api.runner import QueueFull
+
+    store, runner = make_runner(tmp_path)
+    runner.max_queued = 3
+    for _ in range(3):
+        runner.submit({"runMode": "free"})
+    with pytest.raises(QueueFull):
+        runner.submit({"runMode": "free"})
+    assert len(store.list_runs(100)) == 3
+
+
+def test_a_finished_run_prunes_the_old_ones_before_on_finish(tmp_path):
+    store, runner = make_runner(tmp_path)
+    runner.keep = 2
+    seen = []
+    runner.on_finish = lambda _rid: seen.append(len(store.list_runs(100)))
+    ids = [runner.submit({"runMode": "free"})["id"] for _ in range(4)]
+    for _ in range(40):
+        runner._tick()
+    assert len(seen) == 4
+    assert seen[-1] == 2  # the push that follows the last run already sees the pruned state
+    assert [r["id"] for r in store.list_runs(10)] == ids[::-1][:2]
