@@ -49,21 +49,6 @@ def from_gw(gw: float) -> float:
     return gw * W_PER_GW
 
 
-def to_gw(w: float) -> float:
-    """W → GW."""
-    return w / W_PER_GW
-
-
 def from_pct(pct: float) -> float:
     """אחוזים → שבר."""
     return pct / 100
-
-
-def to_usd_per_tonne(per_kg: float) -> float:
-    """Carbon price: $ per kg CO₂eq → $ per tonne."""
-    return per_kg * KG_PER_TONNE
-
-
-def from_usd_per_tonne(per_tonne: float) -> float:
-    """Carbon price: $ per tonne → $ per kg CO₂eq."""
-    return per_tonne / KG_PER_TONNE

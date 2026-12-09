@@ -1,14 +1,16 @@
-"""מצב השרת: תרחישים שמורים והרצות OSeMOSYS, כקובצי JSON בתיקייה, עם מראה אופציונלית ב-bucket של Google Cloud Storage.
+"""The server state: saved scenarios and OSeMOSYS runs, as JSON files in a folder, with an optional mirror in a Google
+Cloud Storage bucket.
 
-למה קבצים ולא SQLite: המראה מעלה את התיקייה בזמן שהשרת רץ, וקובץ JSON שנכתב אטומית (קובץ זמני ושינוי שם)
-תמיד שלם, בעוד שקובץ SQLite שמועלה באמצע כתיבה יכול להיות פגום.
+Why files and not SQLite: the mirror uploads the folder while the server runs, and a JSON file written atomically (a
+temp file, then a rename)
+is always whole, while a SQLite file uploaded mid-write can be corrupt.
 
-מבנה התיקייה:
-    scenarios/<id>.json        המעטפת של הקובץ השמור (energy-dashboard/v1) ו-meta
-    runs/<id>.json             הבקשה, הסטטוס והזמנים של הרצה
-    runs/<id>.result.json      התוצאה (כשהסתיימה)
-    runs/<id>.params.json      פרמטרי המודל שהפותר קיבל (ביקוש, עלויות, אורך חיים...)
-    runs/<id>.log              הפלט של הפותר
+The folder:
+    scenarios/<id>.json        the saved file's envelope (energy-dashboard/v2) and its meta
+    runs/<id>.json             a run's request, status and times
+    runs/<id>.result.json      the result (when it ended)
+    runs/<id>.params.json      the model parameters the solver got (demand, costs, lifetimes...)
+    runs/<id>.log              the solver's output
 """
 
 from __future__ import annotations
@@ -35,9 +37,9 @@ _MIRRORED = {
     "scenarios": (".json",),
     "runs": (".json", ".result.json", ".log", ".params.json"),
 }
-#: קודי צבע ותנועת סמן של הטרמינל (פסי ההתקדמות של linopy) שלא מוצגים בדפדפן.
+#: Terminal colour and cursor codes (linopy's progress bars) that a browser does not show.
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-#: הכי הרבה בתים של לוג בקריאה אחת.
+#: The most log bytes in one read.
 LOG_CHUNK = 256 * 1024
 #: `log_tail` reads at most this many bytes from the end of the log.
 TAIL_BYTES = 64 * 1024
@@ -74,13 +76,17 @@ def short_error(message: str) -> str:
     return redact_paths(line)[:ERROR_MAX] or "failed"
 
 
+#: Characters of a new scenario / run id (well inside the 64 `valid_id` allows).
+ID_LENGTH = 12
+
+
 def new_id() -> str:
-    """מזהה קצר לתרחיש או להרצה."""
-    return uuid.uuid4().hex[:12]
+    """A short id for a scenario or a run."""
+    return uuid.uuid4().hex[:ID_LENGTH]
 
 
 def valid_id(i: str) -> bool:
-    """מזהה בטוח לשם קובץ."""
+    """An id that is safe as a file name."""
     return bool(_ID.fullmatch(i))  # fullmatch: `$` would also accept a trailing newline
 
 
@@ -93,8 +99,13 @@ def _parse_time(value: str) -> datetime:
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
+def without_request(run: dict) -> dict:
+    """A run as shown to readers: everything but the (large) request."""
+    return {k: v for k, v in run.items() if k != "request"}
+
+
 def now_iso() -> str:
-    """הזמן הנוכחי ב-UTC, ISO 8601 עם מיקרו-שניות (כדי שהמיון לפי זמן יהיה יציב)."""
+    """The current time in UTC, ISO 8601 with microseconds (so that sorting by time is stable)."""
     return datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
@@ -135,7 +146,7 @@ class PreconditionFailed(Exception):
 
 
 class HubClient(Protocol):
-    """מה שהמראה צריכה מהאחסון (מוחלף בזיוף בבדיקות)."""
+    """What the mirror needs from the storage (replaced by a fake in tests)."""
 
     def download(self, bucket: str, local_dir: Path) -> None: ...
 
@@ -145,8 +156,9 @@ class HubClient(Protocol):
 
 
 class GcsClient:
-    """HubClient אמיתי: bucket ב-Google Cloud Storage, באותו פרויקט כמו Cloud Run (הרשאה דרך חשבון השירות של השירות,
-    בלי טוקן; ל-bucket צריך roles/storage.objectAdmin, ראו deploy/cloud-run/SETUP.md)."""
+    """The real HubClient: a Google Cloud Storage bucket in the same project as Cloud Run (access through the
+    service's own service account, no token; the bucket needs roles/storage.objectAdmin, see
+    deploy/cloud-run/SETUP.md)."""
 
     def __init__(self):
         from google.cloud import storage
@@ -186,7 +198,8 @@ class GcsClient:
 
 
 class HubSync:
-    """מראה של תיקיית המצב ב-bucket: שחזור בהפעלה, דחיפה כל `every` שניות כשיש שינוי, ומיד אחרי הרצה ובסגירה."""
+    """A mirror of the state folder in the bucket: restored at start, pushed every `every` seconds when something
+    changed, and right after a run and at shutdown."""
 
     def __init__(self, client: HubClient, bucket: str, folder: Path, every: float = 300):
         self.client, self.bucket, self.folder, self.every = client, bucket, folder, every
@@ -201,11 +214,11 @@ class HubSync:
         self._thread: threading.Thread | None = None
 
     def restore(self) -> None:
-        """מוריד את המצב השמור (לפני שהשרת מתחיל לכתוב)."""
+        """Downloads the saved state (before the server starts writing)."""
         self.client.download(self.bucket, self.folder)
 
     def mark_dirty(self) -> None:
-        """יש שינוי שעוד לא נדחף."""
+        """There is a change that has not been pushed yet."""
         self._dirty = True
 
     def mark_deleted(self, names: list[str]) -> None:
@@ -235,7 +248,7 @@ class HubSync:
                 return False
 
     def start(self) -> None:
-        """דחיפה תקופתית ברקע."""
+        """Periodic push in the background."""
 
         def loop() -> None:
             while not self._stop.wait(self.every):
@@ -245,7 +258,7 @@ class HubSync:
         self._thread.start()
 
     def stop(self) -> None:
-        """עוצר את הרקע ודוחף את מה שנשאר."""
+        """Stops the background thread and pushes what is left."""
         t0 = time.monotonic()
         self._stop.set()
         if self._thread:
@@ -256,7 +269,7 @@ class HubSync:
 
 
 class Store:
-    """התרחישים וההרצות בתיקייה; כל כתיבה אטומית, ומסמנת את המראה (אם יש) כמלוכלכת."""
+    """The scenarios and runs in a folder; every write is atomic and marks the mirror (if any) as dirty."""
 
     def __init__(self, folder: Path, sync: HubSync | None = None):
         self.folder = folder
@@ -270,7 +283,7 @@ class Store:
         self._run_cache: dict[Path, tuple[tuple[int, int], dict]] = {}
         self._cache_lock = threading.Lock()
 
-    # ── כלים ──
+    # ── helpers ──
     def _write(self, path: Path, data: Any) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
@@ -306,9 +319,9 @@ class Store:
         """`redact_paths` that also hides this store's own folder."""
         return redact_paths(text, [(str(self.folder), "<state>"), (str(self.folder.resolve()), "<state>")])
 
-    # ── תרחישים ──
+    # ── scenarios ──
     def save_scenario(self, envelope: dict, scenario_id: str | None = None) -> dict:
-        """שומר מעטפת של קובץ (demand / supply / projects) ומחזיר את ה-meta שלה."""
+        """Saves a file envelope (demand / supply / projects) and returns its meta."""
         sid = scenario_id or new_id()
         meta = {
             "id": sid,
@@ -342,18 +355,18 @@ class Store:
             return self.save_scenario(envelope, sid)
 
     def list_scenarios(self) -> list[dict]:
-        """ה-meta של כל התרחישים, החדשים קודם."""
+        """The meta of every scenario, newest first."""
         rows = [self._read(p) for p in (self.folder / "scenarios").glob("*.json") if valid_id(p.stem)]
         metas = [r["meta"] for r in rows if isinstance(r, dict) and isinstance(r.get("meta"), dict)]
         return sorted((m for m in metas if "storedAt" in m), key=lambda m: m["storedAt"], reverse=True)
 
     def get_scenario(self, sid: str) -> dict | None:
-        """המעטפת השמורה, או None."""
+        """The stored envelope, or None."""
         row = self._read(self.folder / "scenarios" / f"{sid}.json") if valid_id(sid) else None
         return row["file"] if isinstance(row, dict) and "file" in row else None
 
     def delete_scenario(self, sid: str) -> bool:
-        """מוחק תרחיש. מחזיר False אם לא היה."""
+        """Deletes a scenario. Returns False if there was none."""
         p = self.folder / "scenarios" / f"{sid}.json"
         if not valid_id(sid) or not p.exists():
             return False
@@ -362,13 +375,13 @@ class Store:
             self.sync.mark_deleted([f"scenarios/{sid}.json"])
         return True
 
-    # ── הרצות ──
+    # ── runs ──
     def run_path(self, rid: str, suffix: str = ".json") -> Path:
-        """הנתיב של קובץ של הרצה."""
+        """The path of one of a run's files."""
         return self.folder / "runs" / f"{rid}{suffix}"
 
     def create_run(self, request: dict, name: str | None = None) -> dict:
-        """הרצה חדשה בתור, עם שם לתצוגה אם ניתן (נחתך ל-RUN_NAME_MAX; ריק = בלי שם)."""
+        """A new queued run, with a display name if given (cut to RUN_NAME_MAX; empty = no name)."""
         run = {
             "id": new_id(),
             "status": "queued",
@@ -383,7 +396,7 @@ class Store:
         return run
 
     def update_run(self, rid: str, **fields: Any) -> dict | None:
-        """מעדכן שדות של הרצה."""
+        """Updates fields of a run."""
         with self._lock:
             run = self.get_run(rid)
             if run is None:
@@ -393,7 +406,7 @@ class Store:
             return run
 
     def get_run(self, rid: str) -> dict | None:
-        """ההרצה, או None."""
+        """The run, or None."""
         return self._read(self.run_path(rid)) if valid_id(rid) else None
 
     def delete_run(self, rid: str) -> bool:
@@ -447,7 +460,7 @@ class Store:
                 continue
             run = self._read(p)
             if isinstance(run, dict) and "createdAt" in run:
-                summary = {k: v for k, v in run.items() if k != "request"}
+                summary = without_request(run)
                 with self._cache_lock:
                     self._run_cache[p] = (key, summary)
                 summaries.append(summary)
@@ -457,7 +470,7 @@ class Store:
         return sorted(summaries, key=lambda r: r["createdAt"], reverse=True)
 
     def list_runs(self, limit: int = 20) -> list[dict]:
-        """ההרצות האחרונות (בלי הבקשה המלאה)."""
+        """The latest runs (without the full request)."""
         return [dict(r) for r in self._run_summaries()[:limit]]
 
     def prune_runs(self, keep: int = 200, named_days: float = 30) -> int:
@@ -474,15 +487,15 @@ class Store:
         return removed
 
     def save_result(self, rid: str, result: dict) -> None:
-        """התוצאה של הרצה."""
+        """A run's result."""
         self._write(self.run_path(rid, ".result.json"), result)
 
     def get_result(self, rid: str) -> dict | None:
-        """התוצאה, או None."""
+        """The result, or None."""
         return self._read(self.run_path(rid, ".result.json")) if valid_id(rid) else None
 
     def log_tail(self, rid: str, lines: int = 40) -> str:
-        """סוף הפלט של הפותר."""
+        """The end of the solver's output."""
         p = self.run_path(rid, ".log")
         if not valid_id(rid) or not p.exists():
             return ""
@@ -497,7 +510,8 @@ class Store:
         return self.redact("\n".join(rows[-lines:]))
 
     def read_log(self, rid: str, offset: int = 0) -> tuple[str, int]:
-        """הפלט של הפותר מהבית offset (עד LOG_CHUNK בתים), בלי קודי צבע של הטרמינל; והמיקום הבא."""
+        """The solver's output from byte `offset` (up to LOG_CHUNK bytes), without terminal colour codes; and the next
+        offset."""
         p = self.run_path(rid, ".log")
         if not valid_id(rid) or not p.exists():
             return "", 0
@@ -513,15 +527,15 @@ class Store:
         return self.redact(ANSI.sub("", text)), start + len(data) - pending
 
     def save_params(self, rid: str, params: dict) -> None:
-        """פרמטרי המודל של הרצה (מה שהפותר קיבל)."""
+        """A run's model parameters (what the solver got)."""
         self._write(self.run_path(rid, ".params.json"), params)
 
     def get_params(self, rid: str) -> dict | None:
-        """פרמטרי המודל של הרצה, או None."""
+        """A run's model parameters, or None."""
         return self._read(self.run_path(rid, ".params.json")) if valid_id(rid) else None
 
     def fail_interrupted(self) -> int:
-        """הרצות שנשארו בתור או באמצע מהפעלה קודמת (השרת הופעל מחדש): מסומנות כנכשלו."""
+        """Runs left queued or running by a previous start (the server restarted): marked failed."""
         n = 0
         for r in self._run_summaries():  # every run file, not just the newest N
             if r.get("status") in ("queued", "running"):

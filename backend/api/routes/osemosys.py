@@ -1,4 +1,4 @@
-"""הרצות OSeMOSYS ברקע: שליחה, מצב, תוצאה וביטול; ופרטי המודל."""
+"""Background OSeMOSYS runs: submit, status, result and cancel; and the model's details."""
 
 from __future__ import annotations
 
@@ -16,10 +16,11 @@ from energy_model.data import catalog, demand_preset, supply_preset
 from energy_model.osemosys.build import build_model_dict, energy_system, request_warnings
 from energy_model.osemosys.params import parameters
 
-from ..deps import require_token
-from ..runner import KILL_GRACE, QueueFull
+from ..deps import get_runner, get_store, not_found, require_token
+from ..runner import KILL_GRACE, QueueFull, Runner
+from ..store import Store, without_request
 
-#: כל כמה שניות בקשה שמחכה להרצה בודקת אותה (RUN_IN_REQUEST).
+#: Seconds between two checks of a run by a request that waits for it (RUN_IN_REQUEST).
 WAIT_POLL = 0.5
 
 router = APIRouter(prefix="/api/osemosys", tags=["osemosys"])
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/api/osemosys", tags=["osemosys"])
 class RunRequest(schema.Strict):
     demand: schema.DemandScenario
     supply: schema.SupplyScenario
-    #: free: הזול ביותר; capped: גם maxPower של הדשבורד; follow: עקומות הדשבורד הן מינימום.
+    #: free: the cheapest; capped: also the dashboard's maxPower; follow: the dashboard's curves are a minimum.
     runMode: Literal["free", "capped", "follow"] = "free"
     #: Overrides of the sample system (discount rate, reserve margin, carbon price path, fuel prices); none = samples.
     system: schema.SystemOverrides | None = None
@@ -72,21 +73,25 @@ def _model_info() -> dict:
 
 @router.get("/model")
 def model_info() -> dict:
-    """המודל שנבנה מהנתונים של הדשבורד (בתרחיש הבינוני / מדיניות מוצהרת): שנים, פרקי זמן, סחורות, טכנולוגיות."""
+    """The model built from the dashboard's data (medium demand / declared policy): years, timeslices, commodities,
+    technologies."""
     return copy.deepcopy(_model_info())  # a copy: nobody gets to edit the cached one
 
 
-def _view(request: Request, run: dict) -> dict:
-    out = {k: v for k, v in run.items() if k != "request"}
-    out["queuePosition"] = request.app.state.runner.queue_position(run["id"])
-    out["log"] = request.app.state.store.log_tail(run["id"])
+def _view(store: Store, runner: Runner, run: dict) -> dict:
+    """A run as the API shows it: no request, plus the queue position, the log tail and the run mode."""
+    out = without_request(run)
+    out["queuePosition"] = runner.queue_position(run["id"])
+    out["log"] = store.log_tail(run["id"])
     out["runMode"] = run["request"].get("runMode")
     return out
 
 
 @router.post("/runs", dependencies=[Depends(require_token)])
-def submit(r: RunRequest, request: Request) -> dict:
-    """מוסיף הרצה לתור ומחזיר אותה: מיד (status: queued), או בסופה כש-RUN_IN_REQUEST מוגדר."""
+def submit(
+    r: RunRequest, request: Request, store: Store = Depends(get_store), runner: Runner = Depends(get_runner)
+) -> dict:
+    """Queues a run and returns it: at once (status: queued), or when it ends if RUN_IN_REQUEST is set."""
     payload = {
         "demand": schema.dump(r.demand),
         "supply": schema.dump(r.supply),
@@ -101,11 +106,11 @@ def submit(r: RunRequest, request: Request) -> dict:
         raise HTTPException(422, f"the scenarios cannot be turned into a model: {type(e).__name__}: {e}") from e
     try:
         # the parameters the solver gets are saved with the run (before it can start), to see later what it ran on
-        run = request.app.state.runner.submit(payload, r.name, params)
+        run = runner.submit(payload, r.name, params)
     except QueueFull as e:
         raise HTTPException(status_code=429, detail="queue is full: wait for a run to finish") from e
     if warnings := request_warnings(payload["demand"], payload["supply"]):
-        run = request.app.state.store.update_run(run["id"], warnings=warnings) or run  # shown with the run
+        run = store.update_run(run["id"], warnings=warnings) or run  # shown with the run
     settings = request.app.state.settings
     waiters: threading.BoundedSemaphore = request.app.state.waiters
     if settings.run_in_request and waiters.acquire(blocking=False):
@@ -116,51 +121,49 @@ def submit(r: RunRequest, request: Request) -> dict:
         try:
             deadline = time.monotonic() + settings.run_time_limit + KILL_GRACE
             while time.monotonic() < deadline:
-                current = request.app.state.store.get_run(run["id"])
+                current = store.get_run(run["id"])
                 if current and current["status"] not in ("queued", "running"):
                     run = current
                     break
                 time.sleep(WAIT_POLL)
         finally:
             waiters.release()
-    return _view(request, run)
+    return _view(store, runner, run)
 
 
 @router.get("/runs")
-def list_runs(request: Request, limit: int = Query(20, ge=1, le=500)) -> list[dict]:
+def list_runs(store: Store = Depends(get_store), limit: int = Query(20, ge=1, le=500)) -> list[dict]:
     """The latest runs, newest first."""
-    return request.app.state.store.list_runs(limit)
+    return store.list_runs(limit)
 
 
 @router.get("/runs/{rid}")
-def get_run(rid: str, request: Request) -> dict:
-    """מצב ההרצה, המקום בתור וסוף הלוג."""
-    run = request.app.state.store.get_run(rid)
+def get_run(rid: str, store: Store = Depends(get_store), runner: Runner = Depends(get_runner)) -> dict:
+    """The run's status, queue position and log tail."""
+    run = store.get_run(rid)
     if run is None:
-        raise HTTPException(404, "run not found")
-    return _view(request, run)
+        raise not_found("run")
+    return _view(store, runner, run)
 
 
 @router.get("/runs/{rid}/log")
-def get_log(rid: str, request: Request, offset: int = 0) -> dict:
-    """הפלט של הפותר מהבית offset (למעקב בזמן אמת: כל קריאה מבקשת מהמיקום שהקודמת החזירה)."""
-    store = request.app.state.store
+def get_log(rid: str, offset: int = 0, store: Store = Depends(get_store)) -> dict:
+    """The solver's output from byte `offset` (to follow it live: each call asks from where the last one ended)."""
     run = store.get_run(rid)
     if run is None:
-        raise HTTPException(404, "run not found")
+        raise not_found("run")
     text, nxt = store.read_log(rid, offset)
     return {"text": text, "offset": nxt, "status": run["status"]}
 
 
 @router.get("/runs/{rid}/parameters")
-def get_parameters(rid: str, request: Request) -> dict:
-    """פרמטרי המודל של ההרצה; להרצה ישנה בלי קובץ פרמטרים הם מחושבים מהבקשה שלה (ונשמרים)."""
-    store = request.app.state.store
+def get_parameters(rid: str, store: Store = Depends(get_store)) -> dict:
+    """The run's model parameters (an older run without a file gets them computed from its request, and saved)."""
     params = store.get_params(rid)
     if params is None:
         run = store.get_run(rid)
         if run is None:
-            raise HTTPException(404, "run not found")
+            raise not_found("run")
         req = run.get("request")
         try:
             params = parameters(req["demand"], req["supply"], req.get("runMode", "free"), req.get("system"))
@@ -171,38 +174,39 @@ def get_parameters(rid: str, request: Request) -> dict:
 
 
 @router.get("/runs/{rid}/result")
-def get_result(rid: str, request: Request) -> dict:
-    """התוצאה של הרצה שהסתיימה."""
-    result = request.app.state.store.get_result(rid)
+def get_result(rid: str, store: Store = Depends(get_store)) -> dict:
+    """The result of a finished run."""
+    result = store.get_result(rid)
     if result is None:
         raise HTTPException(404, "no result (yet)")
     return result
 
 
 @router.post("/runs/{rid}/cancel", dependencies=[Depends(require_token)])
-def cancel(rid: str, request: Request) -> dict:
+def cancel(rid: str, runner: Runner = Depends(get_runner)) -> dict:
     """Cancels a queued or running run."""
-    if not request.app.state.runner.cancel(rid):
+    if not runner.cancel(rid):
         raise HTTPException(409, "run is not queued or running")
     return {"cancelled": rid}
 
 
 @router.patch("/runs/{rid}", dependencies=[Depends(require_token)])
-def rename(rid: str, body: RenameRequest, request: Request) -> dict:
+def rename(
+    rid: str, body: RenameRequest, store: Store = Depends(get_store), runner: Runner = Depends(get_runner)
+) -> dict:
     """Renames a run (an empty name removes it)."""
-    run = request.app.state.store.rename_run(rid, body.name)
+    run = store.rename_run(rid, body.name)
     if run is None:
-        raise HTTPException(404, "run not found")
-    return _view(request, run)
+        raise not_found("run")
+    return _view(store, runner, run)
 
 
 @router.delete("/runs/{rid}", dependencies=[Depends(require_token)])
-def delete(rid: str, request: Request) -> dict:
+def delete(rid: str, store: Store = Depends(get_store)) -> dict:
     """Deletes a finished run with its result, log and parameters (also from the bucket mirror)."""
-    store = request.app.state.store
     run = store.get_run(rid)
     if run is None:
-        raise HTTPException(404, "run not found")
+        raise not_found("run")
     if run["status"] in ("queued", "running"):
         raise HTTPException(409, "run is queued or running: cancel it first")
     store.delete_run(rid)

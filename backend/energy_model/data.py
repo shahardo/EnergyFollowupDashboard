@@ -16,6 +16,8 @@ from .supply import interpolate_capacity
 DEMAND_PRESETS = ("low", "medium", "high")
 SUPPLY_PRESETS = ("reference", "declared", "tested")
 BASE_YEAR = 2025
+#: The PV-fields capacity (W) used when the declared template has no `solar` source (the base-year fleet, ~5.7 GW).
+FALLBACK_SOLAR_BASE_W = 5.7e9
 
 
 def data_dir() -> Path:
@@ -69,7 +71,7 @@ def plan_presets() -> dict:
     """כללי התכנון לכל מדיניות, עם הסולארי של שנת הבסיס מתבנית המדיניות המוצהרת (כמו scenarioPlan.ts)."""
     raw = read_json("planPresets.json")
     solar = next((s for s in policy_template("declared")["sources"] if s["key"] == "solar"), None)
-    base = interpolate_capacity(solar["capacity"], BASE_YEAR) if solar else 5.7e9
+    base = interpolate_capacity(solar["capacity"], BASE_YEAR) if solar else FALLBACK_SOLAR_BASE_W
     out = {}
     for p in SUPPLY_PRESETS:
         r = raw[p]

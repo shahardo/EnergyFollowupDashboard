@@ -1,14 +1,17 @@
-"""השרת: FastAPI עם ה-API ב-/api, והאתר הבנוי (dist) ב-/ כשהוא קיים.
+"""The server: FastAPI with the API at /api, and the built site (dist) at / when it exists.
 
-הרצה מקומית: uvicorn api.main:app --reload (מתוך backend/), או npm run api.
-בקונטיינר (Dockerfile, Google Cloud Run): אותה אפליקציה על הפורט שב-$PORT (ברירת מחדל 7860).
+Locally: uvicorn api.main:app --reload (from backend/), or npm run api.
+In the container (Dockerfile, Google Cloud Run): the same app on the port in $PORT (default 7860).
 """
 
 from __future__ import annotations
 
+import importlib.metadata
 import logging
 import threading
+import tomllib
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -23,7 +26,23 @@ from .runner import Runner
 from .store import GcsClient, HubSync, Store
 
 log = logging.getLogger("energy")
-VERSION = "0.1.0"
+
+
+def _version() -> str:
+    """The server's version: the installed package's metadata, else `backend/pyproject.toml` (the Docker image runs
+    from source, without installing the package), else "unknown": one place for it, not a copy in `main.py`."""
+    try:
+        return importlib.metadata.version("energy-model")
+    except importlib.metadata.PackageNotFoundError:
+        pass
+    try:
+        text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+        return str(tomllib.loads(text)["project"]["version"])
+    except (OSError, KeyError, ValueError):
+        return "unknown"
+
+
+VERSION = _version()
 
 
 class BodyLimit:
@@ -49,7 +68,7 @@ class BodyLimit:
 
 
 def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
-    """בונה את האפליקציה. hub_client: תחליף ל-GCS בבדיקות."""
+    """Builds the app. `hub_client` replaces GCS in tests."""
     settings = settings or Settings.from_env()
     check_settings(settings)
 
@@ -123,7 +142,7 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:
-        """השרת חי; גרסה, המודל, והאם יש מראה ואם נדרש טוקן."""
+        """The server is up: its version, the model, whether there is a mirror and whether a token is required."""
         return {
             "status": "ok",
             "version": VERSION,
@@ -139,7 +158,7 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
     app.include_router(scenarios.router)
     app.include_router(osemosys.router)
 
-    # האתר הבנוי: הקבצים ב-/assets, וכל השאר מחזיר את index.html (HashRouter, אז זה רק לשורש).
+    # The built site: its files under /assets and index.html at the root (HashRouter, so no other path needs the page).
     dist = settings.dist_dir
     if (dist / "index.html").exists():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")

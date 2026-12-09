@@ -36,7 +36,6 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
-# the vendored osemosys_israel files are kept byte for byte as upstream
 target-version = "py311"
 
 [tool.ruff.lint]

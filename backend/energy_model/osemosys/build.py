@@ -22,7 +22,7 @@ from functools import lru_cache
 from typing import Literal
 
 from ..core import linear_share
-from ..data import catalog, read_json
+from ..data import BASE_YEAR, catalog, read_json
 from ..demand import project_sub_sectors, sub_fuel_share
 from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
@@ -60,7 +60,9 @@ def energy_system() -> dict:
     return read_json("energySystem.json")
 
 
-def effective_system(overrides: dict | None = None, base_year: int = 2025, horizon_year: int | None = None) -> dict:
+def effective_system(
+    overrides: dict | None = None, base_year: int = BASE_YEAR, horizon_year: int | None = None
+) -> dict:
     """The system assumptions of a run: the sample values of energySystem.json with the request's overrides on top.
 
     {discountRate, reserveMargin, carbonPrice: {points} ($/kg; the sample `emissionPenalty` as a flat path from
@@ -94,8 +96,8 @@ def carbon_penalty(system: dict, years: list[int]) -> dict[str, float]:
     return out if any(out.values()) else {}
 
 
-def _clean(d: dict) -> dict:
-    """בלי מפתחות הערה ($comment...)."""
+def _without_comments(d: dict) -> dict:
+    """The dict without its comment keys (`$comment`...)."""
     return {k: v for k, v in d.items() if not k.startswith("$")}
 
 
@@ -105,7 +107,7 @@ def model_years(demand: dict) -> list[int]:
 
 
 def _year_split() -> dict[str, float]:
-    return _clean(energy_system()["timeslices"])
+    return _without_comments(energy_system()["timeslices"])
 
 
 def _shape(profile: dict | None) -> dict[str, float]:
@@ -113,7 +115,7 @@ def _shape(profile: dict | None) -> dict[str, float]:
     split = _year_split()
     if not profile:
         return dict.fromkeys(split, 1.0)
-    p = _clean(profile)
+    p = _without_comments(profile)
     mean = sum(p[ts] * f for ts, f in split.items())
     return {ts: p[ts] / mean for ts in split}
 
@@ -156,8 +158,8 @@ def request_warnings(demand: dict, supply: dict) -> list[str]:
 
 def end_use_spec(kind: str, carrier: str, override: dict | None = None) -> dict:
     """The end-use technology of a kind and carrier (energySystem.json), with the demand sector's own values on top."""
-    spec = _clean(energy_system()["endUse"][kind][carrier])
-    return {**spec, **_clean((override or {}).get(carrier) or {})}
+    spec = _without_comments(energy_system()["endUse"][kind][carrier])
+    return {**spec, **_without_comments((override or {}).get(carrier) or {})}
 
 
 def end_use_overrides(demand: dict) -> dict[str, dict | None]:
@@ -345,7 +347,7 @@ def _fuels(years: list[int], system: dict) -> list[dict]:
         if limit:
             t["activity_annual_max"] = limit
         techs.append(t)
-    for commodity, b in _clean(es["fuelBlends"]).items():
+    for commodity, b in _without_comments(es["fuelBlends"]).items():
         techs.append(
             {
                 "id": f"BLD_{commodity}",

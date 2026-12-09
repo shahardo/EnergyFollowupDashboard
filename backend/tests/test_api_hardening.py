@@ -264,3 +264,26 @@ def test_hubsync_stop_logs_how_long_the_shutdown_push_took(tmp_path, caplog):
     with caplog.at_level(logging.INFO, logger="energy.store"):
         sync.stop()
     assert any("shutdown sync took" in r.message for r in caplog.records)
+
+
+# ── WP-20 ──
+def test_the_server_version_comes_from_the_package_metadata(client):
+    import importlib.metadata
+
+    from api.main import VERSION
+
+    assert VERSION == importlib.metadata.version("energy-model")
+    assert client.get("/api/health").json()["version"] == VERSION
+
+
+def test_the_unused_helpers_and_the_old_schema_are_gone():
+    import importlib
+
+    for name, attr in (
+        ("energy_model.fuel", "fuel_co2"),
+        ("energy_model.plan", "has_non_electric"),
+        ("energy_model.units", "to_gw"),
+    ):
+        assert not hasattr(importlib.import_module(name), attr)
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("energy_model.schema_v1")

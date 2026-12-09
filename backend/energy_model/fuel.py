@@ -113,13 +113,3 @@ def fuel_ratios(points: list[dict], years: list[int], factor: Callable[[str], di
         else:
             out.append({"year": year, "primaryPerJ": 0.0, "gasVolumePerJ": 0.0, "co2PerJ": 0.0})
     return out
-
-
-def fuel_gas_volume(key: str, energy: float) -> float:
-    """צריכת הגז (m³) של דלק בשימוש ישיר: רק gasDirect."""
-    return energy / J_PER_M3_GAS if key == "gasDirect" else 0.0
-
-
-def fuel_co2(key: str, energy: float) -> float:
-    """פליטות (kg CO₂eq) של דלק בשימוש ישיר."""
-    return energy * FINAL_EMISSION_FACTOR.get(key, 0)

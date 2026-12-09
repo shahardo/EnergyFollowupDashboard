@@ -25,14 +25,15 @@ ECONOMIC_FIELDS = (
 )
 
 
-def _clean(d: dict) -> dict:
+def _drop_none(d: dict) -> dict:
+    """The dict without its None values."""
     return {k: v for k, v in d.items() if v is not None}
 
 
 def migrate_demand_v1(d: dict) -> dict:
     """תרחיש ביקוש v1 → v2."""
     m = d.get("measures")
-    return _clean(
+    return _drop_none(
         {
             "id": d["id"],
             "name": d["name"],
@@ -41,7 +42,7 @@ def migrate_demand_v1(d: dict) -> dict:
             "horizonYear": d["horizonYear"],
             "measures": m and {"efficiency": from_pct(m["efficiencyPct"]), "saving": from_pct(m["savingPct"])},
             "sectors": [
-                _clean(
+                _drop_none(
                     {
                         "key": s["key"],
                         "label": s["label"],
@@ -52,7 +53,7 @@ def migrate_demand_v1(d: dict) -> dict:
                         "efficiencyRate": from_pct(s["efficiencyPct"]),
                         "loadFactor": s["loadFactor"],
                         "nonElectric": (ne := s.get("nonElectric"))
-                        and _clean(
+                        and _drop_none(
                             {
                                 "fuels": from_twh(ne["fuelsTWh"]),
                                 "gas": from_twh(ne["gasTWh"]),
@@ -61,7 +62,7 @@ def migrate_demand_v1(d: dict) -> dict:
                             }
                         ),
                         "subSectors": [
-                            _clean(
+                            _drop_none(
                                 {
                                     "key": x["key"],
                                     "label": x["label"],
@@ -115,7 +116,7 @@ def migrate_supply_v1(s: dict) -> dict:
     base = {x["key"]: x for x in preset["sources"]}
     sources = []
     for x in s["sources"]:
-        src = _clean(
+        src = _drop_none(
             {
                 "key": x["key"],
                 "label": x["label"],
@@ -131,7 +132,7 @@ def migrate_supply_v1(s: dict) -> dict:
         b = base.get(x["key"], {})
         src.update({f: b[f] for f in ECONOMIC_FIELDS if f in b})
         sources.append(src)
-    return _clean(
+    return _drop_none(
         {
             "id": s["id"],
             "name": s["name"],

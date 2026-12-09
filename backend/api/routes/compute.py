@@ -1,4 +1,5 @@
-"""חישובים של מנוע ה-Python: אותן תוצאות כמו מנוע ה-TypeScript של הדשבורד (נבדק מול קובצי הייחוס)."""
+"""Calculations of the Python engine: the same results as the dashboard's TypeScript engine (checked against the
+goldens)."""
 
 from __future__ import annotations
 
@@ -34,13 +35,13 @@ class PriorityOptions(schema.Strict):
     minFeasibility: float = Field(ge=0, le=1)
     retireBelow: float = Field(ge=0, le=10)
     retireByYear: schema.Year
-    #: תקרה לכל ערוץ (W); None = בלי תקרה.
+    #: A cap per channel (W); None = no cap.
     maxPower: dict[str, float | None]
     startYears: dict[str, dict[Literal["earliest", "realistic"], schema.Year]] | None = None
 
 
 class IdealRequest(Pair):
-    #: ציוני הטרילמה לכל ערוץ (חייב לכלול "other", לערוצים שחסרים).
+    #: The trilemma scores per channel (must include "other", for channels that are missing).
     scores: dict[str, schema.TrilemmaScore]
     options: PriorityOptions
 
@@ -52,14 +53,14 @@ def _dicts(p: Pair) -> tuple[dict, dict]:
 
 @router.post("/series")
 def series(p: Pair) -> dict:
-    """ביקוש לפי מגזר, ביקוש נטו, היצע לפי מקור והפער (computeSeries)."""
+    """Demand by sector, net demand, supply by source and the gap (computeSeries)."""
     d, s = _dicts(p)
     return compute_series(compute_demand_series(d), s)
 
 
 @router.post("/plan-supply")
 def plan(p: Pair) -> dict:
-    """האספקה של טאב תכנון התרחישים (planSupply)."""
+    """The supply of the plan tab's limited mode (planSupply)."""
     d, s = _dicts(p)
     ds = compute_demand_series(d)
     m = measure_non_electric(d, project_non_electric(d, ds["demandPoints"]), ds["years"])
@@ -72,21 +73,21 @@ def plan(p: Pair) -> dict:
 
 @router.post("/auto-adjust")
 def adjust(p: Pair) -> dict:
-    """התאמה אוטומטית של ההיצע לביקוש נטו (autoAdjust)."""
+    """Auto-adjust of the supply to the net demand (autoAdjust)."""
     d, s = _dicts(p)
     return auto_adjust(compute_demand_series(d)["totals"], s)
 
 
 @router.post("/apply-plan-rules")
 def rules(p: Pair) -> dict:
-    """כל כללי התכנון ומילוי בגז (applyPlanRules)."""
+    """Every build-out rule, and the gas fill (applyPlanRules)."""
     d, s = _dicts(p)
     return apply_rules(s, compute_demand_series(d)["totals"], history_until())
 
 
 @router.post("/ideal-supply")
 def ideal(r: IdealRequest) -> dict:
-    """העקומה האידאלית של טאב התעדוף (idealSupply)."""
+    """The ideal curve of the priority tab (idealSupply)."""
     d, s = _dicts(r)
     scores = {k: v.model_dump() for k, v in r.scores.items()}
     scores.setdefault("other", {"security": 5, "affordability": 5, "sustainability": 5, "feasibility": 0.5})

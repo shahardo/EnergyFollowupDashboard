@@ -43,7 +43,7 @@ def _span(x: Any) -> dict[str, float] | None:
     return {"min": min(bounded), "max": max(bounded)}
 
 
-def _first_build(x: dict | None, years: list[int]) -> int | None:
+def _first_build(x: dict | None) -> int | None:
     """השנה הראשונה שבה מותרת בנייה חדשה (None: אין מגבלה)."""
     if not x:
         return None
@@ -130,7 +130,7 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
             capacityMin=_span(t.get("capacity_gross_min")),
             activityMin=_span(t.get("activity_annual_min")),
             activityMax=_span(t.get("activity_annual_max")),
-            firstBuildYear=_first_build(t.get("capacity_additional_max"), years),
+            firstBuildYear=_first_build(t.get("capacity_additional_max")),
             buildMax=_build_max(t.get("capacity_additional_max")),
             emission=emission,
         )

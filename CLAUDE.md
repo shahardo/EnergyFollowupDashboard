@@ -208,10 +208,10 @@ backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
                          priority, landuse, lcoe (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),
                          jsjson (JSON.stringify-compatible writer), fit_presets
-  energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts), schema_v1 (the old schema)
+  energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts)
   energy_model/osemosys/ build (the model from scenarios + catalog + energySystem.json), solve (results in SI; stage lines to stdout),
                          params (the model's parameters as tables, saved with each run), export
-  api/                   main (FastAPI app, serves dist/), deps (settings from env, token check), store (JSON files + GCS bucket mirror),
+  api/                   main (FastAPI app, serves dist/; VERSION read from the package metadata), deps (settings from env, token check, the `get_store` / `get_runner` / `not_found` helpers the routes use), store (JSON files + GCS bucket mirror),
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_lcoe, test_osemosys, test_system_overrides, test_api, test_deploy; goldens/, zod-schema.json
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)

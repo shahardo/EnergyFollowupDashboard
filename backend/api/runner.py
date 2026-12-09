@@ -1,11 +1,13 @@
-"""מריץ פתרונות OSeMOSYS ברקע: תור, עד MAX_ACTIVE_RUNS תהליכים במקביל, ביטול והגבלת זמן.
+"""Runs OSeMOSYS solves in the background: a queue, up to MAX_ACTIVE_RUNS processes at once, cancelling and a time
+limit.
 
-כל הרצה היא תהליך נפרד (multiprocessing, spawn), כך שאפשר לעצור אותה, והפלט של HiGHS (שנכתב מ-C ישר
-ל-stdout) נאסף לקובץ הלוג שלה.
+Every run is its own process (multiprocessing, spawn), so it can be stopped, and HiGHS's output (written from C
+straight to stdout) is collected into the run's log file.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import multiprocessing as mp
 import os
@@ -16,12 +18,16 @@ import traceback
 from collections import deque
 from pathlib import Path
 
-from .store import Store, now_iso, short_error
+from .store import ERROR_MAX, Store, now_iso, short_error
 
 log = logging.getLogger("energy.runner")
 
-#: שניות מעבר להגבלת הזמן של הפותר עד שהתהליך נעצר בכוח.
+#: Seconds past the solver's time limit before the process is stopped by force.
 KILL_GRACE = 60
+#: Seconds between two passes of the runner loop.
+LOOP_INTERVAL = 0.5
+#: Seconds to wait for a child that ended on its own before its result is read.
+JOIN_TIMEOUT = 5
 #: Seconds a child gets to exit after `terminate()` (SIGTERM) before it is killed (SIGKILL).
 TERMINATE_GRACE = 5
 #: The same, when the server itself is stopping (Cloud Run gives the whole shutdown about 10 s).
@@ -44,15 +50,13 @@ def stop_process(proc, grace: float = TERMINATE_GRACE) -> None:
 
 
 def _child(request: dict, log_path: str, result_path: str, time_limit: float) -> None:
-    """בתהליך הילד: מפנה את הפלט לקובץ, פותר, וכותב את התוצאה (או את השגיאה) כ-JSON.
+    """In the child process: redirects the output to a file, solves, and writes the result (or the error) as JSON.
 
-    הפלט מופנה עם os.dup2 כדי לאסוף גם פלט C ישיר (HiGHS). על Windows לפעמים ה-handle של
-    stdout/stderr נפסל בסיום התהליך (אות שגיאה גנרי של ה-OS, לא קשור למודל) ואז הדפסה רגילה
-    (traceback.print_exc) יכולה להיכשל בעצמה ולמחוק את השגיאה האמיתית - לכן ה-traceback נלכד
-    כמחרוזת ונכתב לקובץ התוצאה בלי תלות ב-stdout/stderr.
+    The output is redirected with os.dup2 so that direct C output (HiGHS) is collected too. On Windows the handle of
+    stdout / stderr is sometimes invalidated when the process ends (a generic OS error, unrelated to the model),
+    and then a plain print (traceback.print_exc) can itself fail and hide the real error, so the traceback is
+    captured as a string and written to the result file without depending on stdout / stderr.
     """
-    import json
-
     fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0), 0o644)
     os.dup2(fd, 1)
     os.dup2(fd, 2)
@@ -98,7 +102,7 @@ class QueueFull(Exception):
 
 
 class Runner:
-    """תור ההרצות ותהליכי הפתרון."""
+    """The run queue and the solver processes."""
 
     def __init__(
         self,
@@ -114,7 +118,7 @@ class Runner:
         self.keep = max(1, keep)  # finished runs kept by `Store.prune_runs`
         self.max_active = max(1, max_active)
         self.time_limit = time_limit
-        self.on_finish = on_finish  # נקרא אחרי כל הרצה שהסתיימה (למשל דחיפה למראה)
+        self.on_finish = on_finish  # called after every finished run (e.g. the push to the mirror)
         self._queue: deque[str] = deque()
         #: Runs cancelled by a request: the loop thread does their pruning and `on_finish` (a bucket push is slow, and
         #: the request that cancelled should not wait for it).
@@ -168,7 +172,7 @@ class Runner:
         return run
 
     def queue_position(self, rid: str) -> int | None:
-        """המקום בתור (0 = הבאה), או None אם לא בתור."""
+        """The place in the queue (0 = next), or None if not queued."""
         with self._lock:
             return list(self._queue).index(rid) if rid in self._queue else None
 
@@ -194,7 +198,7 @@ class Runner:
     def _fail(self, rid: str, error: str) -> None:
         """Marks a run failed with a short message; never raises (the loop must go on)."""
         try:
-            self.store.update_run(rid, status="failed", error=error[:200], finishedAt=now_iso())
+            self.store.update_run(rid, status="failed", error=error[:ERROR_MAX], finishedAt=now_iso())
         except Exception:  # noqa: BLE001
             log.exception("could not mark run %s as failed", rid)
 
@@ -221,8 +225,6 @@ class Runner:
             self._fail(rid, f"could not start: {type(e).__name__}: {e}")
 
     def _finish(self, rid: str, proc: mp.Process, timed_out: bool) -> None:
-        import json
-
         tmp = self.store.run_path(rid, ".result.tmp.json")
         if timed_out:
             self.store.update_run(rid, status="failed", error="time limit exceeded", finishedAt=now_iso())
@@ -254,7 +256,7 @@ class Runner:
                 log.exception("on_finish failed")
 
     def _loop(self) -> None:
-        while not self._stop.wait(0.5):
+        while not self._stop.wait(LOOP_INTERVAL):
             try:
                 self._tick()
             except Exception:  # noqa: BLE001 - one bad iteration must not kill the thread
@@ -284,7 +286,7 @@ class Runner:
                 if timed_out:
                     stop_process(proc)
                 else:
-                    proc.join(timeout=5)
+                    proc.join(timeout=JOIN_TIMEOUT)
                 self._finish(rid, proc, timed_out)
             except Exception as e:  # noqa: BLE001 - e.g. a full disk in save_result, an unreadable result
                 log.exception("finishing run %s failed", rid)

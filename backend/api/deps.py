@@ -1,4 +1,5 @@
-"""הגדרות השרת (ממשתני סביבה) והתלויות המשותפות לנתיבים: החנות, המריץ והרשאת הכתיבה."""
+"""The server settings (from environment variables) and the dependencies the routes share: the store, the runner and
+the write token."""
 
 from __future__ import annotations
 
@@ -8,6 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from fastapi import Header, HTTPException, Request
+
+from .runner import Runner
+from .store import Store
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,19 +35,20 @@ def is_hosted(settings: Settings | None = None) -> bool:
 
 @dataclass
 class Settings:
-    """משתני הסביבה של השרת."""
+    """The server's environment variables."""
 
-    #: תיקיית המצב (תרחישים והרצות).
+    #: The state folder (scenarios and runs).
     state_dir: Path = field(
         default_factory=lambda: Path(os.environ.get("STATE_DIR", ROOT / "backend" / "var" / "state"))
     )
-    #: bucket ב-Google Cloud Storage שמשמש מראה למצב; בלי STATE_BUCKET אין מראה (ההרשאה דרך חשבון השירות של השירות).
+    #: A Google Cloud Storage bucket that mirrors the state; without STATE_BUCKET there is no mirror (the access is the
+    #: service's own service account).
     state_bucket: str | None = field(default_factory=lambda: os.environ.get("STATE_BUCKET") or None)
-    #: כל כמה שניות המראה נדחפת כשיש שינוי.
+    #: How many seconds between pushes of the mirror when something changed.
     sync_every: float = field(default_factory=lambda: _env("SYNC_EVERY", float, 300.0))
-    #: מספר הרצות OSeMOSYS במקביל.
+    #: How many OSeMOSYS runs go at once.
     max_active_runs: int = field(default_factory=lambda: _env("MAX_ACTIVE_RUNS", int, 1))
-    #: הגבלת הזמן של פתרון (שניות).
+    #: The time limit of one solve (seconds).
     run_time_limit: float = field(default_factory=lambda: _env("RUN_TIME_LIMIT", float, 1800.0))
     #: How many runs may wait in the queue; one more is refused with 429.
     max_queued_runs: int = field(default_factory=lambda: _env("MAX_QUEUED_RUNS", int, 20))
@@ -53,15 +58,16 @@ class Settings:
     max_waiting_requests: int = field(default_factory=lambda: _env("MAX_WAITING_REQUESTS", int, 8))
     #: The largest request body (by Content-Length) the server reads; bigger ones get 413.
     max_body_bytes: int = field(default_factory=lambda: _env("MAX_BODY_BYTES", int, 5 * 1024 * 1024))
-    #: בקשת ההרצה מחכה עד שההרצה מסתיימת (Cloud Run: בלי בקשה פתוחה ה-CPU מואט, וההרצה ברקע הייתה נתקעת).
+    #: The submit request waits until its run ends (Cloud Run throttles the CPU without an open request, which would
+    #: stall a background run).
     run_in_request: bool = field(
         default_factory=lambda: os.environ.get("RUN_IN_REQUEST", "").lower() in ("1", "true", "yes")
     )
-    #: אם מוגדר: הרצה, שמירה ומחיקה בשרת דורשות את הטוקן הזה בכותרת X-Run-Token.
+    #: If set: running, saving and deleting on the server need this token in the X-Run-Token header.
     run_token: str | None = field(default_factory=lambda: (os.environ.get("RUN_TOKEN") or "").strip() or None)
-    #: תיקיית האתר הבנוי (dist); אם קיימת, מוגשת ב-/.
+    #: The built site (dist); if it exists it is served at /.
     dist_dir: Path = field(default_factory=lambda: Path(os.environ.get("DIST_DIR", ROOT / "dist")))
-    #: מקורות נוספים שמותר להם לקרוא ל-API מהדפדפן (מופרדים בפסיקים).
+    #: More origins that may call the API from a browser (comma-separated).
     cors_origins: list[str] = field(
         default_factory=lambda: [
             o.strip()
@@ -96,8 +102,23 @@ def check_settings(settings: Settings) -> None:
         raise RuntimeError("RUN_TOKEN must be set (and not blank) when running on Cloud Run or with RUN_IN_REQUEST")
 
 
+def get_store(request: Request) -> Store:
+    """The state store (a `Depends` for the routes)."""
+    return request.app.state.store
+
+
+def get_runner(request: Request) -> Runner:
+    """The run queue (a `Depends` for the routes)."""
+    return request.app.state.runner
+
+
+def not_found(what: str) -> HTTPException:
+    """The 404 of a missing `what` ("run", "scenario"...): `raise not_found("run")`."""
+    return HTTPException(status_code=404, detail=f"{what} not found")
+
+
 def require_token(request: Request, x_run_token: str | None = Header(default=None)) -> None:
-    """הרשאת כתיבה: כשמוגדר RUN_TOKEN, הכותרת X-Run-Token חייבת להתאים לו."""
+    """Write access: when RUN_TOKEN is set, the X-Run-Token header must match it."""
     expected = request.app.state.settings.run_token
     # Compare bytes: hmac.compare_digest raises TypeError for a non-ASCII str, which would be a 500 instead of a 401.
     if expected and not (x_run_token and hmac.compare_digest(x_run_token.encode(), expected.encode())):

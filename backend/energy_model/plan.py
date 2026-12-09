@@ -68,12 +68,6 @@ def project_non_electric(demand: dict, demand_points: list[dict]) -> list[dict]:
     return out
 
 
-def has_non_electric(s: dict) -> bool:
-    """האם למגזר יש ביקוש שאינו חשמל."""
-    ne = s.get("nonElectric")
-    return bool(ne) and (ne["fuels"] > 0 or ne["gas"] > 0)
-
-
 def measure_non_electric(
     demand: dict, points: list[dict], years: list[int], include: Callable[[str], bool] = lambda _k: True
 ) -> dict:
