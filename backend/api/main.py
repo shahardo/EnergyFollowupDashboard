@@ -40,9 +40,12 @@ def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
             except Exception:  # noqa: BLE001 - start empty rather than not at all
                 log.exception("could not restore state from %s", settings.state_bucket)
         store = Store(settings.state_dir, sync)
-        interrupted = store.fail_interrupted()
-        if interrupted:
-            log.warning("%d runs were interrupted by a restart", interrupted)
+        try:
+            interrupted = store.fail_interrupted()
+            if interrupted:
+                log.warning("%d runs were interrupted by a restart", interrupted)
+        except Exception:  # noqa: BLE001 - a bad state file must not crash-loop the service
+            log.exception("could not mark interrupted runs as failed")
         runner = Runner(
             store,
             settings.max_active_runs,

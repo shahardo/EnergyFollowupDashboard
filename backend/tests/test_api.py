@@ -327,3 +327,33 @@ def test_a_non_ascii_token_is_a_401_not_a_500(tmp_path):
         r = c.post("/api/scenarios", json=envelope(), headers={"X-Run-Token": "שלום".encode()})
         assert r.status_code == 401
 
+
+# ── WP-3: corrupt state files ──
+def test_corrupt_state_files_do_not_stop_the_server(tmp_path):
+    state = tmp_path / "state"
+    (state / "scenarios").mkdir(parents=True)
+    (state / "runs").mkdir(parents=True)
+    good = {"id": "good1", "status": "done", "createdAt": "2026-01-01T00:00:00Z", "request": {}}
+    (state / "runs" / "good1.json").write_text(json.dumps(good))
+    (state / "runs" / "bad1.json").write_text('{"id": "bad1", "status": "run')  # truncated mid-write
+    (state / "scenarios" / "bad2.json").write_bytes(b"\xff\xfe not json")
+    (state / "scenarios" / "odd3.json").write_text("[]")  # valid JSON, wrong shape
+    with make_client(tmp_path) as c:
+        assert [r["id"] for r in c.get("/api/osemosys/runs").json()] == ["good1"]
+        assert c.get("/api/scenarios").json() == []
+        assert c.get("/api/osemosys/runs/bad1").status_code == 404
+        assert c.get("/api/scenarios/bad2").status_code == 404
+        assert c.get("/api/scenarios/odd3").status_code == 404
+    assert (state / "runs" / "bad1.json.corrupt").exists()
+    assert (state / "scenarios" / "bad2.json.corrupt").exists()
+    assert not (state / "runs" / "bad1.json").exists()
+
+
+def test_stuck_runs_are_failed_even_when_there_are_many_files(tmp_path):
+    from api.store import Store
+
+    store = Store(tmp_path)
+    for i in range(30):
+        store._write(store.run_path(f"r{i:02d}"), {"id": f"r{i:02d}", "status": "running", "createdAt": f"{i:02d}"})
+    assert store.fail_interrupted() == 30
+    assert store.get_run("r00")["status"] == "failed"

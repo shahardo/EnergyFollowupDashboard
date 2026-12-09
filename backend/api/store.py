@@ -33,6 +33,8 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 LOG_CHUNK = 256 * 1024
 #: The files of a run (runs/<id><suffix>).
 RUN_SUFFIXES = (".json", ".result.json", ".log", ".params.json", ".result.tmp.json")
+#: Suffix of a state file that could not be parsed: it is renamed so it is never listed, read or uploaded.
+CORRUPT_SUFFIX = ".corrupt"
 #: The longest run name.
 RUN_NAME_MAX = 80
 
@@ -83,7 +85,7 @@ class GcsClient:
         bkt = self.client.bucket(bucket)
         for pattern in ("scenarios/*", "runs/*"):
             for path in local_dir.glob(pattern):
-                if path.is_file():
+                if path.is_file() and not path.name.endswith(CORRUPT_SUFFIX):
                     bkt.blob(f"{path.parent.name}/{path.name}").upload_from_filename(str(path))
 
     def delete(self, bucket: str, names: list[str]) -> None:
@@ -185,6 +187,13 @@ class Store:
             return json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return None
+        except (ValueError, OSError):  # truncated / partial JSON (a crash mid-write), bad encoding, unreadable file
+            log.exception("state file %s is unreadable; quarantining it", path)
+            try:
+                path.replace(path.with_name(path.name + CORRUPT_SUFFIX))
+            except OSError:
+                log.exception("could not quarantine %s", path)
+            return None
 
     # ── תרחישים ──
     def save_scenario(self, envelope: dict, scenario_id: str | None = None) -> dict:
@@ -203,12 +212,13 @@ class Store:
     def list_scenarios(self) -> list[dict]:
         """ה-meta של כל התרחישים, החדשים קודם."""
         rows = [self._read(p) for p in (self.folder / "scenarios").glob("*.json") if valid_id(p.stem)]
-        return sorted((r["meta"] for r in rows if r), key=lambda m: m["storedAt"], reverse=True)
+        metas = [r["meta"] for r in rows if isinstance(r, dict) and isinstance(r.get("meta"), dict)]
+        return sorted((m for m in metas if "storedAt" in m), key=lambda m: m["storedAt"], reverse=True)
 
     def get_scenario(self, sid: str) -> dict | None:
         """המעטפת השמורה, או None."""
         row = self._read(self.folder / "scenarios" / f"{sid}.json") if valid_id(sid) else None
-        return row["file"] if row else None
+        return row["file"] if isinstance(row, dict) and "file" in row else None
 
     def delete_scenario(self, sid: str) -> bool:
         """מוחק תרחיש. מחזיר False אם לא היה."""
@@ -285,7 +295,9 @@ class Store:
         """ההרצות האחרונות (בלי הבקשה המלאה)."""
         # רק runs/<id>.json (לא התוצאות, קבצים זמניים או לוגים)
         runs = [self._read(p) for p in (self.folder / "runs").glob("*.json") if valid_id(p.stem)]
-        runs = sorted((r for r in runs if r), key=lambda r: r["createdAt"], reverse=True)[:limit]
+        runs = sorted(
+            (r for r in runs if isinstance(r, dict) and "createdAt" in r), key=lambda r: r["createdAt"], reverse=True
+        )[:limit]
         return [{k: v for k, v in r.items() if k != "request"} for r in runs]
 
     def save_result(self, rid: str, result: dict) -> None:
@@ -327,8 +339,9 @@ class Store:
     def fail_interrupted(self) -> int:
         """הרצות שנשארו בתור או באמצע מהפעלה קודמת (השרת הופעל מחדש): מסומנות כנכשלו."""
         n = 0
-        for r in self.list_runs(limit=10_000):
-            if r["status"] in ("queued", "running"):
+        for p in sorted((self.folder / "runs").glob("*.json")):  # every run file, not just the newest N
+            r = self._read(p) if valid_id(p.stem) else None
+            if isinstance(r, dict) and r.get("status") in ("queued", "running"):
                 self.update_run(
                     r["id"], status="failed", error="interrupted: the server restarted", finishedAt=now_iso()
                 )
