@@ -33,7 +33,7 @@ class Settings:
         default_factory=lambda: os.environ.get("RUN_IN_REQUEST", "").lower() in ("1", "true", "yes")
     )
     #: אם מוגדר: הרצה, שמירה ומחיקה בשרת דורשות את הטוקן הזה בכותרת X-Run-Token.
-    run_token: str | None = field(default_factory=lambda: os.environ.get("RUN_TOKEN") or None)
+    run_token: str | None = field(default_factory=lambda: (os.environ.get("RUN_TOKEN") or "").strip() or None)
     #: תיקיית האתר הבנוי (dist); אם קיימת, מוגשת ב-/.
     dist_dir: Path = field(default_factory=lambda: Path(os.environ.get("DIST_DIR", ROOT / "dist")))
     #: מקורות נוספים שמותר להם לקרוא ל-API מהדפדפן (מופרדים בפסיקים).
@@ -46,8 +46,17 @@ class Settings:
     )
 
 
+def check_settings(settings: Settings) -> None:
+    """Fail closed: on Cloud Run (`K_SERVICE`) or with `RUN_IN_REQUEST`, an empty or blank `RUN_TOKEN` is an error,
+    so a missing secret can never leave every write route open. Local development (neither set) needs no token."""
+    hosted = bool(os.environ.get("K_SERVICE")) or settings.run_in_request
+    if hosted and not (settings.run_token or "").strip():
+        raise RuntimeError("RUN_TOKEN must be set (and not blank) when running on Cloud Run or with RUN_IN_REQUEST")
+
+
 def require_token(request: Request, x_run_token: str | None = Header(default=None)) -> None:
     """הרשאת כתיבה: כשמוגדר RUN_TOKEN, הכותרת X-Run-Token חייבת להתאים לו."""
     expected = request.app.state.settings.run_token
-    if expected and not (x_run_token and hmac.compare_digest(x_run_token, expected)):
+    # Compare bytes: hmac.compare_digest raises TypeError for a non-ASCII str, which would be a 500 instead of a 401.
+    if expected and not (x_run_token and hmac.compare_digest(x_run_token.encode(), expected.encode())):
         raise HTTPException(status_code=401, detail="run token required")

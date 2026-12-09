@@ -33,10 +33,10 @@ class PriorityOptions(BaseModel):
     weights: dict[Literal["sustainability", "affordability", "security", "feasibility"], float]
     minFeasibility: float = Field(ge=0, le=1)
     retireBelow: float = Field(ge=0, le=10)
-    retireByYear: int
+    retireByYear: schema.Year
     #: תקרה לכל ערוץ (W); None = בלי תקרה.
     maxPower: dict[str, float | None]
-    startYears: dict[str, dict[Literal["earliest", "realistic"], int]] | None = None
+    startYears: dict[str, dict[Literal["earliest", "realistic"], schema.Year]] | None = None
 
 
 class IdealRequest(Pair):

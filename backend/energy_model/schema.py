@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SCHEMA_VERSION = "energy-dashboard/v2"
 
 Year = Annotated[int, Field(ge=2000, le=2100)]
+#: A rule's start year: 0 is allowed (a `residual` rule has no start year of its own).
+RuleYear = Annotated[int, Field(ge=0, le=2100)]
 NonNeg = Annotated[float, Field(ge=0)]
 Unit = Annotated[float, Field(ge=0, le=1)]
 AxisScore = Annotated[float, Field(ge=0, le=10)]
@@ -36,13 +38,13 @@ class NonElectric(Model):
 
 
 class DemandSeriesPoint(Model):
-    year: int
+    year: Year
     electricity: NonNeg
     fuels: NonNeg
     gas: NonNeg
 
 
-DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1)]
+DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1, max_length=200)]
 
 
 class SubSector(Model):
@@ -74,11 +76,11 @@ class SectorDemand(Model):
     baseEnergy: NonNeg
     growthRate: float
     curve: Literal["linear", "exp", "s"]
-    sMidYear: int | None = None
+    sMidYear: Year | None = None
     efficiencyRate: Unit
     loadFactor: Annotated[float, Field(gt=0, le=1)]
     nonElectric: NonElectric | None = None
-    subSectors: list[SubSector] | None = None
+    subSectors: Annotated[list[SubSector], Field(max_length=100)] | None = None
     series: DemandSeries | None = None
     endUse: EndUse | None = None
 
@@ -92,9 +94,9 @@ class DemandScenario(Model):
     id: str
     name: str
     preset: DemandPreset | None = None
-    baseYear: int
-    horizonYear: int
-    sectors: list[SectorDemand]
+    baseYear: Year
+    horizonYear: Year
+    sectors: Annotated[list[SectorDemand], Field(max_length=100)]
     measures: Measures | None = None
 
     @model_validator(mode="after")
@@ -158,7 +160,7 @@ class SourceRule(Model):
     over `rampYears`, plus `initial` once, capped by `total`. W and W/yr (fractions for the fuel bands)."""
 
     mode: Literal["rule", "points", "residual"]
-    start: int
+    start: RuleYear
     initial: NonNeg
     rate: NonNeg
     rampYears: NonNeg
@@ -166,7 +168,7 @@ class SourceRule(Model):
 
 
 class CapacityPoint(Model):
-    year: int
+    year: Year
     power: NonNeg
 
 
@@ -175,10 +177,10 @@ class SupplySource(Model):
     label: str
     enabled: bool
     renewable: bool
-    capacity: Annotated[list[CapacityPoint], Field(min_length=1)]
+    capacity: Annotated[list[CapacityPoint], Field(min_length=1, max_length=200)]
     capacityFactor: Unit
     capacityCredit: Unit
-    retireYear: int | None = None
+    retireYear: Year | None = None
     maxPower: NonNeg | None = None
     capitalCost: NonNeg | None = None
     fixedCost: NonNeg | None = None
@@ -187,8 +189,8 @@ class SupplySource(Model):
     efficiency: Annotated[float, Field(gt=0)] | None = None
     inputFuel: str | None = None
     emissionFactor: float | None = None
-    earliestYear: int | None = None
-    realisticYear: int | None = None
+    earliestYear: Year | None = None
+    realisticYear: Year | None = None
     profile: str | None = None
     maxBuildRate: NonNeg | None = None
     landUse: NonNeg | None = None
@@ -202,8 +204,8 @@ class SupplyScenario(Model):
     preset: SupplyPreset | None = None
     demandPreset: DemandPreset | None = None
     demandScenarioRef: str | None = None
-    sources: list[SupplySource]
-    fillPriority: list[str]
+    sources: Annotated[list[SupplySource], Field(max_length=100)]
+    fillPriority: Annotated[list[str], Field(max_length=100)]
     planParams: ScenarioPlanParams | None = None
 
 
@@ -256,7 +258,7 @@ class Project(Model):
     plannedEnd: IsoDate
     progress: Unit
     status: Literal["on-track", "at-risk", "delayed"] | None = None
-    milestones: list[Milestone]
+    milestones: Annotated[list[Milestone], Field(max_length=50)]
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -270,7 +272,7 @@ class ProjectsData(Model):
     id: str
     name: str
     asOf: IsoDate
-    projects: list[Project]
+    projects: Annotated[list[Project], Field(max_length=500)]
 
 
 class TrilemmaScore(Model):

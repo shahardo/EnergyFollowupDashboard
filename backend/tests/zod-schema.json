@@ -17,10 +17,14 @@
         ]
       },
       "baseYear": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 2000,
+        "maximum": 2100
       },
       "horizonYear": {
-        "type": "integer"
+        "type": "integer",
+        "minimum": 2000,
+        "maximum": 2100
       },
       "sectors": {
         "type": "array",
@@ -50,7 +54,9 @@
               ]
             },
             "sMidYear": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
             },
             "efficiencyRate": {
               "type": "number",
@@ -119,7 +125,9 @@
                       "type": "object",
                       "properties": {
                         "year": {
-                          "type": "integer"
+                          "type": "integer",
+                          "minimum": 2000,
+                          "maximum": 2100
                         },
                         "electricity": {
                           "type": "number",
@@ -142,7 +150,8 @@
                       ],
                       "additionalProperties": false
                     },
-                    "minItems": 1
+                    "minItems": 1,
+                    "maxItems": 200
                   }
                 },
                 "required": [
@@ -152,7 +161,8 @@
                   "fuelShare"
                 ],
                 "additionalProperties": false
-              }
+              },
+              "maxItems": 100
             },
             "series": {
               "type": "array",
@@ -160,7 +170,9 @@
                 "type": "object",
                 "properties": {
                   "year": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100
                   },
                   "electricity": {
                     "type": "number",
@@ -183,7 +195,8 @@
                 ],
                 "additionalProperties": false
               },
-              "minItems": 1
+              "minItems": 1,
+              "maxItems": 200
             },
             "endUse": {
               "type": "object",
@@ -283,7 +296,8 @@
             "loadFactor"
           ],
           "additionalProperties": false
-        }
+        },
+        "maxItems": 100
       },
       "measures": {
         "type": "object",
@@ -368,7 +382,9 @@
                 "type": "object",
                 "properties": {
                   "year": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100
                   },
                   "power": {
                     "type": "number",
@@ -381,7 +397,8 @@
                 ],
                 "additionalProperties": false
               },
-              "minItems": 1
+              "minItems": 1,
+              "maxItems": 200
             },
             "capacityFactor": {
               "type": "number",
@@ -394,7 +411,9 @@
               "maximum": 1
             },
             "retireYear": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
             },
             "maxPower": {
               "type": "number",
@@ -427,10 +446,14 @@
               "type": "number"
             },
             "earliestYear": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
             },
             "realisticYear": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
             },
             "profile": {
               "type": "string"
@@ -460,7 +483,9 @@
                   ]
                 },
                 "start": {
-                  "type": "integer"
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2100
                 },
                 "initial": {
                   "type": "number",
@@ -499,13 +524,15 @@
             "capacityCredit"
           ],
           "additionalProperties": false
-        }
+        },
+        "maxItems": 100
       },
       "fillPriority": {
         "type": "array",
         "items": {
           "type": "string"
-        }
+        },
+        "maxItems": 100
       },
       "planParams": {
         "type": "object",
@@ -786,7 +813,8 @@
                   "done"
                 ],
                 "additionalProperties": false
-              }
+              },
+              "maxItems": 50
             },
             "notes": {
               "type": "string"
@@ -803,7 +831,8 @@
             "milestones"
           ],
           "additionalProperties": false
-        }
+        },
+        "maxItems": 500
       }
     },
     "required": [

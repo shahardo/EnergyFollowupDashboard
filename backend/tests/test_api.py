@@ -265,7 +265,65 @@ def test_a_v1_file_is_converted_to_si_on_save(client):
 
 def test_run_in_request_returns_the_finished_run(tmp_path):
     # Cloud Run: the submit request stays open until the solve ends
-    with make_client(tmp_path, run_in_request=True) as c:
+    with make_client(tmp_path, run_in_request=True, run_token="s3cret") as c:
+        c.headers["X-Run-Token"] = "s3cret"
         run = c.post("/api/osemosys/runs", json={**pair(), "runMode": "follow"}).json()
         assert run["status"] == "done", run
         assert c.get(f"/api/osemosys/runs/{run['id']}/result").json()["status"] == "optimal"
+
+
+# ── WP-1: bounded inputs, fail-closed auth ──
+COMPUTE_ROUTES = ["series", "plan-supply", "auto-adjust", "apply-plan-rules"]
+
+
+def _post_all(c: TestClient, body: dict) -> dict[str, int]:
+    codes = {r: c.post(f"/api/{r}", json=body).status_code for r in COMPUTE_ROUTES}
+    codes["runs"] = c.post("/api/osemosys/runs", json=body).status_code
+    return codes
+
+
+def test_unbounded_years_are_rejected_on_every_compute_route(client):
+    p = pair()
+    p["demand"]["horizonYear"] = 2_000_000_000
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    p["demand"]["baseYear"] = -(10**9)
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    rule_source = next(s for s in p["supply"]["sources"] if s.get("rule"))
+    rule_source["rule"]["start"] = -(10**9)
+    assert set(_post_all(client, p).values()) == {422}
+
+
+def test_oversized_lists_are_rejected(client):
+    p = pair()
+    p["supply"]["sources"] = p["supply"]["sources"] * 20
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    p["demand"]["sectors"] = p["demand"]["sectors"] * 20
+    assert set(_post_all(client, p).values()) == {422}
+
+
+def test_a_hosted_server_without_a_token_does_not_start(tmp_path, monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "energy")
+    for token in (None, "", "   "):
+        monkeypatch.setenv("RUN_TOKEN", token or "")
+        with pytest.raises(RuntimeError, match="RUN_TOKEN"):
+            make_client(tmp_path, run_token=Settings().run_token)
+    monkeypatch.setenv("RUN_TOKEN", "s3cret")
+    with make_client(tmp_path, run_token=Settings().run_token) as c:
+        assert c.get("/api/health").json()["tokenRequired"] is True
+    # local development (no K_SERVICE, no RUN_IN_REQUEST) still runs without a token
+    monkeypatch.delenv("K_SERVICE")
+    monkeypatch.delenv("RUN_TOKEN")
+    with make_client(tmp_path) as c:
+        assert c.get("/api/health").json()["tokenRequired"] is False
+    with pytest.raises(RuntimeError, match="RUN_TOKEN"):
+        make_client(tmp_path, run_in_request=True)
+
+
+def test_a_non_ascii_token_is_a_401_not_a_500(tmp_path):
+    with make_client(tmp_path, run_token="s3cret") as c:
+        r = c.post("/api/scenarios", json=envelope(), headers={"X-Run-Token": "שלום".encode()})
+        assert r.status_code == 401
+

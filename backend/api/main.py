@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .deps import Settings
+from .deps import Settings, check_settings
 from .routes import compute, osemosys, scenarios
 from .runner import Runner
 from .store import GcsClient, HubSync, Store
@@ -26,6 +26,7 @@ VERSION = "0.1.0"
 def create_app(settings: Settings | None = None, hub_client=None) -> FastAPI:
     """בונה את האפליקציה. hub_client: תחליף ל-GCS בבדיקות."""
     settings = settings or Settings()
+    check_settings(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
