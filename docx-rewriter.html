@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOCX rewriter</title>
+<style>
+  :root { --accent: #1864ab; --bg: #f4f5f7; --line: #d0d4da; --changed: #fff3bf; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: #222; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px; position: sticky; top: 0; z-index: 2; }
+  h1 { font-size: 18px; margin: 0 0 10px; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px 20px 60px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid var(--accent); background: var(--accent); color: #fff;
+           border-radius: 6px; cursor: pointer; }
+  button.secondary { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; min-width: 160px; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; background: #fff; padding: 40px 20px; text-align: center; color: #666; }
+  #drop.over { border-color: var(--accent); color: var(--accent); }
+  #status { color: #555; font-size: 13px; }
+  #status.err { color: #c92a2a; }
+  .para { background: #fff; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; padding: 4px 4px 4px 10px; display: flex; gap: 8px; }
+  .para.changed { background: var(--changed); }
+  .para .n { color: #999; font-size: 12px; padding-top: 8px; min-width: 32px; }
+  .para textarea { flex: 1; font: inherit; border: 0; background: transparent; resize: none; padding: 6px; overflow: hidden; outline: none; }
+  .para textarea:focus { background: rgba(24, 100, 171, .06); }
+  label { font-size: 13px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DOCX rewriter</h1>
+  <div class="row">
+    <button id="open">Open .docx…</button>
+    <button id="save" disabled>Save back to original</button>
+    <button id="download" class="secondary" disabled>Download copy</button>
+    <span id="status">No file loaded.</span>
+  </div>
+  <div class="row hidden" id="tools">
+    <input type="text" id="find" placeholder="Find" aria-label="Find">
+    <input type="text" id="repl" placeholder="Replace with" aria-label="Replace with">
+    <label><input type="checkbox" id="matchCase"> match case</label>
+    <button id="replaceAll" class="secondary">Replace all</button>
+    <label><input type="checkbox" id="onlyChanged"> show only changed</label>
+  </div>
+</header>
+
+<main>
+  <div id="drop">Drop a .docx file here, or use “Open .docx…”<br>
+    <small>Everything runs in your browser; the file is never uploaded.</small></div>
+  <div id="list"></div>
+</main>
+
+<input type="file" id="picker" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+
+<script>
+'use strict';
+
+/* ---------------------------------------------------------------- minimal zip (read + write) */
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+/** CRC-32 of a byte array. */
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function runStream(bytes, stream) {
+  const out = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(out).arrayBuffer());
+}
+const inflateRaw = (bytes) => runStream(bytes, new DecompressionStream('deflate-raw'));
+const deflateRaw = (bytes) => runStream(bytes, new CompressionStream('deflate-raw'));
+
+/** Reads the central directory; every entry keeps its raw (still compressed) bytes so unchanged parts are copied as is. */
+function readZip(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Not a zip file (end of central directory not found).');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const dec = new TextDecoder();
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Corrupt zip directory.');
+    const flags = dv.getUint16(p + 8, true);
+    const method = dv.getUint16(p + 10, true);
+    const time = dv.getUint16(p + 12, true);
+    const date = dv.getUint16(p + 14, true);
+    const crc = dv.getUint32(p + 16, true);
+    const csize = dv.getUint32(p + 20, true);
+    const usize = dv.getUint32(p + 24, true);
+    const nameLen = dv.getUint16(p + 28, true);
+    const extraLen = dv.getUint16(p + 30, true);
+    const commentLen = dv.getUint16(p + 32, true);
+    const localOffset = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nameLen));
+    const lNameLen = dv.getUint16(localOffset + 26, true);
+    const lExtraLen = dv.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + lNameLen + lExtraLen;
+    entries.push({ name, flags, method, time, date, crc, usize, raw: buf.subarray(start, start + csize) });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+async function entryBytes(e) {
+  if (e.method === 0) return e.raw;
+  if (e.method === 8) return inflateRaw(e.raw);
+  throw new Error('Unsupported zip compression method ' + e.method + ' in ' + e.name);
+}
+
+/** Writes entries ({name, method, crc, usize, raw, time, date, flags}) to a new zip. */
+function writeZip(entries) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const push = (u8) => { chunks.push(u8); offset += u8.length; };
+  for (const e of entries) {
+    const name = enc.encode(e.name);
+    const flags = 0x0800; // UTF-8 names, no data descriptor
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true);
+    h.setUint16(4, 20, true);
+    h.setUint16(6, flags, true);
+    h.setUint16(8, e.method, true);
+    h.setUint16(10, e.time, true);
+    h.setUint16(12, e.date, true);
+    h.setUint32(14, e.crc, true);
+    h.setUint32(18, e.raw.length, true);
+    h.setUint32(22, e.usize, true);
+    h.setUint16(26, name.length, true);
+    h.setUint16(28, 0, true);
+    const localOffset = offset;
+    push(new Uint8Array(h.buffer)); push(name); push(e.raw);
+
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true);
+    c.setUint16(4, 20, true);
+    c.setUint16(6, 20, true);
+    c.setUint16(8, flags, true);
+    c.setUint16(10, e.method, true);
+    c.setUint16(12, e.time, true);
+    c.setUint16(14, e.date, true);
+    c.setUint32(16, e.crc, true);
+    c.setUint32(20, e.raw.length, true);
+    c.setUint32(24, e.usize, true);
+    c.setUint16(28, name.length, true);
+    c.setUint32(42, localOffset, true);
+    central.push(new Uint8Array(c.buffer), name);
+  }
+  const cdStart = offset;
+  for (const part of central) push(part);
+  const cdSize = offset - cdStart;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true);
+  end.setUint32(16, cdStart, true);
+  push(new Uint8Array(end.buffer));
+  return new Blob(chunks, { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
+/* ---------------------------------------------------------------- document model */
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+const BODY_PART = 'word/document.xml';
+
+const state = {
+  name: 'document.docx',
+  handle: null,     // FileSystemFileHandle when the browser allows saving back
+  entries: null,
+  xml: null,        // parsed word/document.xml
+  paras: [],        // { el, texts: [w:t elements], original, text }
+};
+
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status');
+function setStatus(msg, err = false) { statusEl.textContent = msg; statusEl.className = err ? 'err' : ''; }
+
+/** Loads a .docx File: unzips it, parses the body and lists the paragraphs that have text. */
+async function load(file, handle = null) {
+  try {
+    setStatus('Reading…');
+    const entries = readZip(new Uint8Array(await file.arrayBuffer()));
+    const part = entries.find((e) => e.name === BODY_PART);
+    if (!part) throw new Error('This does not look like a Word document (word/document.xml is missing).');
+    const xmlText = new TextDecoder().decode(await entryBytes(part));
+    const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+    if (xml.getElementsByTagName('parsererror').length) throw new Error('word/document.xml could not be parsed.');
+
+    state.name = file.name;
+    state.handle = handle;
+    state.entries = entries;
+    state.xml = xml;
+    state.paras = [];
+    for (const p of xml.getElementsByTagNameNS(W, 'p')) {
+      const texts = [...p.getElementsByTagNameNS(W, 't')];
+      const text = texts.map((t) => t.textContent).join('');
+      if (!text.trim()) continue;
+      state.paras.push({ el: p, texts, original: text, text });
+    }
+    render();
+    $('tools').classList.remove('hidden');
+    $('drop').classList.add('hidden');
+    $('download').disabled = false;
+    $('save').disabled = !(handle && handle.createWritable);
+    setStatus(`${file.name}: ${state.paras.length} paragraphs with text.`);
+  } catch (err) {
+    console.error(err);
+    setStatus(err.message || String(err), true);
+  }
+}
+
+function autosize(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+
+/** Draws one editable box per paragraph. */
+function render() {
+  const list = $('list');
+  list.textContent = '';
+  const onlyChanged = $('onlyChanged').checked;
+  state.paras.forEach((para, i) => {
+    const row = document.createElement('div');
+    row.className = 'para';
+    row.dataset.i = i;
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = i + 1;
+    const ta = document.createElement('textarea');
+    ta.value = para.text;
+    ta.dir = 'auto';
+    ta.rows = 1;
+    ta.setAttribute('aria-label', 'Paragraph ' + (i + 1));
+    ta.addEventListener('input', () => { para.text = ta.value; markRow(row, para); autosize(ta); updateCount(); });
+    row.append(n, ta);
+    list.append(row);
+    markRow(row, para, onlyChanged);
+  });
+  list.querySelectorAll('textarea').forEach(autosize);
+}
+
+function markRow(row, para, onlyChanged = $('onlyChanged').checked) {
+  const changed = para.text !== para.original;
+  row.classList.toggle('changed', changed);
+  row.classList.toggle('hidden', onlyChanged && !changed);
+}
+
+function updateCount() {
+  const k = state.paras.filter((p) => p.text !== p.original).length;
+  setStatus(`${state.name}: ${state.paras.length} paragraphs, ${k} changed.`);
+}
+
+/** Find & replace across all paragraphs (plain text, not a regex). */
+function replaceAll() {
+  const find = $('find').value;
+  if (!find) return;
+  const repl = $('repl').value;
+  const flags = $('matchCase').checked ? 'g' : 'gi';
+  const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+  let count = 0;
+  for (const para of state.paras) {
+    const next = para.text.replace(re, () => { count++; return repl; });
+    para.text = next;
+  }
+  render();
+  updateCount();
+  setStatus(`${count} replacement${count === 1 ? '' : 's'} made. ` + statusEl.textContent);
+}
+
+/**
+ * Word-level diff of two strings, as edits in the coordinates of `a`: { pos, del, ins }.
+ * Falls back to one edit (common prefix / suffix trimmed) when the paragraphs are very long.
+ */
+function diffEdits(a, b) {
+  if (a === b) return [];
+  const ta = a.split(/(\s+)/).filter(Boolean);
+  const tb = b.split(/(\s+)/).filter(Boolean);
+  let head = 0;
+  while (head < ta.length && head < tb.length && ta[head] === tb[head]) head++;
+  let tail = 0;
+  while (tail < ta.length - head && tail < tb.length - head && ta[ta.length - 1 - tail] === tb[tb.length - 1 - tail]) tail++;
+  const ma = ta.slice(head, ta.length - tail);
+  const mb = tb.slice(head, tb.length - tail);
+  let pos = ta.slice(0, head).join('').length;
+  const edits = [];
+  if (ma.length * mb.length > 4e6) {
+    return [{ pos, del: ma.join('').length, ins: mb.join('') }];
+  }
+  const n = ma.length, m = mb.length, w = m + 1;
+  const L = new Uint32Array((n + 1) * w);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      L[i * w + j] = ma[i] === mb[j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    }
+  }
+  let i = 0, j = 0, cur = null;
+  const close = () => { if (cur) { edits.push(cur); cur = null; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && ma[i] === mb[j]) {
+      close(); pos += ma[i].length; i++; j++;
+    } else if (j >= m || (i < n && L[(i + 1) * w + j] >= L[i * w + j + 1])) {
+      cur = cur || { pos, del: 0, ins: '' };
+      cur.del += ma[i].length; pos += ma[i].length; i++;
+    } else {
+      cur = cur || { pos, del: 0, ins: '' };
+      cur.ins += mb[j]; j++;
+    }
+  }
+  close();
+  return edits;
+}
+
+function keepSpaces(t) { t.setAttributeNS(XML_NS, 'xml:space', 'preserve'); }
+
+/** Deletes `del` characters at `pos` across the text runs and puts `ins` into the run where the edit starts. */
+function applyEdit(texts, pos, del, ins) {
+  const atStart = del > 0 || pos === 0;
+  const anchor = atStart ? pos : pos - 1;
+  let off = 0, target = -1, local = 0;
+  for (let k = 0; k < texts.length; k++) {
+    const len = texts[k].textContent.length;
+    if (anchor < off + len) { target = k; local = anchor - off + (atStart ? 0 : 1); break; }
+    off += len;
+  }
+  if (target < 0) { target = texts.length - 1; local = texts[target].textContent.length; }
+  let remaining = del, k = target, at = local;
+  while (remaining > 0 && k < texts.length) {
+    const s = texts[k].textContent;
+    const take = Math.min(remaining, s.length - at);
+    if (take > 0) { texts[k].textContent = s.slice(0, at) + s.slice(at + take); keepSpaces(texts[k]); }
+    remaining -= take; k++; at = 0;
+  }
+  const s = texts[target].textContent;
+  texts[target].textContent = s.slice(0, local) + ins + s.slice(local);
+  keepSpaces(texts[target]);
+}
+
+/**
+ * Writes the edited paragraphs back into the XML and builds a new .docx.
+ * Only changed paragraphs are touched, and only the words that differ: the edit lands in the text run
+ * that held them, so the formatting of the rest of the paragraph stays. Everything else is copied byte for byte.
+ */
+async function build() {
+  for (const para of state.paras) {
+    if (para.text === para.original) continue;
+    const edits = diffEdits(para.original, para.text);
+    for (let e = edits.length - 1; e >= 0; e--) applyEdit(para.texts, edits[e].pos, edits[e].del, edits[e].ins);
+    para.original = para.text;
+  }
+  let xmlText = new XMLSerializer().serializeToString(state.xml);
+  if (!xmlText.startsWith('<?xml')) xmlText = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + xmlText;
+  const bytes = new TextEncoder().encode(xmlText);
+  const raw = await deflateRaw(bytes);
+  const out = state.entries.map((e) => (e.name === BODY_PART
+    ? { ...e, method: 8, crc: crc32(bytes), usize: bytes.length, raw }
+    : e));
+  // The paragraphs now match the file, so nothing counts as changed any more.
+  state.paras.forEach((p) => { p.original = p.text; });
+  return writeZip(out);
+}
+
+async function saveBack() {
+  try {
+    const perm = await state.handle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') throw new Error('Permission to write the file was not granted.');
+    const blob = await build();
+    const w = await state.handle.createWritable();
+    await w.write(blob);
+    await w.close();
+    render();
+    setStatus(`Saved back to ${state.name}.`);
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    console.error(err);
+    setStatus(err.message || String(err), true);
+  }
+}
+
+async function downloadCopy() {
+  try {
+    const blob = await build();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = state.name.replace(/\.docx$/i, '') + '-rewritten.docx';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    render();
+    setStatus(`Downloaded ${a.download}.`);
+  } catch (err) {
+    console.error(err);
+    setStatus(err.message || String(err), true);
+  }
+}
+
+/* ---------------------------------------------------------------- wiring */
+
+async function openDialog() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Word document', accept: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'] } }],
+      });
+      await load(await handle.getFile(), handle);
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      // Embedded frames and some browsers refuse the picker: use the plain input.
+    }
+  }
+  $('picker').click();
+}
+
+$('open').addEventListener('click', openDialog);
+$('picker').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) load(f); e.target.value = ''; });
+$('save').addEventListener('click', saveBack);
+$('download').addEventListener('click', downloadCopy);
+$('replaceAll').addEventListener('click', replaceAll);
+$('onlyChanged').addEventListener('change', render);
+
+for (const ev of ['dragenter', 'dragover']) {
+  window.addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.add('over'); });
+}
+for (const ev of ['dragleave', 'drop']) {
+  window.addEventListener(ev, (e) => { e.preventDefault(); $('drop').classList.remove('over'); });
+}
+window.addEventListener('drop', async (e) => {
+  const item = e.dataTransfer.items && e.dataTransfer.items[0];
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  let handle = null;
+  try { handle = item && item.getAsFileSystemHandle ? await item.getAsFileSystemHandle() : null; } catch { /* no handle */ }
+  load(file, handle && handle.kind === 'file' ? handle : null);
+});
+</script>
+</body>
+</html>
