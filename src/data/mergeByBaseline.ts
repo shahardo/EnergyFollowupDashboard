@@ -1,7 +1,7 @@
 /**
- * משלים רשימה (מגזרים או מקורות) מרשימת בסיס: פריטים שחסרים נוספים כעותק מהבסיס, והסדר הוא סדר הבסיס
- * (מיון יציב; פריטים שלא מוכרים לבסיס נשארים בסוף, בסדר המקורי).
- * כשאין מה להשלים, מחזיר את הרשימה המקורית כמו שהיא.
+ * Completes a list (sectors or sources) from a base list: missing items are added as a copy of the base, and the order is the base order
+ * (stable sort; items the base does not know stay at the end, in their original order).
+ * When there is nothing to complete, returns the original list as is.
  */
 export function mergeByBaseline<T extends { key: string }>(items: T[], baseline: readonly T[]): T[] {
   const have = new Set(items.map((x) => x.key));

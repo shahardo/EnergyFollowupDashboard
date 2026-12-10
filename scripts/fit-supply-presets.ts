@@ -1,9 +1,9 @@
 /**
- * בונה את תשעת תרחישי ההיצע המוכנים: לכל תרחיש ביקוש (נמוך / בינוני / גבוה) ולכל מדיניות
- * (ייחוס / מוצהרת / נבחנת), לוקח את תבנית המדיניות (src/data/policies/), כותב את מקורות הכללים לפי
- * כללי התכנון של המדיניות (planPresets: PV שדות / גגות / אגרו-סולאר, יבוא חשמל, גיאותרמיה, היתוך), והגז
- * משלים את מה שנשאר, כך שהביקוש נטו מסופק (אנרגיה ושיא) בכל שנה. שאר המקורות נשארים כמו בתבנית.
- * הרצה: npm run fit:supply  → כותב src/data/scenarios/supply-<demand>-<policy>.json
+ * Builds the nine ready-made supply scenarios: for every demand scenario (low / medium / high) and every policy
+ * (reference / declared / tested) it takes the policy template (src/data/policies/), writes the rule sources from the
+ * policy's plan rules (planPresets: PV fields / rooftop / agro-PV, electricity import, geothermal, fusion), and gas
+ * fills the rest, so that net demand is met (energy and peak) in every year. The other sources stay as in the template.
+ * Run: npm run fit:supply  → writes src/data/scenarios/supply-<demand>-<policy>.json
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import presetNames from '../src/data/presetNames.json';
@@ -22,7 +22,7 @@ import {
 
 const read = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 
-/** כמה מכסים בשנה הגרועה ביותר (אנרגיה, שיא), באחוזים. */
+/** Coverage in the worst year (energy, peak), in percent. */
 function worstCoverage(d: DemandSeries, s: SupplyScenario) {
   const { gap } = computeSeries(d, s);
   const e = gap.reduce((a, g) => (g.coverage < a.coverage ? g : a));
@@ -30,12 +30,12 @@ function worstCoverage(d: DemandSeries, s: SupplyScenario) {
   return { energy: e.coverage * 100, energyYear: e.year, peak: p.peakCoverage * 100, peakYear: p.year };
 }
 
-/** שורת JSON אחת בעיצוב הקבצים: רווח אחרי פסיקים ונקודתיים. */
+/** One JSON line in the files' format: a space after commas and colons. */
 function fmtLine(item: unknown) {
   return JSON.stringify(item).replace(/,"/g, ', "').replace(/":/g, '": ').replace(/\},\{/g, '}, {');
 }
 
-/** כותב תרחיש היצע כקובץ שמור: שדה בכל שורה, ומקור בכל שורה. */
+/** Writes a supply scenario as a saved file: one field per line, and one source per line. */
 function write(path: string, s: SupplyScenario) {
   const { sources, ...head } = s;
   const lines = Object.entries(head).map(([k, v]) => `    ${JSON.stringify(k)}: ${fmtLine(v)},`);
@@ -76,5 +76,5 @@ function main() {
   }
 }
 
-// הסקריפט לא מייצא דבר: הוא נועד רק להרצה (ייבוא שלו היה כותב את קובצי התרחישים).
+// The script exports nothing: it is only meant to be run (importing it would write the scenario files).
 main();

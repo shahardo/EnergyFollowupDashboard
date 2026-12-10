@@ -13,11 +13,11 @@ import { onStorageFailure } from './store/safeStorage';
 // Both persisted stores have hydrated at import; now the supply store starts following the demand preset.
 linkStores();
 
-// כשהדף עטוף במסמך אחר (Artifact), ה-<html> שלו לא נושא dir ו-lang, ולכן קובעים אותם כאן.
+// When the page is wrapped in another document (Artifact), its <html> carries no dir and lang, so they are set here.
 document.documentElement.dir = 'rtl';
 document.documentElement.lang = 'he';
 
-// בחירת ערכת נושא מפורשת של המארח (data-theme על <html>) גוברת על הגדרת המערכת.
+// An explicit theme choice by the host (data-theme on <html>) overrides the system setting.
 const hostTheme = document.documentElement.getAttribute('data-theme');
 const forced = hostTheme === 'dark' || hostTheme === 'light' ? hostTheme : undefined;
 
@@ -25,7 +25,7 @@ const theme = createTheme({
   fontFamily: 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
   primaryColor: 'teal',
   components: {
-    // סגנון אחיד לכל הסליידרים באפליקציה.
+    // One style for all the sliders in the app.
     Slider: Slider.extend({ classNames: sliderClasses }),
   },
 });

@@ -61,7 +61,7 @@ def render(s: dict) -> str:
 def fit(level: str, policy: str) -> dict:
     """התרחיש המותאם לתרחיש ביקוש ולמדיניות."""
     demand = compute_demand_series(demand_preset(level))
-    # כמו SupplyFileSchema.parse בסקריפט ה-TypeScript: סדר השדות הוא סדר הסכמה.
+    # As SupplyFileSchema.parse in the TypeScript script: the field order is the schema order.
     template = schema.dump(schema.SupplyScenario.model_validate(policy_template(policy)))
     adjusted = apply_rules(with_plan_params(template, plan_presets()[policy]), demand["totals"], history_until())
     name = f"{SUPPLY_LABELS[policy]} · {DEMAND_LABELS[level]} {NAMES['sampleSuffix']}"

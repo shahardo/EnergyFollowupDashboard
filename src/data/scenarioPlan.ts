@@ -24,14 +24,14 @@ const templateSolar = SupplyFileSchema.parse({
   ...policyDeclared,
   data: { ...policyDeclared.data, sources: policyDeclared.data.sources.map(withChannelDefaults) },
 }).data.sources.find((s) => s.key === 'solar');
-/** הסולארי המותקן בשנת הבסיס (W), מתבנית המדיניות (לא מהתרחישים שנבנים ממנה). */
+/** The solar installed in the base year (W), from the policy template (not from the scenarios built from it). */
 const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, PLAN_BASE_YEAR) : FALLBACK_SOLAR_BASE_W;
 
 /**
- * כללי תכנון התרחישים לכל מדיניות היצע (ערכי דוגמה, planPresets.json): ייחוס = מעט מתחדשות ויבוא מאוחר,
- * מוצהרת = ברירת המחדל, נבחנת = מתחדשות ודלקים נקיים מהר יותר. הגיאותרמיה נכנסת לאט (קשת של 10 שנים).
- * הסולארי בשנת הבסיס מגיע מתבנית המדיניות. תשעת תרחישי ההיצע המוכנים נבנים מהכללים האלה
- * (scripts/fit-supply-presets.ts), וגם השרת קורא את אותו קובץ.
+ * The scenario plan rules for each supply policy (sample values, planPresets.json): reference = little renewables and late imports,
+ * declared = the default, tested = renewables and clean fuels faster. Geothermal enters slowly (a 10-year arc).
+ * The base-year solar comes from the policy template. The nine ready-made supply scenarios are built from these rules
+ * (scripts/fit-supply-presets.ts), and the server reads the same file too.
  */
 export const planPresets = Object.fromEntries(
   SupplyPresetSchema.options.map((p) => {
@@ -40,7 +40,7 @@ export const planPresets = Object.fromEntries(
   }),
 ) as Record<SupplyPreset, ScenarioPlanParams>;
 
-/** ערכי ברירת המחדל (המדיניות המוצהרת). */
+/** The default values (the declared policy). */
 export const defaultPlanParams: ScenarioPlanParams = planPresets.declared;
 
 /** The first and last year of a supply scenario, from its capacity points (the plan's base year and horizon). */

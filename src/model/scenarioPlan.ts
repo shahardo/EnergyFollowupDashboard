@@ -11,7 +11,7 @@ import { yearRange } from './years';
 export type PlanRuleKey = (typeof POWER_RULE_KEYS)[number];
 /** The channel that fills what the others leave. */
 export const GAS_KEY = 'gas';
-/** מפתח הגז הטבעי בשימוש ישיר (לא לייצור חשמל). */
+/** The key of natural gas for direct use (not for electricity generation). */
 export const GAS_DIRECT_KEY = 'gasDirect';
 
 /** Whether a key is a power channel built by a rule (not a fuel mix). */
@@ -133,7 +133,7 @@ export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: G
 export const refillGas = (scenario: SupplyScenario, totals: DemandTotal[], opts: GasFillOptions = {}): SupplyScenario =>
   fillGas(scenario, totals, opts).scenario;
 
-/** שנות הבסיס והאופק של הביקוש. */
+/** The demand's base and horizon years. */
 const span = (totals: DemandTotal[]) => ({ base: totals[0].year, horizon: totals[totals.length - 1].year });
 
 /**
@@ -162,28 +162,28 @@ export function applyRules(scenario: SupplyScenario, totals: DemandTotal[], opts
   return refillGas(s, totals, opts);
 }
 
-/** הביקוש שאינו חשמל (נטו, J) בשנה. */
+/** The non-electric demand (net, J) in a year. */
 export interface FuelDemand {
   year: number;
   fuels: number;
   gas: number;
 }
 
-/** האספקה של טאב תכנון התרחישים: מקורות החשמל (לפי סדר הערימה) והדלקים והגז הישיר. */
+/** The supply of the scenario planning tab: the electricity sources (in stack order), and the fuels and direct gas. */
 export interface PlanSupply {
-  /** מפתחות מקורות החשמל לפי סדר הערימה (מלמטה למעלה). */
+  /** The electricity source keys in stack order (bottom to top). */
   electricKeys: string[];
-  /** מקורות החשמל, בצורה של model/supply.ts; energy ו-firmPower הם מה שמסופק בפועל (אחרי הקיצוץ). */
+  /** The electricity sources, in the form of model/supply.ts; energy and firmPower are what is actually supplied (after the cut). */
   electric: SupplyPoint[];
-  /** הדלקים (נקיים, מימן, פוסיליים) והגז הישיר: J אנרגיה סופית; power ו-firmPower תמיד 0. */
+  /** The fuels (clean, hydrogen, fossil) and direct gas: J of final energy; power and firmPower are always 0. */
   fuels: SupplyPoint[];
 }
 
 /**
- * האספקה לגרף של טאב תכנון התרחישים, מתוך תרחיש ההיצע המשותף: מקורות הכללים מלמטה, אחריהם שאר המקורות
- * הפעילים, והגז אחרון. כל מקור מספק רק עד הביקוש שעוד לא מכוסה (באנרגיה ובשיא); העודף מקוצץ מלמעלה
- * ו-power נשאר ההספק המותקן. הדלקים מתחלקים לפי הכללים של
- * מקורות הדלק (importClean, hydrogenImport; מקור בלי כלל: אין לו חלק), והגז הישיר מסופק כולו בגז טבעי.
+ * The supply for the scenario planning tab's chart, from the shared supply scenario: the rule sources at the bottom, then the other enabled
+ * sources, and gas last. Each source supplies only up to the demand that is not yet covered (in energy and peak); the surplus is cut from the top
+ * and power stays the installed power. The fuels are divided by the rules of
+ * the fuel sources (importClean, hydrogenImport; a source with no rule: it has no share), and direct gas is supplied entirely by natural gas.
  */
 export function planSupply(
   scenario: SupplyScenario,

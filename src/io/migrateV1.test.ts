@@ -9,8 +9,8 @@ import projectsV1 from './fixtures/v1-projects.json';
 import supplyV1 from './fixtures/v1-supply-medium-declared.json';
 import { parseScenarioText } from './scenarioFiles';
 
-// קבצים מפורמט v1 (TWh / GW / אחוזים, כפי שנשמרו לפני המעבר ל-SI) נפתחים ומומרים לאותם נתונים כמו התרחישים
-// המוכנים (the v2 sample presets from before the demand-model workbook, kept as fixtures).
+// Files in the v1 format (TWh / GW / percentages, as saved before the move to SI) open and are converted to the same data as the ready-made scenarios
+// (the v2 sample presets from before the demand-model workbook, kept as fixtures).
 describe('v1 files', () => {
   it('a v1 demand file becomes the v2 preset', () => {
     const r = parseScenarioText(JSON.stringify(demandV1));

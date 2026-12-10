@@ -2,7 +2,7 @@ import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
 import { lerpSeries, pchip, roundEditedPower } from './math';
 import { energyOf } from './units';
 
-/** הייצור של מקור אחד בשנה אחת: הספק מותקן (W), אנרגיה (J) והספק יציב (W). */
+/** The output of one source in one year: installed power (W), energy (J) and firm power (W). */
 export interface SupplyPoint {
   year: number;
   source: string;
@@ -18,14 +18,14 @@ export function interpolateCapacity(points: CapacityPoint[], year: number): numb
   return lerpSeries(isSorted ? points : [...points].sort((a, b) => a.year - b.year), year, (p) => p.power);
 }
 
-/** ההספק המותקן של מקור בשנה מסוימת (W), אחרי סימון ההשתתפות ושנת ההוצאה משימוש. */
+/** A source's installed power in a given year (W), after the participation flag and the retirement year. */
 export function sourceCapacity(source: SupplySource, year: number): number {
   if (!source.enabled) return 0;
   if (source.retireYear !== undefined && year >= source.retireYear) return 0;
   return interpolateCapacity(source.capacity, year);
 }
 
-/** אנרגיה = W × CF × שנה, והספק יציב = W × capacityCredit. */
+/** Energy = W × CF × year, and firm power = W × capacityCredit. */
 export function computeSupply(scenario: SupplyScenario, years: number[]): SupplyPoint[] {
   const out: SupplyPoint[] = [];
   for (const year of years) {
@@ -43,7 +43,7 @@ export function computeSupply(scenario: SupplyScenario, years: number[]): Supply
   return out;
 }
 
-/** קובע את ההספק (W) בשנה מסוימת: מעדכן את נקודת העוגן של השנה, או מוסיף אחת. שאר הנקודות לא משתנות. */
+/** Sets the power (W) in a given year: updates the year's anchor point, or adds one. The other points do not change. */
 export function setCapacityAt(points: CapacityPoint[], year: number, power: number): CapacityPoint[] {
   const exists = points.some((p) => p.year === year);
   const next = exists ? points.map((p) => (p.year === year ? { year, power } : p)) : [...points, { year, power }];
@@ -77,13 +77,13 @@ export function setAnchorSmooth(
   return next.sort((a, b) => a.year - b.year);
 }
 
-/** משנה ערך של סליידר מקור משנה זו ואילך. */
+/** Changes a source slider's value from this year on. */
 export const SCALE_FROM_YEAR = 2030;
 
 /**
- * קובע את ההספק בשנת האופק ל-power (W), ומכפיל את כל נקודות העוגן מ-fromYear ועד שנת האופק באותו יחס
- * (חדש / ישן), כך שצורת העקומה נשמרת. אם אין נקודה ב-fromYear נוספת אחת (בערך המאונטרפל).
- * נקודות לפני fromYear לא משתנות. אם הערך הישן באופק 0 אין יחס, ונקבע רק ערך האופק.
+ * Sets the power in the horizon year to power (W), and multiplies all the anchor points from fromYear to the horizon year by the same ratio
+ * (new / old), so the curve's shape is kept. If there is no point at fromYear, one is added (at the interpolated value).
+ * Points before fromYear do not change. If the old horizon value is 0 there is no ratio, and only the horizon value is set.
  */
 export function scaleCapacityFrom(
   points: CapacityPoint[],

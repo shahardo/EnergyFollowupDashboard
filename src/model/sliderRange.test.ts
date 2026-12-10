@@ -21,7 +21,7 @@ describe('centeredRange', () => {
   });
 });
 
-// GW → W, כדי שהציפיות יהיו מספרים מדויקים (העיגול הוא לצעד של 0.01 GW).
+// GW → W, so the expectations are exact numbers (the rounding is to a step of 0.01 GW).
 const G = 1e9;
 const pt = (year: number, gw: number) => ({ year, power: gw * G });
 

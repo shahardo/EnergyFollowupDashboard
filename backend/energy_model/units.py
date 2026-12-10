@@ -5,27 +5,27 @@
 
 from __future__ import annotations
 
-#: שניות בשנה (365 ימים, 8760 שעות).
+#: Seconds in a year (365 days, 8760 hours).
 SECONDS_PER_YEAR = 8760 * 3600
-#: J ב-TWh.
+#: J in a TWh.
 J_PER_TWH = 3.6e15
-#: J ב-PJ.
+#: J in a PJ.
 J_PER_PJ = 1e15
-#: W ב-GW.
+#: W in a GW.
 W_PER_GW = 1e9
-#: W ב-MW.
+#: W in a MW.
 W_PER_MW = 1e6
-#: J בטון שווה ערך נפט.
+#: J in a tonne of oil equivalent.
 J_PER_TOE = 41.868e9
-#: kg במיליון טון.
+#: kg in a million tonnes.
 KG_PER_MT = 1e9
-#: m³ ב-BCM.
+#: m³ in a BCM.
 M3_PER_BCM = 1e9
 #: J in a MWh: converts a cost per J to a cost per MWh.
 J_PER_MWH = 3.6e9
 #: kg in a tonne.
 KG_PER_TONNE = 1e3
-#: תוכן האנרגיה של מ"ק גז טבעי (J).
+#: Energy content of a m³ of natural gas (J).
 J_PER_M3_GAS = (10.3 * J_PER_TWH) / M3_PER_BCM
 
 

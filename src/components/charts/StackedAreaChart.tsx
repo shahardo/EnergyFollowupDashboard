@@ -16,33 +16,33 @@ import { useSharedScale } from './sharedScale';
 
 echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, MarkLineComponent, LabelLayout, CanvasRenderer]);
 
-/** סדרה אחת בגרף: שם (למקרא ולטולטיפ), ערך לכל שנה (null = אין ערך), וצבע. */
+/** One series in the chart: a name (for the legend and tooltip), a value for each year (null = no value), and a colour. */
 interface AreaSeries {
   name: string;
   values: (number | null)[];
   color?: string;
-  /** תווית קצרה בקצה הקו (בשנת האופק), לקווים שאינם נערמים. */
+  /** A short label at the end of the line (at the horizon year), for lines that are not stacked. */
   tag?: string;
 }
 
-/** גופן תוויות הקצה של הקווים. */
+/** The font of the lines' end labels. */
 const TAG_FONT = 11;
 
 interface Props {
   years: number[];
-  /** השכבות הנערמות (מגזרים או מקורות). */
+  /** The stacked layers (sectors or sources). */
   stacked: AreaSeries[];
-  /** קו שלא נערם, למשל הביקוש. מקווקו, או רציף עם lineSolid. */
+  /** A line that is not stacked, for example demand. Dashed, or solid with lineSolid. */
   line?: AreaSeries;
   /** Dashed comparison lines (a scenario loaded for comparison), blue unless the line has its own `color`. */
   compare?: AreaSeries[];
-  /** קווי גבול מקווקווים (למשל הביקוש של כל נשא אנרגיה, מצטבר), מעל הערימה, עם תווית בקצה (tag). */
+  /** Dashed bound lines (for example the demand of each energy carrier, cumulative), above the stack, with a label at the end (tag). */
   bounds?: AreaSeries[];
-  /** קו רציף במקום מקווקו (למשל ביקוש נטו בגרף ההיצע). */
+  /** A solid line instead of a dashed one (for example net demand in the supply chart). */
   lineSolid?: boolean;
   /**
-   * פס ההפחתות בראש הערימה: מהביקוש נטו (net) ועד הביקוש ברוטו, בשכבות (layers, כל אחת עם צבע),
-   * בפסים מעל גוון שקוף של צבע השכבה. faint: פסים בהירים ועדינים, כדי שהמגזרים שמתחת ייראו.
+   * The reductions band at the top of the stack: from net demand (net) up to gross demand, in layers (layers, each with a colour),
+   * in stripes over a transparent tint of the layer's colour. faint: light, subtle stripes, so the sectors below show.
    */
   reduction?: { net: number[]; layers: (AreaSeries & { color: string })[]; faint?: boolean };
   unit: string;
@@ -51,41 +51,41 @@ interface Props {
    * transparent on screen and visible in the PNG export.
    */
   unitMenu?: ReactNode;
-  /** ספרות אחרי הנקודה בטולטיפ. אם חסר: ספרה אחת מתחת ל-10, אחרת אפס. */
+  /** Digits after the point in the tooltip. If missing: one digit below 10, otherwise none. */
   digits?: number;
-  /** השנה שמסומנת בקו אנכי. */
+  /** The year marked with a vertical line. */
   targetYear: number;
   height?: number;
 }
 
 const fmtAuto = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1));
 
-/** צבע קווי ההשוואה. */
+/** The colour of the comparison lines. */
 const COMPARE_COLOR = '#1c7ed6';
 
-/** מידות המקרא: גופן, סמל ורווחים (פיקסלים). */
+/** The legend's measures: font, symbol and gaps (pixels). */
 const LEGEND = { fontSize: 11, itemWidth: 14, itemHeight: 10, iconGap: 5, itemGap: 10, rowHeight: 18, sidePad: 8 };
 
 /** Legend icons for lines: a solid bar and three dashes, as filled paths 14px wide (= LEGEND.itemWidth). */
 const LEGEND_SOLID_LINE = 'path://M0,0h14v2h-14z';
 const LEGEND_DASHED_LINE = 'path://M0,0h4v2h-4zM5,0h4v2h-4zM10,0h4v2h-4z';
 
-/** רוחב הגרף מעוגל לצעדים, כדי ששינוי גודל לא יבנה את הגרף מחדש בכל פיקסל. */
+/** The chart width rounded to steps, so resizing does not rebuild the chart at every pixel. */
 const WIDTH_STEP = 8;
 
-/** רוחב טקסט במקרא, עם מרווח ביטחון קטן. */
+/** The text width in the legend, with a small safety margin. */
 const legendTextWidth = (text: string) => textWidth(text, LEGEND.fontSize) + 2;
 
 /** The grid's top margin when a unit menu sits above the Y axis (room for the menu). */
 const MENU_GRID_TOP = 34;
 
-/** מרחק (פיקסלים) מקו שבו הסמן נחשב מעליו. */
+/** The distance (pixels) from a line within which the pointer counts as over it. */
 const LINE_HIT_PX = 5;
 
-/** מסמן שורה בטולטיפ לפי אינדקס הסדרה, כדי להדגיש את השורה של הרצועה שמתחת לסמן. */
+/** Marks a tooltip row by series index, to highlight the row of the band under the pointer. */
 const TT_ATTR = 'data-tt-series';
 
-/** שורות הטולטיפ בתוך אלמנט הגרף: השורה של הסדרה hovered מודגשת, השאר רגילות. */
+/** The tooltip rows inside the chart element: the row of the hovered series is bold, the rest normal. */
 function boldTooltipRow(root: HTMLElement, hovered: number | null) {
   root.querySelectorAll<HTMLElement>(`[${TT_ATTR}]`).forEach((el) => {
     el.style.fontWeight = Number(el.getAttribute(TT_ATTR)) === hovered ? '700' : '400';
@@ -93,8 +93,8 @@ function boldTooltipRow(root: HTMLElement, hovered: number | null) {
 }
 
 /**
- * גרף שטחים נערמים לפי שנה (ביקוש לפי מגזר, היצע לפי מקור), עם קו ביקוש, פס הפחתות, קווי השוואה
- * וקו שנת היעד. המקרא בשתי שורות מתחת לגרף; טקסט ארוך מקוצר כך שכל שורה נשארת אחת.
+ * A stacked area chart by year (demand by sector, supply by source), with a demand line, a reductions band, comparison lines
+ * and a target-year line. The legend is in two rows below the chart; long text is shortened so each row stays one row.
  */
 export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedAreaChart(
   { years, stacked, line, compare, bounds, lineSolid, reduction, unit, unitMenu, digits, targetYear, height = 380 },
@@ -103,7 +103,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
   const dark = useComputedColorScheme('light') === 'dark';
   const chartRef = useRef<ReactEChartsCore>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  // רוחב הגרף, כדי שכל שורת מקרא תיכנס בשורה אחת.
+  // The chart width, so each legend row fits in one row.
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = wrapRef.current;
@@ -115,7 +115,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
   const withMenu = unitMenu !== undefined && unitMenu !== null;
   useChartPng(ref, chartRef, dark, withMenu);
 
-  // ראש ציר ה-Y: משותף לגרפים באותה יחידה בתוך SharedScaleProvider (ביקוש מול היצע), אחרת אוטומטי.
+  // The Y-axis top: shared by charts in the same unit inside a SharedScaleProvider (demand against supply), otherwise automatic.
   const ownMax = useMemo(
     () => seriesMax({ stacked, reduction, lines: [line, ...(compare ?? []), ...(bounds ?? [])] }),
     [stacked, reduction, line, compare, bounds],
@@ -123,13 +123,13 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
   const sharedMax = useSharedScale(unit, ownMax);
   const yScale = useMemo(() => (sharedMax === null ? null : niceAxisMax(sharedMax)), [sharedMax]);
 
-  // הסדרה שמתחת לסמן (רצועה או קו), כדי להדגיש את השורה שלה בטולטיפ.
+  // The series under the pointer (a band or a line), to highlight its row in the tooltip.
   const hoveredRef = useRef<number | null>(null);
   const hitRef = useRef<{ bands: HoverBand[]; lines: HoverLine[] }>({ bands: [], lines: [] });
 
   const option = useMemo(() => {
     const { text, grid, bg } = themeColors(dark);
-    // תווית בקצה הימני של קו (tag), עם הילה בצבע הרקע; תוויות שנחפפות זזות זו מזו.
+    // A label at the right end of a line (tag), with a halo in the background colour; overlapping labels move away from each other.
     const endLabel = (tag: string | undefined, color: string) =>
       tag
         ? {
@@ -150,7 +150,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
     const tags = [line, ...(bounds ?? [])].map((x) => x?.tag).filter((x): x is string => !!x);
     const tagWidth = tags.length ? Math.max(...tags.map((x) => textWidth(x, TAG_FONT))) + 10 : 0;
 
-    // ── הסדרות ─────────────────────────────────────────────────────────────
+    // ── The series ─────────────────────────────────────────────────────────
     const series: object[] = stacked.map((s) => ({
       name: s.name,
       type: 'line',
@@ -162,7 +162,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
       emphasis: { focus: 'series' },
       data: s.values,
     }));
-    // קו שנת היעד על סדרה ריקה משלו, כך שהוא נשאר גם כשאין שכבות (למשל BCM בלי מקורות גז).
+    // The target-year line on its own empty series, so it stays even when there are no layers (for example BCM with no gas sources).
     series.push({
       name: '__target',
       type: 'line',
@@ -176,7 +176,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
         data: [{ xAxis: String(targetYear) }],
       },
     });
-    // גבולות הרצועות לזיהוי הריחוף: פס ההפחתות קודם, כי הוא מצויר מעל הערימה.
+    // The band bounds for hover detection: the reductions band first, since it is drawn above the stack.
     const bands: HoverBand[] = [];
     const lines: HoverLine[] = [];
     if (reduction && reduction.layers.some((l) => l.values.some((v) => v !== null && v > 1e-9))) {
@@ -186,7 +186,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
           reduction.layers.map((l, k) => ({ seriesIndex: series.length + 1 + k, values: l.values })),
         ),
       );
-      // בסיס בלתי נראה בגובה הביקוש נטו, ומעליו שכבות ההפחתה.
+      // An invisible base at the height of net demand, with the reduction layers above it.
       series.push({
         name: '__net_base',
         type: 'line',
@@ -207,8 +207,8 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
           symbol: 'none',
           color: l.color,
           lineStyle: { width: 2, type: 'dashed', color: l.color, opacity: reduction.faint ? 0.35 : 1 },
-          // מתחת לפסים גוון שקוף של צבע השכבה (במצב העדין: בלי גוון ופסים חלשים), כך שהמגזרים
-          // נראים דרכו ושתי השכבות נבדלות זו מזו.
+          // Under the stripes a transparent tint of the layer's colour (in the subtle mode: no tint and faint stripes), so the sectors
+          // show through it and the two layers are distinguished from each other.
           areaStyle: {
             color: reduction.faint ? pattern(l.color, l.color, 0, 0.3) : pattern(l.color, l.color, 0.22),
             opacity: 1,
@@ -258,7 +258,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
       });
     }
 
-    // ── מקרא: שתי שורות; טקסט ארוך מדי מקוצר (השם המלא בריחוף) ───────────────
+    // ── Legend: two rows; text that is too long is shortened (the full name on hover) ──
     const names = series.map((x) => (x as { name: string }).name).filter((n) => !n.startsWith('__'));
     const widths = new Map(names.map((n) => [n, legendTextWidth(n)]));
     // Legend symbol per series: solid rectangle (area), hatched rectangle (reduction band), dashed / solid line.
@@ -308,8 +308,8 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
       ...BASE_OPTION,
       tooltip: {
         trigger: 'axis',
-        // שמות הסדרות מגיעים מקבצים: מנוטרלים לפני שנכנסים ל-HTML של הטולטיפ.
-        // השורה של הסדרה שמתחת לסמן מודגשת כולה (ומתעדכנת גם בלי לבנות את הטולטיפ מחדש, ראו onMove).
+        // The series names come from files: neutralised before they enter the tooltip HTML.
+        // The row of the series under the pointer is bold in full (and updates without rebuilding the tooltip, see onMove).
         formatter: (
           items: { seriesName: string; seriesIndex: number; value: number | null; marker: string; axisValueLabel: string }[],
         ) => {
@@ -346,7 +346,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
     };
   }, [years, stacked, line, compare, bounds, lineSolid, reduction, unit, digits, targetYear, dark, width, yScale, withMenu]);
 
-  // ECharts לא בונה את טולטיפ הציר מחדש כל עוד השנה לא השתנתה, ולכן ההדגשה מתעדכנת ישירות ב-DOM.
+  // ECharts does not rebuild the axis tooltip as long as the year has not changed, so the highlight is updated directly in the DOM.
   const onChartReady = useCallback((chart: echarts.ECharts) => {
     const zr = chart.getZr();
     const update = (hovered: number | null) => {

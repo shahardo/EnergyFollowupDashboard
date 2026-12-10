@@ -4,7 +4,7 @@ import { DemandScenarioSchema, SupplyScenarioSchema, type DemandScenario, type S
 import { backupRaw, markRepaired } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
-/** תרחישים שנטענו להשוואה. מוצגים כקו מקווקו על הגרף, ולא משפיעים על החישוב הראשי. */
+/** Scenarios loaded for comparison. Shown as a dashed line on the chart, and do not affect the main calculation. */
 interface CompareState {
   demand: DemandScenario | null;
   supply: SupplyScenario | null;
@@ -13,7 +13,7 @@ interface CompareState {
   clear: () => void;
 }
 
-/** חנות תרחישי ההשוואה (נשמרת ב-localStorage). */
+/** The comparison scenarios store (kept in localStorage). */
 export const useCompareStore = create<CompareState>()(
   persist(
     (set) => ({

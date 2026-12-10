@@ -1,6 +1,6 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 
-/** הערך הגבוה של גרף אחד, לפי היחידה שלו. */
+/** The high value of one chart, by its unit. */
 interface Entry {
   unit: string;
   max: number;
@@ -14,8 +14,8 @@ interface Ctx {
 const SharedScaleContext = createContext<Ctx | null>(null);
 
 /**
- * עוטף כמה גרפים (למשל ביקוש והיצע זה לצד זה) כך שגרפים באותה יחידה יקבלו אותו ראש לציר ה-Y.
- * כל גרף מדווח את הערך הגבוה שלו; גרף ביחידה אחרת (למשל BCM מול שעט"ן) נשאר בסקאלה שלו.
+ * Wraps several charts (for example demand and supply side by side) so that charts in the same unit get the same Y-axis top.
+ * Each chart reports its high value; a chart in another unit (for example BCM against toe) keeps its own scale.
  */
 export function SharedScaleProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({});
@@ -37,7 +37,7 @@ export function SharedScaleProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * הערך הגבוה המשותף לגרפים באותה יחידה (כולל הגרף הזה), או null מחוץ ל-SharedScaleProvider.
+ * The high value shared by charts in the same unit (including this chart), or null outside a SharedScaleProvider.
  */
 export function useSharedScale(unit: string, ownMax: number): number | null {
   const ctx = useContext(SharedScaleContext);

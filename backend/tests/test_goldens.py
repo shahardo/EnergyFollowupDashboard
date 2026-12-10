@@ -36,7 +36,7 @@ def assert_close(a, b, path="$"):
             assert_close(x, y, f"{path}[{i}]")
     elif isinstance(b, dict):
         assert isinstance(a, dict), f"{path}: {a!r} is not an object"
-        # JSON.stringify משמיט undefined; ב-Python מפתח עם None נחשב חסר.
+        # JSON.stringify omits undefined; in Python a key with None counts as missing.
         ka = [k for k, v in a.items() if v is not None]
         assert ka == list(b), f"{path}: keys {ka} != {list(b)}"
         for k in b:

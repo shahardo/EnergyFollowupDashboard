@@ -30,9 +30,9 @@ import { fmt, fmtPct } from '../utils/format';
 const IDEAL_DEBOUNCE_MS = 150;
 
 /**
- * טאב תעדוף הערוצים: משקלות לשיקולים (קיימות, מחיר, ביטחון, יישימות), דירוג 14 הערוצים לפי הציון המשוקלל,
- * ועקומת האספקה האידאלית שנבנית לפי הדירוג מהצי הקיים (idealSupply), מול התרחיש הפעיל. כפתור מחיל אותה
- * על תרחיש ההיצע הפעיל (עם ביטול).
+ * The channel priority tab: weights for the considerations (sustainability, price, security, feasibility), a ranking of the 14 channels by the weighted score,
+ * and the ideal supply curve built by the ranking from the existing fleet (idealSupply), against the active scenario. A button applies it
+ * to the active supply scenario (with undo).
  */
 export function PriorityPage() {
   const scenario = useSupplyStore((s) => s.scenario);
@@ -72,7 +72,7 @@ export function PriorityPage() {
   const shownYears = kpiYears(targetYear, horizonYear, years);
   const at = <T extends { year: number }>(xs: T[], y: number) => xs.find((x) => x.year === y);
 
-  // ── הגרף ────────────────────────────────────────────────────────────────
+  // ── The chart ───────────────────────────────────────────────────────────
   const stackedBySource = useMemo(
     () =>
       result.scenario.sources

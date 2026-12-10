@@ -25,8 +25,8 @@ import { useSupplyStore } from '../store/supplyStore';
 import { TRACKING_YEARS, useUiStore, type TrackingYear } from '../store/uiStore';
 
 /**
- * טאב המעקב: תאריך "נכון ל-" וסינון (מקור, סטטוס, גורם אחראי), גאנט מקורות האנרגיה עם תיבת KPI לכל
- * מקור ובורר שנת הייחוס, ועורך משימה שנפתח בלחיצה על תיבה.
+ * The tracking tab: an "as of" date and filters (source, status, owner), the energy-sources Gantt with a KPI box for each
+ * source and the reference-year selector, and a task editor that opens on a click on a box.
  */
 export function TrackingPage() {
   const data = useProjectsStore((s) => s.data);
@@ -46,7 +46,7 @@ export function TrackingPage() {
   const [editing, setEditing] = useState<Project | null>(null);
   const [asOfDraft, setAsOfDraft] = useState(data.asOf);
   const [prevAsOf, setPrevAsOf] = useState(data.asOf);
-  // סנכרון כשה-asOf משתנה מבחוץ (פתיחת קובץ, איפוס).
+  // Synchronise when asOf changes from outside (opening a file, reset).
   if (prevAsOf !== data.asOf) {
     setPrevAsOf(data.asOf);
     setAsOfDraft(data.asOf);
@@ -69,15 +69,15 @@ export function TrackingPage() {
       ),
     [data.projects, sourceIndex],
   );
-  // סינון הסטטוס והגורם האחראי חל גם על תיבות המשימה וגם על תיבות ה-KPI, כדי שיתאימו זו לזו.
+  // The status and owner filters apply to both the task boxes and the KPI boxes, so they match each other.
   const matches = useCallback(
     (p: Project) =>
       (statusFilter.length === 0 || statusFilter.includes(projectStatus(p, data.asOf))) &&
       (!ownerFilter || p.owner === ownerFilter),
     [statusFilter, ownerFilter, data.asOf],
   );
-  // כל מקורות האנרגיה של לוח ההיצע (גם כבויים) הם שורות בגאנט; סינון המקור מצמצם אותן.
-  // תיבת ה-KPI של כל מקור סופרת רק את המשימות שמתוכננות להסתיים עד שנת הייחוס, והיעד הוא לאותה שנה.
+  // All the energy sources of the supply board (also disabled ones) are Gantt rows; the source filter narrows them.
+  // Each source's KPI box counts only the tasks planned to end by the reference year, and the target is for that same year.
   const targets = useMemo(() => channelTargets(supply, baseYear, trackingYear), [supply, baseYear, trackingYear]);
   const due = useMemo(
     () => tasksDueBy(data.projects.filter(matches), trackingYear),
@@ -172,7 +172,7 @@ export function TrackingPage() {
         toPng={() => chartRef.current?.toPng() ?? null}
         footer={`${t.statusRule(ON_TRACK_TOLERANCE, AT_RISK_TOLERANCE)} ${t.cardHint} ${t.sampleProjects}`}
       >
-        {/* שורות המקורות ותיבות ה-KPI נשארות גם כשאין משימה שמתאימה לסינון. */}
+        {/* The source rows and KPI boxes stay even when no task matches the filter. */}
         {filtered.length === 0 && (
           <Text c="dimmed" ta="center" size="sm" py="xs">
             {t.noProjects}

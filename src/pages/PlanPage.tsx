@@ -26,7 +26,7 @@ export function PlanPage() {
   const targetYear = useUiStore((s) => s.targetYear);
   const { gap, measured } = useSeries();
   const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
-  // כל כרטיס מציג את שנת היעד ואת שנת האופק (ברירת מחדל: 2035 ו-2050).
+  // Each card shows the target year and the horizon year (default: 2035 and 2050).
   const rows = kpiYears(targetYear, horizonYear)
     .map((year) => ({ g: gap.find((x) => x.year === year), m: measured.find((x) => x.year === year) }))
     .filter((r): r is { g: (typeof gap)[number]; m: (typeof measured)[number] | undefined } => !!r.g);

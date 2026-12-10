@@ -5,25 +5,25 @@ import { applyMeasures, netTotals, type MeasuredTotal } from './measures';
 import { computeSupply, type SupplyPoint } from './supply';
 import { yearRange } from './years';
 
-/** צד הביקוש של שרשרת החישוב. */
+/** The demand side of the calculation chain. */
 export interface DemandSeries {
   years: number[];
   demandPoints: DemandPoint[];
-  /** הביקוש לפני ההפחתות (סכום המגזרים). */
+  /** The demand before the reductions (the sum of the sectors). */
   grossTotals: DemandTotal[];
-  /** הביקוש לפני ואחרי ההפחתות, ופירוק ההפחתה. */
+  /** The demand before and after the reductions, and the breakdown of the reduction. */
   measured: MeasuredTotal[];
-  /** הביקוש **נטו**, אחרי התייעלות וחיסכון; ממנו מחושבים הפער וההשלמה האוטומטית. */
+  /** The **net** demand, after efficiency and saving; the gap and the auto-fill are computed from it. */
   totals: DemandTotal[];
 }
 
-/** כל הסדרות המחושבות מתרחיש ביקוש ותרחיש היצע. */
+/** All the series computed from a demand scenario and a supply scenario. */
 export interface Series extends DemandSeries {
   supplyPoints: SupplyPoint[];
   gap: GapPoint[];
 }
 
-/** ביקוש לפי מגזר → סך ברוטו → הפחתות → ביקוש נטו. */
+/** Demand by sector → gross total → reductions → net demand. */
 export function computeDemandSeries(demand: DemandScenario): DemandSeries {
   const years = yearRange(demand.baseYear, demand.horizonYear);
   const demandPoints = projectDemand(demand);
@@ -32,7 +32,7 @@ export function computeDemandSeries(demand: DemandScenario): DemandSeries {
   return { years, demandPoints, grossTotals, measured, totals: netTotals(measured) };
 }
 
-/** משלים את צד ההיצע והפער לסדרות ביקוש שכבר חושבו. */
+/** Adds the supply side and the gap to demand series that were already computed. */
 export function computeSeries(d: DemandSeries, supply: SupplyScenario): Series {
   const supplyPoints = computeSupply(supply, d.years);
   return { ...d, supplyPoints, gap: computeGap(d.totals, supplyPoints, supply) };

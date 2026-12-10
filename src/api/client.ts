@@ -1,7 +1,7 @@
 /**
- * הלקוח של שרת ה-Python (backend/api). השרת אופציונלי: כשהוא לא זמין (GitHub Pages, ה-Artifact) הדשבורד
- * עובד כולו בדפדפן, וטאב האופטימיזציה מוסתר. הכתובת: VITE_API_URL אם הוגדרה בבנייה, אחרת אותו מקור (כשהאתר
- * מוגש מהשרת, למשל ב-Google Cloud Run).
+ * The client of the Python server (backend/api). The server is optional: when it is not available (GitHub Pages, the Artifact) the dashboard
+ * works entirely in the browser and the optimisation tab is hidden. Base address: VITE_API_URL if set at build time, else the same origin (when the site
+ * is served by the server, for example on Google Cloud Run).
  */
 import { z } from 'zod';
 import type { DemandScenario, SupplyScenario, SystemOverrides } from '../schema';
@@ -75,7 +75,7 @@ export const LOG_CHUNK_NEARLY_FULL_CHARS = 200_000;
 /** The longest run name the server keeps (`RUN_NAME_MAX` in backend/api/store.py). */
 export const RUN_NAME_MAX = 80;
 
-/** שגיאת שרת, עם הקוד שלה. */
+/** A server error, with its status code. */
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -85,14 +85,14 @@ export class ApiError extends Error {
   }
 }
 
-/** זמן ההמתנה לבדיקת השרת, וכמה ניסיונות (שרת שישן מתעורר לאט). */
+/** How long to wait for the server check, and how many attempts (a sleeping server wakes slowly). */
 const HEALTH_TIMEOUT_MS = 25_000;
 const HEALTH_ATTEMPTS = 2;
-/** זמן ההמתנה לשליחת הרצה: ארוך מהגבלת הזמן של הפותר בשרת (30 דקות). */
+/** How long to wait for a run submission: longer than the server's solver time limit (30 minutes). */
 const SUBMIT_TIMEOUT_MS = 35 * 60_000;
 
 let token: string | null = null;
-/** טוקן ההרצה (כשהשרת דורש אותו לכתיבה). */
+/** The run token (when the server requires it for writes). */
 export const setApiToken = (t: string | null) => {
   token = t;
 };
@@ -180,12 +180,12 @@ async function call<T = unknown>(
 const post = <T = unknown>(path: string, schema: Schema<T> | undefined, body: unknown, timeoutMs?: number, signal?: AbortSignal) =>
   call<T>(path, schema, { method: 'POST', body: JSON.stringify(body) }, timeoutMs, signal);
 
-/** הפעולות של השרת. */
+/** The server's operations. */
 export const api = {
   /**
-   * האם השרת חי (null אם לא זמין או שזה לא השרת שלנו). זמן ארוך וניסיון נוסף: שרת שישן (Cloud Run) מתעורר
-   * תוך כמה עשרות שניות; בלי שרת (GitHub Pages) התשובה 404 מגיעה מיד ואין המתנה. תשובה שאינה בצורת ה-health שלנו
-   * (ApiError מהסכמה) היא "לא השרת שלנו".
+   * Whether the server is alive (null if it is unavailable or is not our server). Long wait and one more attempt: a sleeping server (Cloud Run) wakes
+   * within a few tens of seconds; with no server (GitHub Pages) the 404 answer comes at once and there is no wait. An answer that is not in the shape of our health
+   * (an ApiError from the schema) means "not our server".
    */
   health: async (): Promise<Health | null> => {
     if (API_DISABLED) return null;
@@ -193,19 +193,19 @@ export const api = {
       try {
         return await call('/api/health', HealthSchema, {}, HEALTH_TIMEOUT_MS);
       } catch (e) {
-        if (e instanceof ApiError) return null; // השרת ענה, ואין כאן API
+        if (e instanceof ApiError) return null; // The server answered, and there is no API here
       }
     }
     return null;
   },
-  /** התאמה אוטומטית בשרת (אותה תוצאה כמו autoAdjust בדפדפן). */
+  /** Auto-adjust on the server (the same result as autoAdjust in the browser). */
   autoAdjust: (demand: DemandScenario, supply: SupplyScenario) =>
     post('/api/auto-adjust', AutoAdjustResultSchema, { demand, supply }),
   listScenarios: () => call('/api/scenarios', z.array(ScenarioMetaSchema)),
   getScenario: (id: string) => call(`/api/scenarios/${encodeURIComponent(id)}`),
   saveScenario: (file: unknown) => post('/api/scenarios', ScenarioMetaSchema, file),
   deleteScenario: (id: string) => call(`/api/scenarios/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
-  /** שליחת הרצה; בשרת עם RUN_IN_REQUEST התשובה מגיעה רק כשההרצה הסתיימה. */
+  /** Submits a run; on a server with RUN_IN_REQUEST the answer comes only when the run has ended. */
   submitRun: (
     req: {
       demand: DemandScenario;
@@ -222,10 +222,10 @@ export const api = {
     call(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`, z.array(RunSchema), {}, undefined, o.signal),
   getRun: (id: string, o: CallOptions = {}) =>
     call(`/api/osemosys/runs/${encodeURIComponent(id)}`, RunSchema, {}, undefined, o.signal),
-  /** הפלט של הפותר מהבית offset (מעקב בזמן אמת). */
+  /** The solver output from byte offset (live follow). */
   getLog: (id: string, offset = 0) =>
     call(`/api/osemosys/runs/${encodeURIComponent(id)}/log?offset=${offset}`, RunLogSchema),
-  /** הפרמטרים שנשמרו עם ההרצה. */
+  /** The parameters saved with the run. */
   getParameters: (id: string) => call(`/api/osemosys/runs/${encodeURIComponent(id)}/parameters`, RunParametersSchema),
   getResult: (id: string, o: CallOptions = {}) =>
     call(`/api/osemosys/runs/${encodeURIComponent(id)}/result`, RunResultSchema, {}, undefined, o.signal),

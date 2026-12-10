@@ -27,7 +27,7 @@ describe('pickHovered', () => {
   it('finds the band under the pointer, interpolating between years', () => {
     expect(pickHovered(bands, [], 0, 1, 0.1)).toBe(0);
     expect(pickHovered(bands, [], 0, 3, 0.1)).toBe(1);
-    // באמצע: הגבול בין השכבות ב-3, הראש ב-6.
+    // In the middle: the boundary between the layers is at 3, the top at 6.
     expect(pickHovered(bands, [], 0.5, 2.9, 0.1)).toBe(0);
     expect(pickHovered(bands, [], 0.5, 3.1, 0.1)).toBe(1);
     expect(pickHovered(bands, [], 0.5, 6.5, 0.1)).toBeNull();

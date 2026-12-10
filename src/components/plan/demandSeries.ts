@@ -16,20 +16,20 @@ import { energyDisplayFactor } from './unitSeries';
 import { EFFICIENCY_COLOR, SAVING_COLOR, shadesOf } from '../charts/palette';
 import { demandGroups } from './demandGroups';
 
-/** אילו ביקושים שאינם חשמל נכנסים לגרף: בלי, או כל המגזרים (תחבורה מפוצלת לחשמל ודלקים). */
+/** Which non-electric demands go into the chart: none, or all the sectors (transport split into electricity and fuels). */
 export type FuelScope = 'none' | 'all';
 
 interface Args {
-  /** היחידה של גרף הביקוש: twh, gw או toe. */
+  /** The demand chart's unit: twh, gw or toe. */
   units: Units;
   view: PlanView;
   fuels: FuelScope;
 }
 
 /**
- * הסדרות של גרף הביקוש (משותף לטאב תרחישי הביקוש והאספקה ולטאב תכנון התרחישים): השכבות הנערמות
- * (מגזרים או מקורות אנרגיה), פס ההפחתות, קו הביקוש נטו וקו ההשוואה. הכול באנרגיה סופית (J → TWh או שעט"ן),
- * בלי תלות בהיצע. במצב GW רק החשמל (שיא, W → GW).
+ * The demand chart's series (shared by the demand and supply scenarios tab and the scenario planning tab): the stacked layers
+ * (sectors or energy sources), the reductions band, the net demand line and the comparison line. All in final energy (J → TWh or toe),
+ * independent of supply. In GW mode only electricity (peak, W → GW).
  */
 export function useDemandChart({ units, view, fuels }: Args) {
   const scenario = useDemandStore((s) => s.scenario);
@@ -41,8 +41,8 @@ export function useDemandChart({ units, view, fuels }: Args) {
   const compareScenario = useCompareStore((s) => s.demand);
   const t = he.plan;
   const gw = isPowerUnits(units);
-  // אנרגיה סופית: כל J (חשמל, דלק או גז) מומר ל-TWh או לשעט"ן באותו מקדם, בלי תלות בתמהיל ההיצע, כך ששינוי
-  // באספקה לא מזיז את גרף הביקוש.
+  // Final energy: every J (electricity, fuel or gas) is converted to TWh or toe by the same factor, independent of the supply mix, so a change
+  // in supply does not move the demand chart.
   const ff = energyDisplayFactor(units, energyUnit);
   const withFuels = fuels !== 'none' && !gw;
 
@@ -71,7 +71,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
   const expandedSet = useMemo(() => new Set(expanded), [expanded]);
   const stacked = useMemo(() => flattenGroups(groups, expandedSet, shadesOf), [groups, expandedSet]);
 
-  // ── הביקוש נטו, פס ההפחתות וקו ההשוואה ──────────────────────────────────────
+  // ── Net demand, the reductions band and the comparison line ─────────────────
   const measures = scenario.measures ?? NO_MEASURES;
   const hasReduction = measures.efficiency > 0 || measures.saving > 0;
   const net = useMemo(
@@ -85,7 +85,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
 
   const reduction = useMemo(() => {
     if (!hasReduction) return undefined;
-    // במצב GW: ההפחתה בשיא באותו יחס כמו באנרגיה; אחרת: לפי מקדם ההמרה של השנה, ועוד ההפחתה בדלקים.
+    // In GW mode: the peak reduction by the same ratio as in energy; otherwise: by the year's conversion factor, plus the fuel reduction.
     const share = (m: MeasuredTotal, energy: number) =>
       gw ? (m.grossEnergy > 0 ? toGW((m.grossPeak * energy) / m.grossEnergy) : 0) : energy * ff;
     const neOf = (i: number, k: 'savingEnergy' | 'efficiencyEnergy') =>

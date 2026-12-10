@@ -74,7 +74,7 @@ export function buildTaskSeries(c: GanttCtx) {
     markLine: {
       symbol: 'none',
       silent: true,
-      // מעל שורת השנים של הציר, לא עליה.
+      // Above the axis years row, not on it.
       label: {
         show: !narrow,
         formatter: `${he.tracking.asOf} ${asOf}`,

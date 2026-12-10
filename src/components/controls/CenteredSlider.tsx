@@ -7,25 +7,25 @@ import { COLLAPSE_MS, withBusyCursor } from './busy';
 import { ColorSquare } from './inputs';
 
 interface Props {
-  /** תוכן לפני השם, למשל תיבת סימון. */
+  /** Content before the name, for example a checkbox. */
   leading?: ReactNode;
   label: string;
   color: string;
   value: number;
   range: SliderRange;
   onChange: (v: number) => void;
-  /** שם נגיש לידית. */
+  /** The accessible name of the handle. */
   thumbLabel: string;
-  /** הטקסט בבועה מעל הידית בזמן גרירה. */
+  /** The text in the bubble above the handle while dragging. */
   formatValue: (v: number) => string;
-  /** הערך הראשי בצד, למשל "182 TWh". */
+  /** The main value at the side, for example "182 TWh". */
   sideValue: string;
-  /** שורה קטנה מתחת לערך, למשל "+12 מהבסיס". */
+  /** A small line under the value, for example "+12 from base". */
   sideNote?: string;
   disabled?: boolean;
   /**
-   * true (ברירת מחדל): הבסיס באמצע, שנת בסיס בולטת ובלי פס מילוי.
-   * false: סליידר רגיל מהמינימום (למשל אחוז הפחתה), עם פס מילוי בצבע.
+   * true (default): the base in the middle, a prominent base year and no fill bar.
+   * false: an ordinary slider from the minimum (for example a reduction percentage), with a coloured fill bar.
    */
   centered?: boolean;
   /** If given: a three-dots button that opens `children` in a light panel. */
@@ -58,9 +58,9 @@ export function useSingleGear() {
 }
 
 /**
- * שורת סליידר "ציר": הבסיס תמיד באמצע (range מ-centeredRange), שנתות לאורך הציר,
- * והתוצאה (למשל ה-TWh ב-2050) מוצגת בצד. רמת הפירוט (uiStore.detail) נקראת מהחנות: medium מסתיר את
- * הערכים בצד, low משאיר רק את השם (כמו מקרא).
+ * An "axis" slider row: the base is always in the middle (range from centeredRange), ticks along the axis,
+ * and the result (for example the TWh in 2050) is shown at the side. The detail level (uiStore.detail) is read from the store: medium hides
+ * the side values, low keeps only the name (like a legend).
  */
 export function CenteredSlider({
   leading,

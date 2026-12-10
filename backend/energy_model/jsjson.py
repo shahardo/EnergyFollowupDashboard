@@ -25,7 +25,8 @@ def js_number(x: float | int) -> str:
         return "0"
     if x < 0:
         return "-" + js_number(-x)
-    # repr נותן את הייצוג הקצר ביותר שחוזר לאותו מספר, כמו JavaScript; רק הפורמט שונה.
+    # repr gives the shortest representation that round-trips to the same number, like JavaScript;
+    # only the format differs.
     sign, digits, exp = Decimal(repr(x)).normalize().as_tuple()
     s = "".join(str(d) for d in digits)
     k = len(s)

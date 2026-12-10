@@ -6,27 +6,27 @@ import { lerpSeries, roundUpPower } from './math';
 import { computeSupply, interpolateCapacity, setCapacityAt, sourceCapacity } from './supply';
 import { J_PER_TWH, SECONDS_PER_YEAR, W_PER_GW, energyOf } from './units';
 
-/** המרווח (בשנים) בין שנות העוגן של ההשלמה. */
+/** The spacing (in years) between the anchor years of the fill. */
 export const AUTOFILL_STEP_YEARS = 5;
 
-/** סף זניח לאנרגיה (J) ולהספק (W) בהשלמה: 1e-9 TWh ו-1e-9 GW. */
+/** Negligible threshold for energy (J) and power (W) in the fill: 1e-9 TWh and 1e-9 GW. */
 const ENERGY_EPS = 1e-9 * J_PER_TWH;
 const POWER_EPS = 1e-9 * W_PER_GW;
 
-/** התוצאה של autoFill: התרחיש המעודכן, והתוספת לכל מקור. */
+/** The result of autoFill: the updated scenario, and the addition per source. */
 export interface AutoFillResult {
   scenario: SupplyScenario;
-  /** ההספק (W) שנוסף לכל מקור בשנה האחרונה של התקופה. */
+  /** The power (W) added to each source in the last year of the period. */
   added: Record<string, number>;
 }
 
-/** אפשרויות של autoFill ו-topUpEveryYear. */
+/** Options of autoFill and topUpEveryYear. */
 export interface AutoFillOptions {
-  /** שנת התחלת האספקה לכל ערוץ: לפניה לא נבנה בו הספק חדש. ערוץ שלא מופיע: בלי מגבלה. */
+  /** The year supply starts for each channel: before it no new power is built in it. A channel that does not appear: no limit. */
   startYear?: Record<string, number>;
 }
 
-/** שנות העוגן של ההשלמה: כל 5 שנים משנת הבסיס, ושנת האופק. */
+/** The anchor years of the fill: every 5 years from the base year, and the horizon year. */
 export function autoFillYears(years: number[]): number[] {
   if (years.length === 0) return [];
   const first = years[0];
@@ -38,13 +38,13 @@ export function autoFillYears(years: number[]): number[] {
 
 const isRetired = (s: SupplySource, year: number) => s.retireYear !== undefined && year >= s.retireYear;
 
-// ── הצעד החמדני ──────────────────────────────────────────────────────────
+// ── The greedy step ──────────────────────────────────────────────────────
 
 /**
- * הצעד החמדני של ההשלמה בשנה אחת, משותף ל-autoFill ולסקריפט שבונה את התרחישים המוכנים:
- * קודם פער האנרגיה, לפי סדר priority (מקורות עם CF > 0); אחר כך פער השיא, קודם ממקורות
- * יציבים (FIRM_CREDIT_MIN) ורק אחריהם ממקורות עם credit נמוך.
- * `grow(s, wanted)` מוסיף עד wanted (W) למקור (לפי התקרה שלו) ומחזיר כמה נוסף בפועל.
+ * The fill's greedy step for one year, shared by autoFill and the script that builds the ready-made scenarios:
+ * first the energy gap, in the order of priority (sources with CF > 0); then the peak gap, first from
+ * firm sources (FIRM_CREDIT_MIN) and only after them from sources with a low credit.
+ * `grow(s, wanted)` adds up to wanted (W) to a source (within its cap) and returns how much was actually added.
  */
 function fillGreedy(
   priority: SupplySource[],
@@ -69,15 +69,15 @@ function fillGreedy(
   }
 }
 
-// ── השלמה (autoFill) ─────────────────────────────────────────────────────
+// ── Fill (autoFill) ──────────────────────────────────────────────────────
 
 /**
- * מילוי חמדני של הפער לפי fillPriority.
- * בכל שנת עוגן: קודם מכסים את פער האנרגיה (מקורות עם CF > 0), ואחר כך את פער השיא:
- * קודם ממקורות יציבים (FIRM_CREDIT_MIN), ורק אחריהם משאר המקורות. כל מקור מוגבל ב-maxPower, אם הוגדר.
- * הספק שנבנה לא יורד: התוספת בשנת עוגן היא לפחות התוספת בשנת העוגן הקודמת.
- * מקור כבוי שקיבל תוספת מופעל, וההספק שלו הוא התוספת בלבד.
- * opts.startYear: לפני שנת ההתחלה של ערוץ לא נבנה בו הספק חדש (ההספק הקיים לא מושפע).
+ * Greedy fill of the gap by fillPriority.
+ * In each anchor year: first cover the energy gap (sources with CF > 0), then the peak gap:
+ * first from firm sources (FIRM_CREDIT_MIN), and only after them from the other sources. Each source is limited by maxPower, if set.
+ * Built power does not decrease: the addition in an anchor year is at least the addition in the previous anchor year.
+ * A disabled source that received an addition is enabled, and its power is the addition only.
+ * opts.startYear: before a channel's start year no new power is built in it (existing power is not affected).
  */
 export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: AutoFillOptions = {}): AutoFillResult {
   const startOf = (s: SupplySource) => opts.startYear?.[s.key] ?? -Infinity;
@@ -93,10 +93,10 @@ export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: 
   for (const y of anchors) {
     const d = byYear.get(y);
     if (!d) continue;
-    // אם ההספק הבסיסי של מקור עלה מאז העוגן הקודם, התוספת שנצברה מוגבלת כך שהסך לא יעבור את maxPower.
+    // If a source's base power rose since the previous anchor, the accumulated addition is limited so that the total does not exceed maxPower.
     for (const s of priority) {
       if (s.maxPower === undefined) continue;
-      // sourceCapacity כבר מחזיר 0 למקור כבוי או שהוצא משימוש.
+      // sourceCapacity already returns 0 for a disabled or retired source.
       const room = Math.max(0, s.maxPower - sourceCapacity(s, y));
       if ((added.get(s.key) ?? 0) > room) added.set(s.key, room);
     }
@@ -116,7 +116,7 @@ export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: 
     for (const s of priority) addedAt.get(s.key)!.push({ year: y, power: added.get(s.key) ?? 0 });
   }
 
-  // ערוץ עם שנת התחלה בין שתי שנות עוגן: התוספת היא 0 עד השנה שלפניה, כדי שהרמפה לא תתחיל לפני שנת ההתחלה.
+  // A channel whose start year falls between two anchor years: the addition is 0 until the year before it, so the ramp does not start before the start year.
   for (const s of priority) {
     const pts = addedAt.get(s.key)!;
     const zeroYear = startOf(s) - 1;
@@ -132,7 +132,7 @@ export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: 
     const total = added.get(s.key) ?? 0;
     if (!points || total <= POWER_EPS) return s;
     addedOut[s.key] = total;
-    // מעגלים כלפי מעלה ל-0.01 GW, כדי שהעיגול לא ישאיר פער קטן.
+    // Round up to 0.01 GW, so the rounding does not leave a small gap.
     if (!s.enabled) {
       return { ...s, enabled: true, capacity: points.map((p) => ({ year: p.year, power: roundUpPower(p.power) })) };
     }
@@ -151,21 +151,21 @@ export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: 
   return { scenario: { ...scenario, sources }, added: addedOut };
 }
 
-// ── התאמה (autoAdjust) ───────────────────────────────────────────────────
+// ── Adjust (autoAdjust) ──────────────────────────────────────────────────
 
-/** התוצאה של autoAdjust: כמו autoFill, ובנוסף ההקטנה. */
+/** The result of autoAdjust: like autoFill, plus the reduction. */
 export interface AutoAdjustResult extends AutoFillResult {
-  /** ההספק (W) שהורד מכל מקור בשנה האחרונה של התקופה (כשההיצע עלה על הביקוש). */
+  /** The power (W) removed from each source in the last year of the period (when supply exceeded demand). */
   removed: Record<string, number>;
-  /** מקדם ההקטנה בכל שנת עוגן (1 = בלי הקטנה). */
+  /** The scale-down factor at each anchor year (1 = no scale-down). */
   factors: { year: number; k: number }[];
 }
 
 /**
- * התאמה אוטומטית: קודם משלימים פער (autoFill), ואז, בכל שנת עוגן שבה ההיצע גבוה מהביקוש,
- * מקטינים את כל המקורות הפעילים באותו יחס k, עד שהאנרגיה תואמת לביקוש,
- * אבל לא מתחת ל-100% כיסוי שיא: k = max(ביקוש / היצע, שיא / הספק יציב), ולכל היותר 1.
- * בין שנות העוגן k עובר לינארית. מעגלים כלפי מעלה ל-0.01 GW, כדי שלא ייפתח פער.
+ * Auto-adjust: first fill the gap (autoFill), then, in each anchor year where supply is above demand,
+ * scale all the enabled sources down by the same ratio k, until the energy matches demand,
+ * but not below 100% peak coverage: k = max(demand / supply, peak / firm power), and at most 1.
+ * Between anchor years k moves linearly. Round up to 0.01 GW, so no gap opens.
  */
 export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): AutoAdjustResult {
   const filled = autoFill(demand, scenario);
@@ -183,14 +183,14 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
     }
     if (energy <= d.energy + ENERGY_EPS) return { year, k: 1 };
     const k = Math.max(d.energy / energy, firm > 0 ? d.peak / firm : 1);
-    // עודף זניח (למשל מהעיגול כלפי מעלה של ההשלמה) לא מצדיק שינוי.
+    // A negligible surplus (for example from the fill's rounding up) does not justify a change.
     return { year, k: k > 0.999 ? 1 : k };
   });
 
   const removed: Record<string, number> = {};
   if (factors.every((f) => f.k === 1)) return { ...filled, removed, factors };
 
-  // k בין שנות העוגן: אותה אינטרפולציה לינארית כמו של נקודות ההספק.
+  // k between anchor years: the same linear interpolation as for the power points.
   const kAt = (year: number) => lerpSeries(factors, year, (f) => f.k);
   const last = years[years.length - 1];
   const sources = filled.scenario.sources.map((s) => {
@@ -205,7 +205,7 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
     return { ...s, capacity };
   });
 
-  // תוספת והורדה לאותו מקור: מציגים רק את השינוי נטו.
+  // An addition and a removal for the same source: show only the net change.
   const added = { ...filled.added };
   for (const [k, r] of Object.entries(removed)) {
     if (added[k] === undefined) continue;
@@ -218,12 +218,12 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
   return { scenario: { ...filled.scenario, sources }, added, removed, factors };
 }
 
-// ── השלמה שנתית ──────────────────────────────────────────────────────────
+// ── Yearly fill ──────────────────────────────────────────────────────────
 
 /**
- * ההשלמה מתאימה רק בשנות עוגן (כל 5 שנים). כאן משלימים כל שנה שנשאר בה פער, באותו צעד חמדני
- * כמו ההשלמה (fillGreedy), רק ממקורות פעילים, כל מקור עד ה-maxPower שלו.
- * התוספת היא נקודת הספק חדשה באותה שנה, מעל הקו, כך שהיא רק מגדילה את הכיסוי בשנים הסמוכות.
+ * The fill adjusts only in anchor years (every 5 years). Here every year that still has a gap is filled, in the same greedy step
+ * as the fill (fillGreedy), only from enabled sources, each up to its maxPower.
+ * The addition is a new power point in that same year, above the line, so it only increases coverage in the adjacent years.
  */
 export function topUpEveryYear(totals: DemandTotal[], s: SupplyScenario, opts: AutoFillOptions = {}): SupplyScenario {
   let cur = s;
@@ -239,7 +239,7 @@ export function topUpEveryYear(totals: DemandTotal[], s: SupplyScenario, opts: A
       const w = sourceCapacity(now, t.year);
       const add = Math.min(wanted, Math.max(0, (src.maxPower ?? Infinity) - w));
       if (add <= POWER_EPS) return 0;
-      // נקודה בשנה שלפני שנת ההתחלה, בערך הנוכחי: התוספת לא "דולפת" לשנים שלפניה.
+      // A point in the year before the start year, at the current value: the addition does not "leak" into the years before it.
       let points = now.capacity;
       if (start - 1 > first && start - 1 < t.year && !points.some((p) => p.year === start - 1)) {
         points = setCapacityAt(points, start - 1, interpolateCapacity(points, start - 1));

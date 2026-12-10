@@ -14,9 +14,9 @@ const LOG_POLL_MS = 1000;
 const STICK_PX = 24;
 
 /**
- * פלט הפותר של הרצה, בזמן אמת: בזמן שההרצה פעילה נקרא כל שנייה רק מה שנוסף (offset), ואחרי שהסתיימה פעם
- * אחת עד הסוף. מתקפל בידית עם משולש; הפתיחה והסגירה בידי הדף (נפתח כשהרצה מתחילה, נסגר כשהיא מסתיימת בהצלחה).
- * גולל לסוף כל עוד המשתמש לא גלל למעלה.
+ * The solver output of a run, live: while the run is active only what was added (offset) is read every second, and after it ended it is read once
+ * to the end. Collapses with a triangle handle; opening and closing are up to the page (opens when a run starts, closes when it ends successfully).
+ * Scrolls to the end as long as the user has not scrolled up.
  */
 export function RunLog({
   runId,

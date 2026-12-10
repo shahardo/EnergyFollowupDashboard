@@ -37,7 +37,7 @@ describe('upgradeDemand', () => {
       baselineDemand.sectors.map((s) => s.key),
     );
     expect(up.sectors.some((s) => s.key === 'pa')).toBe(true);
-    // החימום והקירור הביתי פוצל מהמגזר הביתי שנערך (30%): הסך נשמר.
+    // Residential heating and cooling was split from the edited residential sector (30%): the total is kept.
     expect(toTWh(up.sectors[0].baseEnergy)).toBeCloseTo(21, 9);
     expect(toTWh(up.sectors.find((s) => s.key === 'heatCoolResidential')!.baseEnergy)).toBeCloseTo(9, 9);
     expect(up.sectors[up.sectors.length - 1].key).toBe('mine');
@@ -76,7 +76,7 @@ describe('upgradeDemand: labels and non-electric demand', () => {
 });
 
 describe('upgradeDemand: split sectors and transport sub-sectors', () => {
-  /** תרחיש בפורמט הישן: החימום והקירור מוחזרים לתוך המגזר המקורי, בלי תתי-מגזרים. */
+  /** A scenario in the old format: heating and cooling are put back into the original sector, without sub-sectors. */
   const merge = (d: DemandScenario): DemandScenario => {
     const by = new Map(d.sectors.map((s) => [s.key, s]));
     const back = (parent: string, child: string) => {

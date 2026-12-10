@@ -6,7 +6,7 @@ import { FEASIBILITY_WEIGHT_FULL, PRIORITY_AXES, normalizeWeights, type Priority
 import { RETIRE_YEARS, usePriorityStore } from '../../store/priorityStore';
 import { fmt } from '../../utils/format';
 
-/** צבע כל ציר תעדוף (בסליידר ובתווית). */
+/** The colour of each priority axis (in the slider and the label). */
 export const AXIS_COLORS: Record<PriorityAxis, string> = {
   sustainability: 'teal',
   affordability: 'orange',
@@ -14,7 +14,7 @@ export const AXIS_COLORS: Record<PriorityAxis, string> = {
   feasibility: 'grape',
 };
 
-/** שורת סליידר: תווית מימין, סליידר, וערך משמאל. */
+/** A slider row: a label on the right, a slider, and a value on the left. */
 function SliderRow(props: {
   label: string;
   color: string;
@@ -48,7 +48,7 @@ function SliderRow(props: {
   );
 }
 
-/** פאנל המשקלות: סליידר לכל ציר (המשקל המנורמל בצד), וכפתורי ערכות מוכנות. */
+/** The weights panel: a slider for each axis (the normalised weight at the side), and buttons for ready-made sets. */
 export function WeightsPanel() {
   const weights = usePriorityStore((s) => s.weights);
   const setWeight = usePriorityStore((s) => s.setWeight);
@@ -90,7 +90,7 @@ export function WeightsPanel() {
   );
 }
 
-/** פאנל הבנייה וההשבתה: סף היישימות לבנייה חדשה, סף ההשבתה המוקדמת ושנת סיומה. */
+/** The build and retire panel: the feasibility threshold for new build, the early-retirement threshold and its end year. */
 export function OptionsPanel() {
   const minFeasibility = usePriorityStore((s) => s.minFeasibility);
   const minFeasibilityPct = Math.round(toPct(minFeasibility));

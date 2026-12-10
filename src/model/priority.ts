@@ -8,14 +8,14 @@ import { REPORT_EPS } from './constants';
 import { sumByYear } from './math';
 import { J_PER_TWH, W_PER_GW } from './units';
 
-/** הצירים של התעדוף: שלושת צירי הטרילמה, ויישימות. */
+/** The priority axes: the three trilemma axes, and feasibility. */
 export const PRIORITY_AXES = ['sustainability', 'affordability', 'security', 'feasibility'] as const;
-/** ציר תעדוף אחד. */
+/** One priority axis. */
 export type PriorityAxis = (typeof PRIORITY_AXES)[number];
-/** משקל לכל ציר (מספרים אי-שליליים; מנורמלים לסכום 1 בחישוב). */
+/** A weight for each axis (non-negative numbers; normalised to sum 1 in the calculation). */
 export type PriorityWeights = Record<PriorityAxis, number>;
 
-/** משקלות מנורמלים לסכום 1. סכום 0 (או שלילי) נותן משקלות שווים. */
+/** Weights normalised to sum 1. A sum of 0 (or negative) gives equal weights. */
 export function normalizeWeights(w: PriorityWeights): PriorityWeights {
   const clean = PRIORITY_AXES.map((a) => Math.max(0, Number.isFinite(w[a]) ? w[a] : 0));
   const sum = clean.reduce((s, v) => s + v, 0);
@@ -24,7 +24,7 @@ export function normalizeWeights(w: PriorityWeights): PriorityWeights {
   return out;
 }
 
-/** הציון של ערוץ (0..10) לפי המשקלות: Σ משקל × ציון ציר, והיישימות (שבר) מומרת לסולם 0..10. */
+/** A channel's score (0..10) by the weights: Σ weight × axis score, with feasibility (a fraction) converted to the 0..10 scale. */
 export function meritScore(score: TrilemmaScore, w: PriorityWeights): number {
   const n = normalizeWeights(w);
   let sum = n.feasibility * (score.feasibility * 10);
@@ -32,18 +32,18 @@ export function meritScore(score: TrilemmaScore, w: PriorityWeights): number {
   return sum;
 }
 
-/** טווח שנות ההתחלה של ערוץ: המוקדמת (אופטימית) והריאלית (שמרנית). */
+/** A channel's start-year range: the earliest (optimistic) and the realistic (conservative). */
 export interface StartYearRange {
   earliest: number;
   realistic: number;
 }
 
-/** משקל יישימות (מנורמל) שממנו ומעלה שנת ההתחלה היא השנה הריאלית. */
+/** The (normalised) feasibility weight from which the start year is the realistic year. */
 export const FEASIBILITY_WEIGHT_FULL = 0.5;
 
 /**
- * שנת ההתחלה בפועל: מהשנה המוקדמת (משקל יישימות 0) לשנה הריאלית (משקל FEASIBILITY_WEIGHT_FULL ומעלה), לינארית,
- * מעוגלת לשנה שלמה. ריאלית מוקדמת מהמוקדמת נחשבת כמוקדמת.
+ * The effective start year: from the earliest year (feasibility weight 0) to the realistic year (weight FEASIBILITY_WEIGHT_FULL and above), linearly,
+ * rounded to a whole year. A realistic year earlier than the earliest counts as the earliest.
  */
 export function effectiveStartYear(range: StartYearRange, feasibilityWeight: number): number {
   const f = Math.min(1, Math.max(0, feasibilityWeight) / FEASIBILITY_WEIGHT_FULL);
@@ -72,40 +72,40 @@ export function capsOf(scenario: SupplyScenario, fallback: Record<string, number
   return Object.fromEntries(scenario.sources.map((s) => [s.key, s.maxPower ?? fallback[s.key] ?? null]));
 }
 
-/** שנת ההתחלה בפועל של כל ערוץ שיש לו טווח, לפי משקל היישימות המנורמל. */
+/** The effective start year of each channel that has a range, by the normalised feasibility weight. */
 function startYearsFor(ranges: Record<string, StartYearRange>, w: PriorityWeights): Record<string, number> {
   const f = normalizeWeights(w).feasibility;
   return Object.fromEntries(Object.entries(ranges).map(([k, r]) => [k, effectiveStartYear(r, f)]));
 }
 
-/** הפרמטרים של בניית העקומה האידאלית. */
+/** The parameters for building the ideal curve. */
 export interface IdealOptions {
   weights: PriorityWeights;
-  /** ערוץ שהיישימות שלו נמוכה מזה (שבר) לא נבנה מחדש. */
+  /** A channel whose feasibility is below this (a fraction) is not built anew. */
   minFeasibility: number;
-  /** השבתה מוקדמת: הצי הקיים של ערוץ שהציון שלו נמוך מזה (0..10) יורד לאפס עד retireByYear. 0 = בלי השבתה. */
+  /** Early retirement: the existing fleet of a channel whose score is below this (0..10) falls to zero by retireByYear. 0 = no retirement. */
   retireBelow: number;
-  /** השנה שבה הצי הקיים של ערוץ שמושבת מוקדם מגיע לאפס. */
+  /** The year in which the existing fleet of an early-retired channel reaches zero. */
   retireByYear: number;
   /** Cap on each channel's total power (W); null or missing = none. Replaces the scenario's own maxPower (see capsOf). */
   maxPower: Record<string, number | null>;
-  /** טווח שנות ההתחלה לכל ערוץ (רק בנייה חדשה; הצי הקיים לא מושפע). ערוץ שלא מופיע: בלי מגבלה. */
+  /** The start-year range for each channel (new build only; the existing fleet is not affected). A channel that does not appear: no limit. */
   startYears?: Record<string, StartYearRange>;
 }
 
-/** ערוץ אחד בדירוג. */
+/** One channel in the ranking. */
 export interface RankedSource {
   key: string;
   merit: number;
-  /** היישימות מעל הסף: הערוץ יכול לקבל הספק חדש. */
+  /** Feasibility above the threshold: the channel can receive new power. */
   eligible: boolean;
-  /** יש לו צי קיים, והציון שלו מתחת לסף ההשבתה. */
+  /** It has an existing fleet, and its score is below the retirement threshold. */
   retiring: boolean;
 }
 
 /**
- * דירוג הערוצים לפי הציון, מהגבוה לנמוך. בשוויון נשמר הסדר המקורי.
- * retiring מסומן רק לערוץ שיש לו הספק בשנת הבסיס.
+ * Ranks the channels by score, from high to low. On a tie the original order is kept.
+ * retiring is marked only for a channel that has power in the base year.
  */
 export function rankSources(
   sources: SupplySource[],
@@ -130,8 +130,8 @@ export function rankSources(
 }
 
 /**
- * הצי הקיים: לכל ערוץ, ההספק שלו בשנת הבסיס, קבוע עד retireYear שלו. ערוץ ב-retire יורד לינארית לאפס
- * עד retireByYear. התקרות (maxPower) מתחלפות בתקרות של הכלי. Exported for tests.
+ * The existing fleet: for each channel, its power in the base year, constant until its retireYear. A channel in retire falls linearly to zero
+ * by retireByYear. The caps (maxPower) are replaced by the tool's caps. Exported for tests.
  */
 export function existingFleet(
   scenario: SupplyScenario,
@@ -151,7 +151,7 @@ export function existingFleet(
             ]
           : [{ year: baseYear, power: 0 }]
         : [{ year: baseYear, power: w0 }];
-    // ערוץ בלי צי קיים מסומן כבוי: אם ההשלמה בונה בו, היא מפעילה אותו עם התוספת בלבד.
+    // A channel with no existing fleet is marked disabled: if the fill builds in it, it enables it with the addition only.
     const next: SupplySource = { ...s, enabled: w0 > 0, capacity };
     const cap = maxPower[s.key];
     if (cap === null || cap === undefined) delete next.maxPower;
@@ -161,28 +161,28 @@ export function existingFleet(
   return { ...scenario, sources };
 }
 
-/** חוסר שנשאר בשנה אחת אחרי הבנייה (כל התקרות מוצו): אנרגיה (J) ושיא (W). */
+/** What is left short in one year after building (all caps used up): energy (J) and peak (W). */
 export interface Shortfall {
   year: number;
   energy: number;
   peak: number;
 }
 
-/** התוצאה של idealSupply. */
+/** The result of idealSupply. */
 export interface IdealResult {
   scenario: SupplyScenario;
   ranking: RankedSource[];
-  /** הספק חדש (W) לכל ערוץ בשנת האופק. */
+  /** New power (W) for each channel in the horizon year. */
   added: Record<string, number>;
-  /** ערוצים שהצי הקיים שלהם מושבת מוקדם. */
+  /** Channels whose existing fleet is retired early. */
   retired: string[];
-  /** שנים שבהן ההיצע עדיין לא מכסה את הביקוש (אנרגיה או שיא). */
+  /** Years in which supply still does not cover demand (energy or peak). */
   shortfall: Shortfall[];
-  /** שנת ההתחלה בפועל של כל ערוץ שיש לו טווח שנים. */
+  /** The effective start year of each channel that has a year range. */
   startYear: Record<string, number>;
 }
 
-/** סף זניח לחוסר (מעיגול): 0.05 TWh ו-0.05 GW. */
+/** Negligible shortfall threshold (from rounding): 0.05 TWh and 0.05 GW. */
 const SHORTFALL_ENERGY_EPS = 0.05 * J_PER_TWH;
 const SHORTFALL_POWER_EPS = 0.05 * W_PER_GW;
 
@@ -197,10 +197,10 @@ function firstCapacityYear(scenario: SupplyScenario): number {
 }
 
 /**
- * עקומת האספקה האידאלית: מתחילים מהצי הקיים (עם השבתה מוקדמת של ערוצים שהציון שלהם נמוך מהסף), ובונים
- * את כל ההספק החדש בהשלמה האוטומטית (autoFill) לפי הדירוג: פער האנרגיה לפי סדר הציון, ואחריו פער השיא,
- * קודם ממקורות יציבים, ובכל ערוץ רק משנת ההתחלה שלו (startYearsFor). ערוץ שמושבת נשאר בדירוג (בדרך כלל בסופו), ולכן נבנה מחדש רק אם הערוצים שמעליו לא מספיקים.
- * fillPriority של התוצאה הוא הדירוג (רק ערוצים מעל סף היישימות).
+ * The ideal supply curve: start from the existing fleet (with early retirement of channels whose score is below the threshold), and build
+ * all the new power with the auto-fill (autoFill) by the ranking: the energy gap in score order, then the peak gap,
+ * first from firm sources, and in each channel only from its start year (startYearsFor). A retired channel stays in the ranking (usually at its end), so it is rebuilt only if the channels above it are not enough.
+ * The result's fillPriority is the ranking (only channels above the feasibility threshold).
  */
 export function idealSupply(
   demand: DemandTotal[],
@@ -216,7 +216,7 @@ export function idealSupply(
   const fillPriority = ranking.filter((r) => r.eligible).map((r) => r.key);
   const startYear = startYearsFor(opts.startYears ?? {}, opts.weights);
   const fill = autoFill(demand, { ...fleet, fillPriority }, { startYear });
-  // ההשלמה עובדת בשנות עוגן; בין העוגנים יכול להישאר פער קטן, ומשלימים אותו שנה אחר שנה.
+  // The fill works in anchor years; a small gap may remain between the anchors, and it is filled year by year.
   const filled = topUpEveryYear(demand, fill.scenario, { startYear });
   const last = years[years.length - 1] ?? baseYear;
   const added: Record<string, number> = {};
@@ -247,18 +247,18 @@ export function idealSupply(
   return { scenario: filled, ranking, added, retired, shortfall, startYear };
 }
 
-/** מדדי התמהיל בשנה אחת. */
+/** The mix metrics in one year. */
 export interface MixMetrics {
   year: number;
-  /** ציוני הטרילמה והיישימות של התמהיל: ממוצע משוקלל באנרגיה. */
+  /** The trilemma and feasibility scores of the mix: an energy-weighted average. */
   score: TrilemmaScore;
-  /** פליטות (kg CO₂eq). */
+  /** Emissions (kg CO₂eq). */
   co2: number;
 }
 
 /**
- * מדדי התמהיל לכל שנה: ציון הטרילמה והיישימות (משוקללים באנרגיה; אגירה, בלי אנרגיה, לא נספרת) והפליטות.
- * שנה בלי ייצור מקבלת ציון 0. `factor`: מקדמי הפליטה לפי מפתח (factorsOf של התרחיש).
+ * The mix metrics for each year: the trilemma and feasibility score (energy-weighted; storage, with no energy, is not counted) and the emissions.
+ * A year with no generation gets a score of 0. `factor`: the emission factors by key (the scenario's factorsOf).
  */
 export function mixMetrics(
   points: SupplyPoint[],

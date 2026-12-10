@@ -4,8 +4,8 @@ import { he } from '../../i18n/he';
 import { useExportDialog } from '../../io/exportDialog';
 
 /**
- * חלון הייצוא הידני, כשאי אפשר להוריד קובץ (בתוך iframe): טקסט (JSON, CSV) להעתקה,
- * או תמונה (PNG) לשמירה בקליק ימני. המצב ב-io/exportDialog.ts.
+ * The manual export window, when a file cannot be downloaded (inside an iframe): text (JSON, CSV) to copy,
+ * or an image (PNG) to save with a right click. The state is in io/exportDialog.ts.
  */
 export function ExportDialog() {
   const open = useExportDialog((s) => s.open);

@@ -36,21 +36,21 @@ import {
   type ScenarioData,
 } from './scenarioFiles';
 
-/** התרחיש או אוסף הפרויקטים הפעיל מכל סוג. */
+/** The active scenario or project collection of each kind. */
 function getData(kind: ScenarioKind): ScenarioData {
   if (kind === 'demand') return useDemandStore.getState().scenario;
   if (kind === 'supply') return useSupplyStore.getState().scenario;
   return useProjectsStore.getState().data;
 }
 
-/** טוען נתונים לחנות של הסוג שלהם. */
+/** Loads data into the store of its kind. */
 function setData(parsed: ParsedFile) {
   if (parsed.kind === 'demand') useDemandStore.getState().setScenario(parsed.data);
   else if (parsed.kind === 'supply') useSupplyStore.getState().setScenario(parsed.data);
   else useProjectsStore.getState().setData(parsed.data);
 }
 
-/** מחזיר את הנתונים הפעילים של סוג לערכי הדוגמה. */
+/** Restores the active data of a kind to its sample values. */
 function resetKind(kind: ScenarioKind) {
   if (kind === 'demand') useDemandStore.getState().reset();
   else if (kind === 'supply') useSupplyStore.getState().reset();
@@ -77,8 +77,8 @@ const subLabels = Object.fromEntries(baselineDemand.sectors.flatMap((s) => (s.su
 const fail = (title: string, e: unknown) => notifyError(e, { title, autoClose: 8000 });
 
 /**
- * פעולות הקבצים של חלון הפעולות (⚙) ושל גרירת קובץ לחלון: שמירה, פתיחה, השוואה, שכפול ואיפוס.
- * בתוך iframe השמירה מציגה את ה-JSON להעתקה.
+ * The file actions of the actions window (⚙) and of dragging a file into the window: save, open, compare, duplicate and reset.
+ * Inside an iframe, save shows the JSON for copying.
  */
 export function useScenarioActions() {
   /** Loads a parsed file; first asks when it would replace edits that no file has (see `wouldReplaceEdits`). */
@@ -224,14 +224,14 @@ export function useScenarioActions() {
     setData({ kind, data: copy } as ParsedFile);
   }, []);
 
-  /** האישור נעשה בחלון בתוך הדף (TopBar), כי confirm() לא עובד בתוך iframe. */
+  /** The confirmation is done in an in-page window (TopBar), because confirm() does not work inside an iframe. */
   const reset = useCallback((kind: ScenarioKind) => {
     clearHandle(kind);
     forgetActive(kind);
     resetKind(kind);
   }, []);
 
-  /** שמירה בשרת (כשהוא זמין): אותה מעטפת כמו קובץ. */
+  /** Saving to the server (when it is available): the same envelope as a file. */
   const saveToServer = useCallback(async (kind: ScenarioKind) => {
     try {
       const meta = await api.saveScenario(JSON.parse(serialize(kind, getData(kind))));
@@ -241,7 +241,7 @@ export function useScenarioActions() {
     }
   }, []);
 
-  /** פתיחת תרחיש שמור בשרת: נבדק כמו קובץ שנפתח. */
+  /** Opening a scenario saved on the server: checked like an opened file. */
   const openFromServer = useCallback(
     async (id: string) => {
       try {

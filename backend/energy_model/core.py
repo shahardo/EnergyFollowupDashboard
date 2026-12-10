@@ -10,7 +10,7 @@ import math
 
 from .units import SECONDS_PER_YEAR, W_PER_GW, W_PER_MW  # noqa: F401  (re-exported)
 
-#: צעד העיגול של הספק: 0.01 GW (‎1e7 W).
+#: Power rounding step: 0.01 GW (1e7 W).
 POWER_STEP = 0.01 * W_PER_GW
 
 INF = math.inf

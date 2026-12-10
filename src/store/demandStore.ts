@@ -33,31 +33,31 @@ export function repairDemandScenario(
   return { scenario: res.value, repaired: true };
 }
 
-/** מצב הביקוש: שלושת התרחישים המוכנים, כל אחד עם העריכות שלו, והתרחיש הנבחר. */
+/** The demand state: the three ready-made scenarios, each with its own edits, and the selected scenario. */
 interface DemandState {
-  /** התרחיש המוכן שנבחר בתפריט. */
+  /** The ready-made scenario selected in the menu. */
   active: DemandPreset;
-  /** כל אחד משלושת התרחישים, עם השינויים שהמשתמש עשה בו. */
+  /** Each of the three scenarios, with the changes the user made in it. */
   scenarios: Record<DemandPreset, DemandScenario>;
-  /** התרחיש הפעיל (= scenarios[active]), לנוחות הסלקטורים. */
+  /** The active scenario (= scenarios[active]), for the selectors' convenience. */
   scenario: DemandScenario;
   select: (preset: DemandPreset) => void;
   updateSector: (key: string, patch: Partial<SectorDemand>) => void;
   /** Patches several sectors in one update (a group slider), keyed by sector key. */
   updateSectors: (patches: Record<string, Partial<SectorDemand>>) => void;
-  /** מעדכן את אחוזי ההתייעלות והחיסכון. */
+  /** Updates the efficiency and saving percentages. */
   setMeasures: (patch: Partial<Measures>) => void;
-  /** טוען תרחיש (פתיחה או שכפול) לתרחיש המוכן שלו, או לפעיל אם אין לו, ובוחר בו. */
+  /** Loads a scenario (open or duplicate) into its own preset, or the active one if it has none, and selects it. */
   setScenario: (s: DemandScenario) => void;
   rename: (name: string) => void;
-  /** מחזיר רק את התרחיש הפעיל לערכי הדוגמה שלו. */
+  /** Restores only the active scenario to its sample values. */
   reset: () => void;
 }
 
 const initialScenarios = (): Record<DemandPreset, DemandScenario> =>
   Object.fromEntries(DEMAND_PRESETS.map((p) => [p, structuredClone(demandPresets[p])])) as Record<DemandPreset, DemandScenario>;
 
-/** מעדכן את התרחיש הפעיל בשני המקומות. */
+/** Updates the active scenario in both places. */
 const patchActive =
   (fn: (s: DemandScenario) => DemandScenario) =>
   (st: DemandState): Partial<DemandState> => {
@@ -65,7 +65,7 @@ const patchActive =
     return { scenario, scenarios: { ...st.scenarios, [st.active]: scenario } };
   };
 
-/** חנות תרחישי הביקוש (נשמרת ב-localStorage, גרסה 2). */
+/** The demand scenarios store (kept in localStorage, version 2). */
 export const useDemandStore = create<DemandState>()(
   persist(
     (set) => ({
@@ -106,8 +106,8 @@ export const useDemandStore = create<DemandState>()(
     {
       name: 'energy-dashboard/demand',
       storage: safeJSONStorage,
-      // גרסה 3: מגזרי חימום וקירור ותתי-מגזרי תחבורה (upgradeDemand ב-merge מוסיף אותם, בלי לשנות את הסך).
-      // גרסה 4: יחידות SI (פורמט v2).
+      // Version 3: heating and cooling sectors and transport sub-sectors (upgradeDemand in merge adds them, without changing the total).
+      // Version 4: SI units (the v2 format).
       // Version 5: the presets come from the demand-model workbook (yearly series). State from an earlier version holds
       // the old parametric sample presets, so its scenarios are dropped and every slot starts from the new presets
       // (only the chosen preset is kept). A scenario saved to a file still opens (v1 files are converted).
@@ -119,7 +119,7 @@ export const useDemandStore = create<DemandState>()(
         const p = (persisted ?? {}) as { active?: unknown; scenario?: { preset?: unknown } };
         return { active: p.active ?? p.scenario?.preset };
       },
-      // כל תרחיש נבדק בנפרד; תרחיש לא תקין מוחלף בערכי הדוגמה שלו.
+      // Each scenario is checked separately; an invalid scenario is replaced by its sample values.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as { active?: unknown; scenarios?: Record<string, unknown> };
         const active = DemandPresetSchema.safeParse(p.active).data ?? current.active;

@@ -9,7 +9,7 @@ export interface HeaderProps {
   description: string;
 }
 
-/** אייקון צבעוני, כותרת ותיאור: הראש של כרטיס פעולה ושל שורת האיפוס. */
+/** A coloured icon, a title and a description: the head of an action card and of the reset row. */
 export function ActionHeader({ icon, color, title, description, size = 36 }: HeaderProps & { size?: number }) {
   return (
     <Group gap="sm" wrap="nowrap" align="flex-start">
@@ -28,7 +28,7 @@ export function ActionHeader({ icon, color, title, description, size = 36 }: Hea
   );
 }
 
-/** כרטיס פעולה: ראש (אייקון, כותרת, תיאור) ומתחתיו הכפתורים. */
+/** An action card: a head (icon, title, description) and the buttons below it. */
 export function Card({ children, ...header }: HeaderProps & { children: ReactNode }) {
   return (
     <Paper withBorder radius="md" p="sm">
@@ -40,7 +40,7 @@ export function Card({ children, ...header }: HeaderProps & { children: ReactNod
   );
 }
 
-/** שורה עם כותרת קצרה ושני כפתורים: ביקוש | היצע. */
+/** A row with a short title and two buttons: demand | supply. */
 export function PairRow({
   label,
   color,

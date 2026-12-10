@@ -14,7 +14,7 @@ import { AXIS_STROKE, AxisLabel, CardHeader, FeasibilityLine, GRID, gridStroke, 
 interface Props {
   label: string;
   score: TrilemmaScore;
-  /** הגוון של הערוץ (0..360). הרוויה נקבעת לפי היישימות. */
+  /** The channel's hue (0..360). Saturation is set by feasibility. */
   hue: number;
 }
 
@@ -24,14 +24,14 @@ const CX = W / 2;
 const CY = 98;
 const R = 74;
 
-/** מיקום התווית של כל ציר, מעבר לקודקוד. */
+/** The position of each axis's label, beyond the vertex. */
 const LABEL: Record<TrilemmaAxis, { dx: number; dy: number; anchor: 'middle' | 'start' | 'end' }> = {
   security: { dx: 0, dy: -8, anchor: 'middle' },
   affordability: { dx: -4, dy: 16, anchor: 'start' },
   sustainability: { dx: 4, dy: 16, anchor: 'end' },
 };
 
-/** קוביית ערוץ אספקה: משולש הטרילמה על שלושת הצירים, ומתחתיו היישימות. הצבע דוהה ככל שהיישימות נמוכה. */
+/** A supply channel box: the trilemma triangle on the three axes, and feasibility below it. The colour fades as feasibility is lower. */
 export function TrilemmaCard({ label, score, hue }: Props) {
   const t = he.trilemma;
   const color = feasibilityColor(hue, score.feasibility);
@@ -49,7 +49,7 @@ export function TrilemmaCard({ label, score, hue }: Props) {
         aria-label={`${label}: ${scoreSummary(score)}`}
         style={{ display: 'block', overflow: 'visible' }}
       >
-        {/* רשת: משולשים ב-25%, 50%, 75%, 100%, ושלושת הצירים */}
+        {/* The grid: triangles at 25%, 50%, 75%, 100%, and the three axes */}
         {GRID.map((g) => (
           <polygon
             key={g}
@@ -62,12 +62,12 @@ export function TrilemmaCard({ label, score, hue }: Props) {
           const [x, y] = axisPoint(ax, 10, CX, CY, R);
           return <line key={ax} x1={CX} y1={CY} x2={x} y2={y} {...AXIS_STROKE} />;
         })}
-        {/* משולש הציונים */}
+        {/* The score triangle */}
         <polygon points={pts(tri)} fill={fill} fillOpacity={0.55} stroke={color} strokeWidth={2} strokeLinejoin="round" />
         {tri.map(([x, y], i) => (
           <circle key={TRILEMMA_AXES[i]} cx={x} cy={y} r={3.2} fill={color} />
         ))}
-        {/* תוויות הצירים והציון */}
+        {/* The axis labels and the score */}
         {TRILEMMA_AXES.map((ax) => {
           const [x, y] = axisPoint(ax, 10, CX, CY, R);
           const l = LABEL[ax];

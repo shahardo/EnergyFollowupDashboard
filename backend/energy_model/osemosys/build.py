@@ -31,25 +31,25 @@ from ..units import SECONDS_PER_YEAR
 
 RunMode = Literal["free", "capped", "follow"]
 
-#: J ב-PJ.
+#: J in a PJ.
 J_PER_PJ = 1e15
-#: W ב-GW.
+#: W in a GW.
 W_PER_GW = 1e9
-#: $ במיליון $.
+#: $ in a million $.
 USD_PER_MUSD = 1e6
-#: kg במיליון טון.
+#: kg in a million tonnes.
 KG_PER_MT = 1e9
-#: PJ ש-GW אחד מייצר בשנה מלאה (capacity_activity_unit_ratio של כל הטכנולוגיות).
+#: PJ that one GW produces in a full year (capacity_activity_unit_ratio of every technology).
 PJ_PER_GW_YEAR = SECONDS_PER_YEAR * W_PER_GW / J_PER_PJ
-#: עלות הון/קבועה: $/W → מיליון $ ל-GW.
+#: Capital / fixed cost: $/W → million $ per GW.
 CAPEX_FACTOR = W_PER_GW / USD_PER_MUSD
-#: עלות משתנה: $/J → מיליון $ ל-PJ.
+#: Variable cost: $/J → million $ per PJ.
 VAR_FACTOR = J_PER_PJ / USD_PER_MUSD
-#: מקדם פליטה: kg/J → מיליון טון ל-PJ.
+#: Emission factor: kg/J → million tonnes per PJ.
 EMISSION_FACTOR = J_PER_PJ / KG_PER_MT
-#: תקרה "בלי גבול" (GW או PJ) לשנים שאחרי earliestYear.
+#: "No limit" ceiling (GW or PJ) for the years after earliestYear.
 UNBOUNDED = 1e6
-#: הנשאים של טכנולוגיות השימוש, והסחורה שכל אחד צורך.
+#: The carriers of the end-use technologies, and the commodity each consumes.
 CARRIERS = {"electricity": "Electricity", "fuels": "Fuels", "gas": "NaturalGas"}
 CARRIER_TAG = {"electricity": "ELEC", "fuels": "FUEL", "gas": "GAS"}
 
@@ -291,7 +291,7 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
                 "operating_modes": [_mode({CARRIERS[carrier]: 1 / eff}, {commodity: 1.0}, co2=co2)],
             }
             if not kind["switching"]:
-                # בלי מעבר בין נשאים: הנשא מספק בדיוק את החלק שלו בדשבורד
+                # No switching between carriers: the carrier supplies exactly its share in the dashboard
                 t["activity_annual_min"] = {str(y): values.get(y, 0.0) * eff / J_PER_PJ for y in years}
             else:
                 t.update(_economics(spec))
@@ -384,7 +384,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
             t["capacity_factor"] = {ts: min(1.0, src["capacityFactor"] * v) for ts, v in shape.items()}
         else:
             t["capacity_factor"] = max(es["dispatchableAvailability"], src["capacityFactor"])
-    # הצי הקיים: ההספק בשנת הבסיס, קבוע עד שנת ההוצאה משימוש
+    # The existing fleet: the base-year power, constant until its retirement year
     base = years[0]
     fleet = source_capacity({**src, "retireYear": None}, base) / W_PER_GW if src["enabled"] else 0.0
     retire = src.get("retireYear")
@@ -402,7 +402,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
             }
     start = src.get("earliestYear")
     if mode == "follow" and start is not None:
-        # follow: עקומת הדשבורד יכולה להקדים את earliestYear; אז הבנייה מותרת משנת העלייה הראשונה שלה
+        # follow: the dashboard curve may rise before earliestYear; then building is allowed from its first rising year
         rise = next((int(y) for y, v in t["capacity_gross_min"].items() if v > fleet + 1e-9), None)
         start = start if rise is None else min(start, rise)
     cap = max_annual_build(src)

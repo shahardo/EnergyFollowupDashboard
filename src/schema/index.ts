@@ -1,10 +1,10 @@
 /**
- * סכמות Zod של כל הנתונים: המקור היחיד של הטיפוסים (z.infer), ובדיקת קבצים שנפתחים
- * ומצב שנשמר ב-localStorage.
+ * Zod schemas of all the data: the single source of the types (z.infer), and validation of files that are opened
+ * and of state saved in localStorage.
  *
- * יחידות (פורמט v2): הכול ב-SI בסיסי, אנרגיה ב-J, הספק ב-W, CO₂ ב-kg, כסף ב-$, וחלקים, צמיחה, התייעלות
- * ויישימות כשברים (0.02 ולא 2%). ההמרה ליחידות תצוגה ב-model/units.ts. קבצים מפורמט v1 (TWh / GW / %)
- * מומרים בטעינה (io/migrateV1.ts).
+ * Units (the v2 format): everything in base SI, energy in J, power in W, CO₂ in kg, money in $, and shares, growth, efficiency
+ * and feasibility as fractions (0.02, not 2%). Conversion to display units is in model/units.ts. Files in the v1 format (TWh / GW / %)
+ * are converted on load (io/migrateV1.ts).
  */
 import { z } from 'zod';
 
@@ -16,7 +16,7 @@ export const Year = z.number().int().min(2000).max(2100);
 /** A rule's start year: 0 is allowed (a `residual` rule has no start year of its own). */
 const RuleYear = z.number().int().min(0).max(2100);
 
-// ---------- ביקוש ----------
+// ---------- demand ----------
 /** One year of a sector's demand read from a data file (J of final energy per carrier). */
 export const DemandSeriesPointSchema = z.object({
   year: Year,
@@ -40,17 +40,17 @@ export const DemandSeriesSchema = z
   .refine((pts) => pts.every((pt, i) => i === 0 || pt.year >= pts[i - 1].year), 'series must be sorted by year');
 
 /**
- * תת-מגזר (למשל תחבורה פרטית): חלק מערך הבסיס של המגזר בחשמל ובביקוש שאינו חשמל, וצמיחה משלו
- * (אם חסרה: של המגזר). סך המגזר הוא סכום תתי-המגזרים.
+ * A sub-sector (for example private transport): a share of the sector's base value in electricity and in non-electric demand, and its own growth
+ * (if missing: the sector's). The sector total is the sum of its sub-sectors.
  */
 export const SubSectorSchema = z.object({
   key: z.string().min(1),
   label: z.string(),
-  /** החלק מחשמל הבסיס של המגזר (0..1). */
+  /** The share of the sector's base electricity (0..1). */
   elecShare: fraction,
-  /** החלק מהביקוש שאינו חשמל של המגזר (0..1), קבוע לאורך השנים. */
+  /** The share of the sector's non-electric demand (0..1), constant over the years. */
   fuelShare: fraction,
-  /** צמיחה שנתית (שבר לשנה) של החשמל בתת-המגזר. אם חסר: של המגזר. */
+  /** Annual growth (a fraction per year) of the sub-sector's electricity. If missing: the sector's. */
   growthRate: growthRate.optional(),
   /** Yearly demand of the sub-sector from a data file (see DemandSeriesSchema). */
   series: DemandSeriesSchema.optional(),
@@ -73,34 +73,34 @@ export const EndUseSpecSchema = z.object({
   capacityFactor: z.number().gt(0).max(1).optional(),
 });
 
-/** מגזר ביקוש: ערך בסיס, קצב וצורת צמיחה, התייעלות שנתית ו-load factor (ליחס אנרגיה–שיא). */
+/** A demand sector: a base value, a growth rate and shape, annual efficiency and a load factor (for the energy–peak ratio). */
 export const SectorDemandSchema = z.object({
   key: z.string().min(1),
   label: z.string(),
-  /** ביקוש החשמל בשנת הבסיס (J). */
+  /** The electricity demand in the base year (J). */
   baseEnergy: z.number().nonnegative(),
-  /** צמיחה שנתית (שבר לשנה). */
+  /** Annual growth (a fraction per year). */
   growthRate: growthRate,
   curve: z.enum(['linear', 'exp', 's']),
   sMidYear: Year.optional(),
-  /** התייעלות שנתית של המגזר (שבר לשנה). */
+  /** The sector's annual efficiency (a fraction per year). */
   efficiencyRate: fraction,
-  /** load factor: אנרגיה ממוצעת חלקי שיא (0..1]. */
+  /** load factor: mean energy divided by peak (0..1]. */
   loadFactor: z.number().gt(0).max(1),
-  /** ביקוש שאינו חשמל (אנרגיה סופית). אם חסר, המגזר חשמלי בלבד. */
+  /** Non-electric demand (final energy). If missing, the sector is electric only. */
   nonElectric: z
     .object({
-      /** דלקים (נוזליים, גפ"מ) בשנת הבסיס (J, אנרגיה סופית). */
+      /** Fuels (liquid, LPG) in the base year (J, final energy). */
       fuels: z.number().nonnegative(),
-      /** גז טבעי בשימוש ישיר (לא לייצור חשמל) בשנת הבסיס (J). */
+      /** Natural gas for direct use (not for electricity generation) in the base year (J). */
       gas: z.number().nonnegative(),
-      /** צמיחה שנתית (שבר לשנה), ריבית דריבית. */
+      /** Annual growth (a fraction per year), compounded. */
       growthRate: growthRate,
-      /** J דלק שנחסכים על כל J חשמל שנוסף במגזר (חשמול, למשל רכב חשמלי). */
+      /** J of fuel saved for every J of electricity added in the sector (electrification, for example an electric vehicle). */
       electrifyOffset: z.number().nonnegative().optional(),
     })
     .optional(),
-  /** תתי-מגזרים (למשל חמשת סוגי התחבורה). אם יש, החשמל של המגזר הוא סכומם. */
+  /** Sub-sectors (for example the five transport types). If present, the sector's electricity is their sum. */
   subSectors: z.array(SubSectorSchema).max(100).optional(),
   /**
    * Yearly demand from a data file (see DemandSeriesSchema). Electricity comes from it (or from the sub-sectors' own
@@ -113,56 +113,56 @@ export const SectorDemandSchema = z.object({
     .optional(),
 });
 
-/** השבר המרבי של התייעלות או חיסכון. */
+/** The maximum fraction of efficiency or saving. */
 export const MEASURE_MAX = 0.4;
 
-/** הפחתות הביקוש: השבר שמושג בשנת האופק. */
+/** Demand reductions: the fraction reached at the horizon year. */
 export const MeasuresSchema = z.object({
-  /** התייעלות אנרגטית: אותו שירות באנרגיה פחותה (מכשירים, מבנים, מנועים). */
+  /** Energy efficiency: the same service with less energy (appliances, buildings, engines). */
   efficiency: z.number().min(0).max(MEASURE_MAX),
-  /** חיסכון באנרגיה: צריכה פחותה (התנהגות, שימור). */
+  /** Energy saving: lower consumption (behaviour, conservation). */
   saving: z.number().min(0).max(MEASURE_MAX),
 });
 
-/** תרחישי הביקוש המוכנים: נמוך, בינוני, גבוה. */
+/** The ready-made demand scenarios: low, medium, high. */
 export const DemandPresetSchema = z.enum(['low', 'medium', 'high']);
-/** תרחישי ההיצע המוכנים: ייחוס (המשך עסקים כרגיל), מדיניות מוצהרת, מדיניות נבחנת (אפס פליטות נטו). */
+/** The ready-made supply scenarios: reference (business as usual), declared policy, tested policy (net-zero emissions). */
 export const SupplyPresetSchema = z.enum(['reference', 'declared', 'tested']);
 
-/** תרחיש ביקוש: טווח השנים, המגזרים וההפחתות. */
+/** A demand scenario: the year range, the sectors and the reductions. */
 export const DemandScenarioSchema = z
   .object({
     id: z.string(),
     name: z.string(),
-    /** התרחיש המוכן שהקובץ שייך אליו. אם חסר, נטען לתרחיש הפעיל. */
+    /** The ready-made scenario the file belongs to. If missing, it is loaded into the active scenario. */
     preset: DemandPresetSchema.optional(),
     baseYear: Year,
     horizonYear: Year,
     sectors: z.array(SectorDemandSchema).max(100),
-    /** הפחתות ביקוש: השבר שמושג בשנת האופק, ונבנה בהדרגה משנת הבסיס. אם חסר, אין הפחתה. */
+    /** Demand reductions: the fraction reached at the horizon year, built up gradually from the base year. If missing, no reduction. */
     measures: MeasuresSchema.optional(),
   })
   .refine((s) => s.horizonYear > s.baseYear, {
     message: 'שנת האופק חייבת להיות אחרי שנת הבסיס',
   });
 
-// ---------- תכנון תרחישים ----------
-/** מקור שעולה בקצב קבוע (W בשנה) משנת התחלה. */
+// ---------- scenario planning ----------
+/** A source that rises at a constant rate (W per year) from a start year. */
 const SlopeSchema = z.object({ start: Year, slope: z.number().min(0) });
-/** מקור שנכנס בקשת עולה (rampYears) ומתייצב על קצב בנייה קבוע (W בשנה). */
+/** A source that enters in a rising arc (rampYears) and settles at a constant build rate (W per year). */
 const RampSchema = z.object({ start: Year, rate: z.number().min(0), rampYears: z.number().min(0) });
-/** דלק שחלקו מביקוש הדלקים עולה לינארית משנת ההתחלה ועד share בשנת האופק. */
+/** A fuel whose share of fuel demand rises linearly from the start year to share at the horizon year. */
 const ShareSchema = z.object({ start: Year, share: fraction });
 
-/** הפרמטרים של טאב תכנון התרחישים: כללי מילוי האספקה (חשמל ודלקים). */
+/** The parameters of the scenario planning tab: the supply fill rules (electricity and fuels). */
 export const ScenarioPlanParamsSchema = z.object({
-  /** סולארי: ההספק בשנת הבסיס (W) ותוספת שנתית קבועה (W בשנה). */
+  /** Solar: the power in the base year (W) and a constant annual addition (W per year). */
   solar: z.object({ base: z.number().min(0), slope: z.number().min(0) }),
   /** Rooftop PV: addition from the start year (W per year). (Was the "30% panels" group, `solar30`.) */
   solarRooftop: SlopeSchema,
   /** Agro-PV: addition from the start year (W per year). (Was the "40% panels" group, `solar40`.) */
   solarAgro: SlopeSchema,
-  /** יבוא חשמל: step (W) בשנת ההתחלה, ועוד step כל stepYears, עד steps מדרגות. */
+  /** Electricity import: step (W) in the start year, plus step every stepYears, up to steps steps. */
   importElectricity: z.object({
     start: Year,
     step: z.number().min(0),
@@ -182,7 +182,7 @@ function renameLegacyPlanGroups(value: unknown): unknown {
   return { ...rest, solarRooftop: solar30, solarAgro: solar40 };
 }
 
-// ---------- היצע ----------
+// ---------- supply ----------
 /**
  * How a channel's stored capacity curve (or, for the fuel bands, its share of the fuel demand) is produced:
  * `rule` = built by the rule below, `points` = the stored curve is the truth, `residual` = computed to fill what the other
@@ -206,15 +206,15 @@ export const SourceRuleSchema = z.object({
   total: z.number().min(0).optional(),
 });
 
-/** נקודת עוגן של הספק מותקן (W) בשנה מסוימת; בין הנקודות יש אינטרפולציה לינארית. */
+/** An anchor point of installed power (W) in a given year; between the points there is linear interpolation. */
 export const CapacityPointSchema = z.object({
   year: Year,
   power: z.number().nonnegative(),
 });
 
 /**
- * מקור אספקה: נקודות ההספק, CF (לאנרגיה), capacity credit (לשיא) ושנת הוצאה משימוש, ובנוסף הנתונים
- * הכלכליים והטכניים שמודל OSeMOSYS צריך (אופציונליים; בתרחישים המוכנים יש לכולם ערכי דוגמה).
+ * A supply source: the power points, CF (for energy), capacity credit (for peak) and a retirement year, plus the economic and
+ * technical data the OSeMOSYS model needs (optional; in the ready-made scenarios all have sample values).
  */
 export const SupplySourceSchema = z.object({
   key: z.string().min(1),
@@ -225,21 +225,21 @@ export const SupplySourceSchema = z.object({
   capacityFactor: fraction,
   capacityCredit: fraction,
   retireYear: Year.optional(),
-  /** תקרת הספק כוללת (W) שההשלמה האוטומטית לא תעבור. אם לא מוגדר, אין תקרה. */
+  /** A total power cap (W) that the auto-fill will not exceed. If not set, there is no cap. */
   maxPower: z.number().nonnegative().optional(),
-  /** עלות הון ($ ל-W הספק). */
+  /** Capital cost ($ per W of power). */
   capitalCost: z.number().nonnegative().optional(),
-  /** עלות תפעול קבועה ($ ל-W בשנה). */
+  /** Fixed operating cost ($ per W per year). */
   fixedCost: z.number().nonnegative().optional(),
-  /** עלות תפעול משתנה ($ ל-J תפוקה; בלי מחיר הדלק, שמגיע ממקור הדלק). */
+  /** Variable operating cost ($ per J of output; without the fuel price, which comes from the fuel source). */
   variableCost: z.number().nonnegative().optional(),
-  /** אורך חיים (שנים). */
+  /** Lifetime (years). */
   operatingLife: z.number().int().positive().optional(),
-  /** נצילות: תפוקה חלקי אנרגיית הדלק (רק כשיש inputFuel; גם אנרגיה ראשונית בתצוגת שעט"ן). */
+  /** Efficiency: output divided by the fuel energy (only when there is an inputFuel; also primary energy in the toe display). */
   efficiency: z.number().gt(0).optional(),
-  /** הדלק שהמקור צורך (סחורה במודל, למשל NaturalGas). אם חסר: אין דלק (שמש, רוח, יבוא חשמל). */
+  /** The fuel the source consumes (a commodity in the model, for example NaturalGas). If missing: no fuel (solar, wind, electricity import). */
   inputFuel: z.string().optional(),
-  /** פליטות מחזור חיים (kg CO₂eq ל-J תפוקה). */
+  /** Life-cycle emissions (kg CO₂eq per J of output). */
   emissionFactor: z.number().optional(),
   /** The first year new capacity can be built (the OSeMOSYS model, and the optimistic start in the priority tab). */
   earliestYear: Year.optional(),
@@ -248,7 +248,7 @@ export const SupplySourceSchema = z.object({
    * feasibility weight grows). Missing = same as `earliestYear`. Not used by the OSeMOSYS model.
    */
   realisticYear: Year.optional(),
-  /** צורת הזמינות לאורך היום והעונה: שם פרופיל מ-energySystem.json (ברירת מחדל: קבוע). */
+  /** The shape of availability over the day and season: a profile name from energySystem.json (default: constant). */
   profile: z.string().optional(),
   /** The most new capacity the channel can add in one year (W/yr): limits the gas filler and the OSeMOSYS build. */
   maxBuildRate: z.number().nonnegative().optional(),
@@ -277,15 +277,15 @@ export const ECONOMICS_LIMITS = {
   efficiency: { min: 0.01 },
 } as const;
 
-/** תרחיש היצע: המקורות וסדר ההשלמה האוטומטית (fillPriority, מפתחות מקורות). */
+/** A supply scenario: the sources and the auto-fill order (fillPriority, source keys). */
 export const SupplyScenarioSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** התרחיש המוכן שהקובץ שייך אליו. אם חסר, נטען לתרחיש הפעיל. */
+  /** The ready-made scenario the file belongs to. If missing, it is loaded into the active scenario. */
   preset: SupplyPresetSchema.optional(),
-  /** תרחיש הביקוש שההיצע הותאם לו. יחד עם preset הוא קובע את המקום של התרחיש. אם חסר: הביקוש הנבחר. */
+  /** The demand scenario the supply was fitted to. Together with preset it decides the scenario's place. If missing: the selected demand. */
   demandPreset: DemandPresetSchema.optional(),
-  /** מזהה תרחיש הביקוש שההיצע נבנה עבורו (לאזהרת אי-התאמה). */
+  /** The id of the demand scenario the supply was built for (for a mismatch warning). */
   demandScenarioRef: z.string().optional(),
   sources: z.array(SupplySourceSchema).max(100),
   fillPriority: z.array(z.string()).max(100),
@@ -328,7 +328,7 @@ export const SystemOverridesSchema = z.object({
   fuelPricesEnd: z.record(z.string(), z.number().nonnegative().finite()).optional(),
 });
 
-// ---------- מעקב ----------
+// ---------- tracking ----------
 /** Whether a string is `YYYY-MM-DD` and a day that exists (`2025-13-45` and `2025-02-30` are not). */
 export function isRealIsoDate(v: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -341,10 +341,10 @@ const isoDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך בפורמט YYYY-MM-DD')
   .refine(isRealIsoDate, 'תאריך לא קיים בלוח השנה');
 
-/** סטטוס משימה: בזמן, בסיכון, מתעכב. */
+/** A task status: on track, at risk, delayed. */
 export const ProjectStatusSchema = z.enum(['on-track', 'at-risk', 'delayed']);
 
-/** אבן דרך של משימה. */
+/** A task milestone. */
 export const MilestoneSchema = z.object({
   name: z.string(),
   date: isoDate,
@@ -352,23 +352,23 @@ export const MilestoneSchema = z.object({
 });
 
 /**
- * משימה בגאנט מקורות האנרגיה (שם היסטורי: פרויקט). כל משימה שייכת לשורה של מקור האנרגיה
- * שב-channel; משימות חופפות באותו מקור מקבלות כמה נתיבים.
+ * A task in the energy-sources Gantt (historical name: project). Each task belongs to the row of the energy source
+ * in channel; overlapping tasks of the same source get several lanes.
  */
 export const ProjectSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
-    /** מפנה ל-SupplySource.key */
+    /** Refers to SupplySource.key */
     channel: z.string().min(1),
     owner: z.string(),
-    /** הספק (W). אופציונלי: משימות (תכנון, מכרז…) בלי הספק. */
+    /** Power (W). Optional: tasks (planning, tender…) without power. */
     power: z.number().nonnegative().optional(),
     plannedStart: isoDate,
     plannedEnd: isoDate,
-    /** ההתקדמות (שבר, 0..1). */
+    /** Progress (a fraction, 0..1). */
     progress: fraction,
-    /** אם מוגדר, גובר על הסטטוס המחושב. */
+    /** If set, it overrides the computed status. */
     status: ProjectStatusSchema.optional(),
     milestones: z.array(MilestoneSchema).max(50),
     notes: z.string().optional(),
@@ -378,35 +378,35 @@ export const ProjectSchema = z
     path: ['plannedEnd'],
   });
 
-/** רשימת המשימות, עם תאריך "נכון ל-" אחד לכולן. */
+/** The task list, with one "as of" date for all of them. */
 export const ProjectsDataSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** תאריך "נכון ל-": קו ה"היום" בגאנט, והתאריך שלפיו מחושב הסטטוס. */
+  /** The "as of" date: the "today" line in the Gantt, and the date by which the status is computed. */
   asOf: isoDate,
   projects: z.array(ProjectSchema).max(500),
 });
 
-// ---------- טרילמה ותעדוף ----------
-/** ציון בסולם 0..10 בציר טרילמה. */
+// ---------- trilemma and priority ----------
+/** A score on a 0..10 scale on a trilemma axis. */
 const AxisScore = z.number().min(0).max(10);
-/** ציוני טרילמת האנרגיה של ערוץ אספקה: שלושה צירים בסולם 0..10, ויישימות כשבר. */
+/** The energy trilemma scores of a supply channel: three axes on a 0..10 scale, and feasibility as a fraction. */
 export const TrilemmaScoreSchema = z.object({
-  /** ביטחון אנרגטי: אמינות, עצמאות, עמידות לשיבושים. */
+  /** Energy security: reliability, independence, resilience to disruptions. */
   security: AxisScore,
-  /** נגישות כלכלית: עלות לצרכן ולמשק. */
+  /** Affordability: the cost to the consumer and the economy. */
   affordability: AxisScore,
-  /** קיימות סביבתית: פליטות, קרקע, השפעה על הסביבה. */
+  /** Environmental sustainability: emissions, land, impact on the environment. */
   sustainability: AxisScore,
-  /** יישימות בישראל (0..1): עד כמה הערוץ מעשי בטווח התכנון. */
+  /** Feasibility in Israel (0..1): how practical the channel is within the planning horizon. */
   feasibility: fraction,
 });
 
-// ---------- מעטפת הקובץ השמור ----------
-/** גרסת פורמט הקובץ. שינוי לא תואם מחייב גרסה חדשה והמרה ב-io/. */
+// ---------- the saved file envelope ----------
+/** The file format version. An incompatible change requires a new version and a conversion in io/. */
 export const SCHEMA_VERSION = 'energy-dashboard/v2' as const;
 
-/** המעטפת של קובץ שמור: גרסה, סוג, זמן שמירה, והנתונים עצמם. */
+/** The envelope of a saved file: version, kind, save time, and the data itself. */
 const scenarioFileSchema = <T extends z.ZodTypeAny>(kind: ScenarioKind, data: T) =>
   z.object({
     schema: z.literal(SCHEMA_VERSION),
@@ -415,12 +415,12 @@ const scenarioFileSchema = <T extends z.ZodTypeAny>(kind: ScenarioKind, data: T)
     data,
   });
 
-/** סכמות הקבצים השמורים לפי סוג. */
+/** The saved-file schemas by kind. */
 export const DemandFileSchema = scenarioFileSchema('demand', DemandScenarioSchema);
 export const SupplyFileSchema = scenarioFileSchema('supply', SupplyScenarioSchema);
 export const ProjectsFileSchema = scenarioFileSchema('projects', ProjectsDataSchema);
 
-// הטיפוסים של כל הנתונים, נגזרים מהסכמות.
+// The types of all the data, derived from the schemas.
 export type SectorDemand = z.infer<typeof SectorDemandSchema>;
 export type SubSector = z.infer<typeof SubSectorSchema>;
 export type EndUseSpec = z.infer<typeof EndUseSpecSchema>;
@@ -440,5 +440,5 @@ export type ProjectStatus = z.infer<typeof ProjectStatusSchema>;
 export type ProjectsData = z.infer<typeof ProjectsDataSchema>;
 export type TrilemmaScore = z.infer<typeof TrilemmaScoreSchema>;
 export type ScenarioPlanParams = z.infer<typeof ScenarioPlanParamsSchema>;
-/** סוגי הקבצים השמורים. */
+/** The saved-file kinds. */
 export type ScenarioKind = 'demand' | 'supply' | 'projects';

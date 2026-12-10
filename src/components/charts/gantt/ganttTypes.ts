@@ -1,35 +1,35 @@
 import type { Project, ProjectStatus } from '../../../schema';
 
-/** צבע לכל סטטוס: מסגרת התיבה, פס ההתקדמות וגלולות ה-KPI. */
+/** A colour for each status: the box outline, the progress strip and the KPI pills. */
 export const statusColors: Record<ProjectStatus, string> = {
   'on-track': '#2f9e44',
   'at-risk': '#f08c00',
   delayed: '#e03131',
 };
 
-/** מקור אנרגיה (קבוצת שורות בגאנט) ומדדי הביצוע שלו לתיבת ה-KPI שבראש השורה. */
+/** An energy source (a group of Gantt rows) and its performance metrics for the KPI box at the head of the row. */
 export interface GanttSource {
   key: string;
   label: string;
-  /** התקדמות המשימות שמתוכננות להסתיים עד שנת הייחוס (0..100), או null כשאין. */
+  /** The progress of the tasks planned to end by the reference year (0..100), or null when there are none. */
   progressPct: number | null;
   counts: Record<ProjectStatus, number>;
-  /** ההספק החדש שתרחיש ההיצע דורש במקור עד שנת הייחוס. */
+  /** The new power the supply scenario requires in the source by the reference year. */
   targetGW: number;
 }
 
-/** גובה נתיב (פיקסלים). */
+/** The lane height (pixels). */
 export const ROW = 30;
-/** מרווח עליון: תוויות ציר הזמן מעל הגאנט, והפקד שמעל עמודת ה-KPI. */
+/** Top margin: the time-axis labels above the Gantt, and the control above the KPI column. */
 export const TOP = 48;
-/** כל מקור תופס לפחות שני נתיבים, כדי שתיבת ה-KPI (שתי שורות) תיכנס. */
+/** Each source takes at least two lanes, so the KPI box (two rows) fits. */
 export const MIN_LANES = 2;
 export const DAY = 86_400_000;
 export const YEAR = 365 * DAY;
-/** מרווח בקצוות ציר הזמן. */
+/** Margin at the ends of the time axis. */
 export const TIME_PAD = 60 * DAY;
 
-// הטיפוסים של renderItem ב-ECharts (רק מה שבשימוש).
+// The renderItem types in ECharts (only what is used).
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Api = {
   value: (i: number) => number;

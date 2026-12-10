@@ -9,7 +9,7 @@ from .core import INF, SECONDS_PER_YEAR, lerp_series, round_up_power
 from .supply import compute_gap, compute_supply, interpolate_capacity, set_capacity_at, source_capacity, source_energy
 from .units import J_PER_TWH, W_PER_GW
 
-#: המרווח (בשנים) בין שנות העוגן של ההשלמה.
+#: Spacing (in years) between the anchor years of the fill.
 AUTOFILL_STEP_YEARS = 5
 #: Negligible energy (J) and power (W) in the fill: 1e-9 TWh and 1e-9 GW.
 ENERGY_EPS = 1e-9 * J_PER_TWH

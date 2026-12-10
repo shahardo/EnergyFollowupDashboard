@@ -9,7 +9,7 @@ import { statusColors, type Api, type GanttCtx, type Params } from './ganttTypes
 export function buildKpiSeries(c: GanttCtx) {
   const { groups, min, gap, targetW, kpiW, narrow, dark, grid, boxText, channelColor } = c;
   return {
-    // תיבת KPI לכל מקור, בצד ימין במקום שם המקור, ומשמאלה תיבת יעד ההספק המסובבת.
+    // A KPI box for each source, on the right in place of the source name, and to its left the rotated power target box.
     id: 'kpi',
     type: 'custom',
     z: 3,
@@ -35,7 +35,7 @@ export function buildKpiSeries(c: GanttCtx) {
         { type: 'rect', shape: { x: bx, y: top, width: kpiW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
         { type: 'rect', shape: { x: tx, y: top, width: targetW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
       ];
-      // שורה 1 (צמודה לראש התיבה): ריבוע צבע ושם (מימין), גלולות סטטוס (משמאל).
+      // Row 1 (adjacent to the top of the box): a colour square and the name (on the right), status pills (on the left).
       const l1 = top + pad + 8;
       const sq = 10;
       children.push({
@@ -96,7 +96,7 @@ export function buildKpiSeries(c: GanttCtx) {
           fontFamily: 'inherit',
         },
       });
-      // שורה 2: אחוז הביצוע (מימין) והבאר באותה שורה.
+      // Row 2: the completion percentage (on the right) and the bar on the same row.
       const l2 = l1 + 24;
       const pct = s.progressPct === null ? '–' : `${Math.round(s.progressPct)}%`;
       const pctFs = narrow ? 12 : 14;
@@ -133,7 +133,7 @@ export function buildKpiSeries(c: GanttCtx) {
           style: { fill: tone },
         },
       );
-      // תיבת היעד: ההספק החדש עד שנת הייחוס, מסובב 90 מעלות.
+      // The target box: the new power up to the reference year, rotated 90 degrees.
       children.push({
         type: 'text',
         silent: true,

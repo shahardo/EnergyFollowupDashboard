@@ -103,7 +103,7 @@ describe('capacity', () => {
     );
     expect(t.solar).toBeGreaterThan(0);
     expect(t.coal).toBe(0);
-    // יבוא החשמל מתחיל ב-2030 (כללי התכנון): ב-2030 יש יעד, ולפני כן אין.
+    // Electricity import starts in 2030 (the plan rules): in 2030 there is a target, and before that there is none.
     expect(channelTargets(baselineSupply, 2025, 2029).importElectricity).toBe(0);
   });
   it('baseline tasks reference real sources and cover every source', () => {

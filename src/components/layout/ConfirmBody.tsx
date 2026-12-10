@@ -9,8 +9,8 @@ interface Props {
 }
 
 /**
- * תוכן של חלון אישור: ההודעה, וביטול / אישור אדום. בתוך Modal של Mantine, כי confirm() לא עובד
- * בתוך iframe (Artifact).
+ * The content of a confirmation window: the message, and cancel / a red confirm. Inside a Mantine Modal, because confirm() does not work
+ * inside an iframe (Artifact).
  */
 export function ConfirmBody({ message, confirmLabel, cancelLabel, onConfirm, onCancel }: Props) {
   return (

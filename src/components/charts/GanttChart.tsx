@@ -20,23 +20,23 @@ export type { GanttSource };
 echarts.use([CustomChart, GridComponent, TooltipComponent, MarkLineComponent, CanvasRenderer]);
 
 interface Props {
-  /** המשימות שעברו את הסינון. */
+  /** The tasks that passed the filter. */
   tasks: Project[];
-  /** מקורות האנרגיה (שורות הגאנט), בסדר של לוח ההיצע. */
+  /** The energy sources (the Gantt rows), in the supply board's order. */
   sources: GanttSource[];
-  /** שנת הייחוס של תיבות ה-KPI. */
+  /** The reference year of the KPI boxes. */
   targetYear: number;
   asOf: string;
   channelColor: (key: string) => string;
   onSelect: (id: string) => void;
-  /** פקד שמצויר מעל עמודת תיבות ה-KPI (בחירת שנת הייחוס). */
+  /** A control drawn above the KPI boxes column (choosing the reference year). */
   corner?: (narrow: boolean) => ReactNode;
 }
 
 /**
- * גאנט מקורות אנרגיה: קבוצת שורות לכל מקור, ובה תיבות משימה עם שמן. משימות חופפות עוברות לנתיב נוסף.
- * בראש כל קבוצה (מימין) תיבת KPI ותיבת יעד מסובבת, מצוירות בתוך הקנבס כדי שייכנסו ל-PNG.
- * שלוש סדרות custom: רקע מתחלף לכל מקור, תיבות ה-KPI (id: kpi) ותיבות המשימה (id: tasks) עם קו "נכון ל-".
+ * An energy-sources Gantt: a group of rows for each source, with task boxes carrying their names. Overlapping tasks move to another lane.
+ * At the head of each group (on the right) a KPI box and a rotated target box, drawn inside the canvas so they get into the PNG.
+ * Three custom series: an alternating background for each source, the KPI boxes (id: kpi) and the task boxes (id: tasks) with an "as of" line.
  */
 export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
   { tasks, sources, targetYear, asOf, channelColor, onSelect, corner },
@@ -45,16 +45,16 @@ export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
   const dark = useComputedColorScheme('light') === 'dark';
   const chartRef = useRef<ReactEChartsCore>(null);
   const { ref: boxRef, width } = useElementSize();
-  // במסך צר: שמות קצרים יותר ותוויות קטנות, כדי שלתיבות יישאר מקום.
+  // On a narrow screen: shorter names and smaller labels, so the boxes keep room.
   const narrow = width > 0 && width < 600;
-  // תיבת ה-KPI (מימין) ותיבת היעד המסובבת (משמאלה), מחוץ לשטח הגאנט.
+  // The KPI box (on the right) and the rotated target box (to its left), outside the Gantt area.
   const kpiW = narrow ? 132 : 230;
   const targetW = narrow ? 20 : 24;
   const gap = narrow ? 4 : 6;
   const gutter = gap + targetW + 4 + kpiW + 2;
   useChartPng(ref, chartRef, dark);
-  // הלחיצה קוראת את onSelect העדכני דרך ref, כדי ש-onEvents יישאר יציב: echarts-for-react
-  // משמיד ובונה מחדש את הגרף כש-onEvents משתנה.
+  // The click reads the current onSelect through a ref, so that onEvents stays stable: echarts-for-react
+  // destroys and rebuilds the chart when onEvents changes.
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
   const onEvents = useMemo(
@@ -65,10 +65,10 @@ export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
     [],
   );
 
-  // ── פריסה: נתיב לכל משימה, וטווח השורות של כל מקור ──────────────────────
+  // ── Layout: a lane for each task, and the row range of each source ──────
   const layout = useMemo(() => {
     const lanes = assignLanes(tasks, asOf);
-    // מספר הנתיבים של כל מקור, במעבר אחד על המשימות.
+    // The number of lanes of each source, in one pass over the tasks.
     const laneCount = new Map<string, number>();
     for (const t of tasks) laneCount.set(t.channel, Math.max(laneCount.get(t.channel) ?? 0, (lanes.get(t.id) ?? 0) + 1));
     const rowIds: string[] = [];
@@ -100,9 +100,9 @@ export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
         project: p,
       };
     });
-    // ── ציר הזמן ──────────────────────────────────────────────────────────
+    // ── The time axis ──────────────────────────────────────────────────────
     const plannedMax = Math.max(now, ...rows.map((r) => r.value[2]));
-    // סיום צפוי רחוק מאוד (קצב איטי מאוד) לא מותח את הציר: הפס המקווקו נחתך בקצה.
+    // A very distant expected end (a very slow pace) does not stretch the axis: the dashed bar is cut at the edge.
     const allTimes = rows.flatMap((r) => [r.value[1], Math.min(Math.max(r.value[2], r.value[4]), plannedMax + 2 * YEAR), now]);
     const min = allTimes.length ? Math.min(...allTimes) - TIME_PAD : now - YEAR;
     const max = allTimes.length ? Math.max(...allTimes) + TIME_PAD : now + YEAR;
@@ -159,7 +159,7 @@ export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
       {corner && (
         <div
           style={{
-            // מעל עמודת תיבות ה-KPI; הכפתורים בקצה השמאלי שלה, 10px מעל התיבה הראשונה (שמתחילה ב-TOP + 3).
+            // Above the KPI boxes column; the buttons at its left edge, 10px above the first box (which starts at TOP + 3).
             position: 'absolute',
             top: 0,
             right: 2,

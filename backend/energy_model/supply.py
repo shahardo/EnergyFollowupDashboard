@@ -11,7 +11,7 @@ from .units import energy_of
 Source = dict[str, Any]
 SupplyScenario = dict[str, Any]
 
-#: סליידר מקור משנה את הנקודות משנה זו ואילך.
+#: A source slider changes the points from this year on.
 SCALE_FROM_YEAR = 2030
 
 

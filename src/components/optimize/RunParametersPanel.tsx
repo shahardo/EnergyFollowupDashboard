@@ -19,8 +19,8 @@ const twoLines = (h: string) => h.replace(' (', '\n(');
 const isLtr = (c: Cell) => c !== null && (typeof c === 'number' || !/[\u0590-\u05FF]/.test(c));
 
 /**
- * פאנל מתקפל עם הפרמטרים שהמודל קיבל בהרצה (נשמרים בשרת עם ההרצה): מערכת, ביקוש לפי שנה, טכנולוגיות
- * (עלויות, אורך חיים, גבולות...) ודלקים. נטען רק כשנפתח, ושוב כשההרצה המוצגת מתחלפת.
+ * A collapsible panel with the parameters the model received in the run (saved on the server with the run): system, demand by year, technologies
+ * (costs, lifetime, limits...) and fuels. Loaded only when opened, and again when the displayed run changes.
  */
 export function RunParametersPanel({ runId }: { runId: string }) {
   const t = he.optimize.params;

@@ -7,25 +7,25 @@ const DAY = 86_400_000;
 /** 'YYYY-MM-DD' → UTC milliseconds; NaN for a string that is not a real calendar day (never a silent rollover). */
 export const parseDate = (iso: string) =>
   isRealIsoDate(iso) ? Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) : NaN;
-/** מילישניות UTC → 'YYYY-MM-DD'. */
+/** UTC milliseconds → 'YYYY-MM-DD'. */
 export const formatDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-/** כל הסטטוסים, בסדר התצוגה (מקרא, סינון, עורך). */
+/** All the statuses, in display order (legend, filter, editor). */
 export const PROJECT_STATUSES: readonly ProjectStatus[] = ProjectStatusSchema.options;
 
-/** פער (שבר) בין ההתקדמות בפועל לצפויה, שעד אליו הפרויקט "בזמן". */
+/** The gap (a fraction) between actual and expected progress up to which the project is "on track". */
 export const ON_TRACK_TOLERANCE = 0.1;
-/** פער שעד אליו הפרויקט "בסיכון". מעבר לו: "מתעכב". */
+/** The gap up to which the project is "at risk". Beyond it: "delayed". */
 export const AT_RISK_TOLERANCE = 0.25;
 
-/** ההתקדמות הצפויה (0..1) לפי הזמן שעבר מתחילת הפרויקט. */
+/** The expected progress (0..1) by the time elapsed since the project started. */
 export function expectedProgress(p: Project, asOf: string): number {
   const start = parseDate(p.plannedStart);
   const end = parseDate(p.plannedEnd);
   return linearShare(parseDate(asOf), start, end);
 }
 
-/** הסטטוס לפי ההתקדמות מול הצפוי (ON_TRACK_TOLERANCE / AT_RISK_TOLERANCE). משימה שהושלמה תמיד בזמן. */
+/** The status by progress against expected (ON_TRACK_TOLERANCE / AT_RISK_TOLERANCE). A completed task is always on track. */
 export function computedStatus(p: Project, asOf: string): ProjectStatus {
   if (p.progress >= 1) return 'on-track';
   const delta = p.progress - expectedProgress(p, asOf);
@@ -34,15 +34,15 @@ export function computedStatus(p: Project, asOf: string): ProjectStatus {
   return 'delayed';
 }
 
-/** סטטוס מפורש גובר על החישוב. */
+/** An explicit status overrides the calculation. */
 export function projectStatus(p: Project, asOf: string): ProjectStatus {
   return p.status ?? computedStatus(p, asOf);
 }
 
 /**
- * תאריך הסיום הצפוי, במילישניות.
- * אם הפרויקט מפגר, ממשיכים את קצב העבודה עד עכשיו: start + elapsed / progress.
- * לעולם לא לפני הסיום המתוכנן. בלי התקדמות אחרי שההתחלה עברה, אי אפשר להעריך: null.
+ * The expected end date, in milliseconds.
+ * If the project is behind, the work pace is continued up to now: start + elapsed / progress.
+ * Never before the planned end. With no progress after the start has passed, it cannot be estimated: null.
  */
 export function projectedEnd(p: Project, asOf: string): number | null {
   const start = parseDate(p.plannedStart);
@@ -56,9 +56,9 @@ export function projectedEnd(p: Project, asOf: string): number | null {
 }
 
 /**
- * מחלק את המשימות של כל ערוץ לנתיבים, כך שמשימות חופפות בזמן לא יוצגו באותה שורה.
- * כל משימה נכנסת לנתיב הראשון שהמשימה האחרונה בו הסתיימה עד תחילתה (נגיעה אינה חפיפה).
- * הסוף נלקח מהסיום הצפוי כשהוא מאוחר מהמתוכנן, כדי שהפס המקווקו לא יתנגש במשימה הבאה.
+ * Divides each channel's tasks into lanes, so that tasks that overlap in time are not shown in the same row.
+ * Each task goes into the first lane whose last task ended by its start (touching is not overlapping).
+ * The end is taken from the expected end when it is later than planned, so the dashed bar does not collide with the next task.
  */
 export function assignLanes(tasks: Project[], asOf: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -85,7 +85,7 @@ export function assignLanes(tasks: Project[], asOf: string): Map<string, number>
   return out;
 }
 
-/** התקדמות הערוץ (שבר): ממוצע ההתקדמות של המשימות, משוקלל במשך כל משימה. null כשאין משימות. */
+/** The channel's progress (a fraction): the average progress of its tasks, weighted by each task's duration. null when there are no tasks. */
 export function channelProgress(tasks: Project[], channel: string): number | null {
   let w = 0;
   let sum = 0;
@@ -98,16 +98,16 @@ export function channelProgress(tasks: Project[], channel: string): number | nul
   return w > 0 ? sum / w : null;
 }
 
-/** המשימות שמתוכננות להסתיים עד סוף שנת הייחוס (כולל). */
+/** The tasks planned to end by the end of the reference year (inclusive). */
 export function tasksDueBy(tasks: Project[], year: number): Project[] {
   const last = `${year}-12-31`;
   return tasks.filter((t) => t.plannedEnd <= last);
 }
 
-/** ההספק החדש (W) שתרחיש ההיצע דורש בכל ערוץ: ההספק בשנת היעד פחות ההספק בשנת הבסיס. */
+/** The new power (W) the supply scenario requires in each channel: the power in the target year minus the power in the base year. */
 export function channelTargets(supply: SupplyScenario, baseYear: number, targetYear: number): Record<string, number> {
   const out: Record<string, number> = {};
-  // מקור כבוי, או שיוצא משימוש עד שנת היעד, לא צריך הספק חדש.
+  // A source that is disabled, or retired by the target year, needs no new power.
   for (const s of supply.sources) {
     out[s.key] = Math.max(0, sourceCapacity(s, targetYear) - sourceCapacity(s, baseYear));
   }

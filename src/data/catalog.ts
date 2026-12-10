@@ -1,6 +1,6 @@
 /**
- * הקטלוג המשותף (catalog.json): כל מגזר, תת-מגזר ומקור של הדשבורד, והמזהה שלו במודל OSeMOSYS שנבנה מהנתונים
- * של הדשבורד (סחורת ביקוש לכל מגזר, טכנולוגיה לכל מקור). גם השרת (Python) קורא את אותו קובץ.
+ * The shared catalogue (catalog.json): every sector, sub-sector and source of the dashboard, and its id in the OSeMOSYS model built from the dashboard's data
+ * (a demand commodity per sector, a technology per source). The (Python) server reads the same file too.
  */
 import { z } from 'zod';
 import { SupplySourceSchema, TrilemmaScoreSchema, type SupplySource } from '../schema';
@@ -19,18 +19,18 @@ const SubSchema = z.object({
 const SectorSchema = z.object({
   key: z.string(),
   commodity: z.string().optional(),
-  /** מגזר שפוצל ממגזר אחר (חימום וקירור, חום תעשייתי): המגזר המקורי והחלק שעבר. */
+  /** A sector split from another sector (heating and cooling, industrial heat): the original sector and the part that moved. */
   parent: z.string().optional(),
   split: SplitSchema.optional(),
-  /** סוג השימוש הסופי (energySystem.json): fixed = בלי מעבר בין נשאים; האחרים: המודל בוחר את התמהיל. */
+  /** The end-use kind (energySystem.json): fixed = no switching between carriers; the others: the model chooses the mix. */
   kind: KindSchema,
   subSectors: z.array(SubSchema).optional(),
 });
 const SourceSchema = z.object({
   key: z.string(),
-  /** הטכנולוגיה במודל. */
+  /** The technology in the model. */
   technology: z.string(),
-  /** מה היא מייצרת (ברירת מחדל: חשמל); none = אגירה, שתורמת רק הספק זמין. */
+  /** What it produces (default: electricity); none = storage, which only contributes available power. */
   output: z.enum(['Electricity', 'Hydrogen', 'none']).optional(),
   /** The display category that groups the source in charts and panels (one of `sourceCategories`). */
   category: z.string(),
@@ -51,15 +51,15 @@ const CatalogSchema = z.object({
   sources: z.array(SourceSchema),
 });
 
-/** מגזר בקטלוג. */
+/** A sector in the catalogue. */
 export type CatalogSector = z.infer<typeof SectorSchema>;
-/** מקור בקטלוג. */
+/** A source in the catalogue. */
 export type CatalogSource = z.infer<typeof SourceSchema>;
 
-/** הקטלוג, נבדק בטעינה. */
+/** The catalogue, checked on load. */
 export const catalog = CatalogSchema.parse(catalogJson);
 
-/** המגזרים שפוצלו ממגזר אחר, עם החלק שעבר מכל נשא. */
+/** The sectors split from another sector, with the part that moved from each carrier. */
 export const splitSectors = catalog.sectors.filter(
   (s): s is CatalogSector & { parent: string; split: z.infer<typeof SplitSchema> } => !!s.parent && !!s.split,
 );

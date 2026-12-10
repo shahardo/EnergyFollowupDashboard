@@ -37,7 +37,7 @@ export default defineConfig({
     __BUILD_TIME__: JSON.stringify(buildMoment.time),
   },
   plugins: [react(), escapeReplacementChar()],
-  // בפיתוח: /api עובר לשרת ה-Python (npm run api, פורט 8000).
+  // In development: /api goes to the Python server (npm run api, port 8000).
   server: { proxy: { '/api': 'http://localhost:8000' } },
   build: {
     // ECharts alone is ~510kB minified; ExcelJS (~940kB) is its own chunk, loaded only for demand workbooks.

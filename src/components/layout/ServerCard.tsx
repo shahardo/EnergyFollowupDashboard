@@ -9,8 +9,8 @@ import { Card, PairRow } from './actionParts';
 import { ServerIcon } from './icons';
 
 /**
- * כרטיס השרת (רק כשהשרת זמין): שמירה לשרת, ובחירה ופתיחה (או מחיקה) של תרחיש שמור. בטאב המעקב: המשימות.
- * כשהשרת דורש טוקן, שדה הטוקן כאן (הוא נשמר רק בדפדפן).
+ * The server card (only when the server is available): save to the server, and choose and open (or delete) a saved scenario. In the tracking tab: the tasks.
+ * When the server requires a token, the token field is here (it is kept in the browser only).
  */
 export function ServerCard({
   opened,

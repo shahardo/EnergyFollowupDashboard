@@ -1,6 +1,6 @@
 /**
- * תוצאות הייחוס של המנוע לצירוף אחד של תרחיש ביקוש ומדיניות היצע: הקלט והפלט של כל פונקציה מרכזית.
- * מנוע ה-Python משחזר אותן (backend/tests/test_goldens.py). לא בשימוש בממשק.
+ * The engine's reference results for one pair of demand scenario and supply policy: the input and output of every main function.
+ * The Python engine reproduces them (backend/tests/test_goldens.py). Not used in the UI.
  */
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { catalog } from '../data/catalog';
@@ -17,10 +17,10 @@ import { capsOf, idealSupply, mixMetrics, startRangesOf } from '../model/priorit
 import { planSupply } from '../model/scenarioPlan';
 import { computeDemandSeries, computeSeries } from '../model/series';
 
-/** התיקייה של קובצי הייחוס. */
+/** The folder of the reference files. */
 export const GOLDEN_DIR = 'backend/tests/goldens';
 
-/** הגדרות כלי התעדוף בקובצי הייחוס (ברירות המחדל של priorityStore). */
+/** The priority tool settings in the reference files (priorityStore's defaults). */
 const PRIORITY = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
 
 /** The carbon price paths the LCOE goldens cover ($/kg): none, $50/t flat, and $25/t in 2030 rising to $150/t in 2050. */
@@ -35,13 +35,13 @@ const lcoePaths = (baseYear: number): Record<string, CarbonPath> => ({
   },
 });
 
-/** תרחיש היצע שכל נקודות ההספק שלו מוכפלות ב-k. */
+/** A supply scenario with all its power points multiplied by k. */
 const scaled = (s: SupplyScenario, k: number): SupplyScenario => ({
   ...s,
   sources: s.sources.map((x) => ({ ...x, capacity: x.capacity.map((c) => ({ year: c.year, power: c.power * k })) })),
 });
 
-/** הקלט והפלט של צירוף אחד. */
+/** The input and output of one pair. */
 export function goldenFor(d: DemandPreset, p: SupplyPreset) {
   const demand = demandPresets[d];
   const supply = supplyPresets[d][p];
@@ -77,7 +77,7 @@ export function goldenFor(d: DemandPreset, p: SupplyPreset) {
     lcoe,
     fuelRatios: fuelRatios(series.supplyPoints, ds.years, factorsOf(supply.sources)),
     autoAdjust: autoAdjust(ds.totals, supply),
-    // התאמה לא טריוויאלית: היצע מוקטן (השלמה) ומוגדל (הקטנה יחסית).
+    // A non-trivial adjustment: a scaled-down supply (fill) and a scaled-up one (relative reduction).
     autoAdjustDeficit: autoAdjust(ds.totals, scaled(supply, 0.6)),
     autoAdjustSurplus: autoAdjust(ds.totals, scaled(supply, 1.5)),
     ideal,

@@ -6,7 +6,7 @@ import classes from './UnitsControl.module.css';
 
 type Group = 'energy' | 'electricity' | 'gas' | 'emissions';
 
-/** הכפתורים לפי הסדר (ב-RTL: הראשון הוא הימני ביותר): אנרגיה, חשמל, גז, פליטות. גם סדר המעבר בחיצים. */
+/** The buttons in order (in RTL: the first is the rightmost): energy, electricity, gas, emissions. Also the order of arrow-key movement. */
 const BUTTONS: { value: Units; group: Group }[] = [
   { value: 'toe', group: 'energy' },
   { value: 'twh', group: 'electricity' },
@@ -18,7 +18,7 @@ const BUTTONS: { value: Units; group: Group }[] = [
 const GROUPS: Group[] = ['energy', 'electricity', 'gas', 'emissions'];
 const colorVar = (g: Group) => `var(--unit-${g})`;
 
-/** בורר היחידות של הגרפים, מקובץ לקטגוריות אנרגיה / חשמל / גז / פליטות, כל אחת בצבע משלה. */
+/** The charts' unit selector, grouped into energy / electricity / gas / emissions categories, each in its own colour. */
 export function UnitsControl({ className }: { className?: string }) {
   const units = useUiStore((s) => s.units);
   const setUnits = useUiStore((s) => s.setUnits);
@@ -28,7 +28,7 @@ export function UnitsControl({ className }: { className?: string }) {
   const label: Record<Units, string> = { toe: t.energyUnitShort[energyUnit], twh: t.twh, gw: t.gw, gweff: t.gweff, bcm: t.bcm, co2: t.co2 };
   const title: Partial<Record<Units, string>> = { toe: t.toeTitle, gw: t.gwTitle, gweff: t.gweffTitle, bcm: t.bcmTitle, co2: t.co2Title };
 
-  // חיצים: ב-RTL שמאלה = הכפתור הבא.
+  // Arrows: in RTL, left = the next button.
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
     if (!step) return;

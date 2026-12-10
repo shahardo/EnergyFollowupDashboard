@@ -57,7 +57,7 @@ def norm(node: dict, defs: dict):
     if "enum" in out:
         out["enum"] = sorted(out["enum"])
         out["type"] = "string"
-    # Zod מתאר תאריך ISO כ-pattern משלו; כאן רק בודקים שגם Pydantic בודק תבנית.
+    # Zod describes an ISO date as its own pattern; here we only check that Pydantic also checks a pattern.
     if "pattern" in out:
         out["pattern"] = "date"
     return out

@@ -4,12 +4,12 @@ import { splitSectors } from './catalog';
 import { omit } from '../utils/omit';
 import { mergeByBaseline } from './mergeByBaseline';
 
-/** עיגול ל-J שלם (כדי שהחלקים יהיו מספרים נקיים בקובץ). */
+/** Rounding to a whole J (so the parts are clean numbers in the file). */
 const rJ = (x: number) => Math.round(x);
 
 /**
- * מגזרים שפוצלו (חימום וקירור, חום תעשייתי) ושחסרים בתרחיש: נלקחים מהמגזר המקורי של התרחיש עצמו, בחלקים
- * שבקטלוג (חשמל, דלקים, גז), ואותו חלק יורד מהמקורי. כך סך הביקוש של תרחיש ישן לא משתנה.
+ * Split sectors (heating and cooling, industrial heat) that are missing from the scenario: taken from the scenario's own original sector, in the shares
+ * of the catalogue (electricity, fuels, gas), and the same part is removed from the original. So the total demand of an old scenario does not change.
  */
 function splitMissing(sectors: SectorDemand[], base: DemandScenario): SectorDemand[] {
   let out = sectors;
@@ -38,7 +38,7 @@ function splitMissing(sectors: SectorDemand[], base: DemandScenario): SectorDema
     out = [...out.map((s) => (s === parent ? reduced : s)), heat];
   }
   if (out === sectors) return sectors;
-  // סדר הבסיס (מיון יציב; מגזרים שלא מוכרים לבסיס נשארים בסוף).
+  // The base order (stable sort; sectors the base does not know stay at the end).
   const rank = new Map(base.sectors.map((s, i) => [s.key, i]));
   const at = (k: string) => rank.get(k) ?? Infinity;
   return out
@@ -47,10 +47,10 @@ function splitMissing(sectors: SectorDemand[], base: DemandScenario): SectorDema
     .map(({ x }) => x);
 }
 
-/** תוויות ישנות של מגזרים שהוחלפו בתווית הבסיס. */
+/** Old sector labels that were replaced by the base label. */
 const LEGACY_LABELS: Record<string, string[]> = { transport: ['תחבורה (חשמול)', 'תחבורה (חשמל)'] };
 
-/** מגזר מגרסה קודמת: תווית ישנה מוחלפת, וביקוש שאינו חשמל (אם חסר) מגיע מהבסיס. */
+/** A sector from an earlier version: an old label is replaced, and non-electric demand (if missing) comes from the base. */
 function upgradeSector(s: SectorDemand, base: SectorDemand | undefined): SectorDemand {
   if (!base) return s;
   const relabel = LEGACY_LABELS[s.key]?.includes(s.label) && s.label !== base.label;
@@ -79,14 +79,14 @@ function upgradeSector(s: SectorDemand, base: SectorDemand | undefined): SectorD
 }
 
 /**
- * מעדכן תרחיש ביקוש מגרסה קודמת: מגזרים שחסרים (למשל "רשות פלסטינית") נוספים בערכי הבסיס,
- * וסדר המגזרים הוא סדר הבסיס (מגזרים שלא מוכרים לבסיס נשארים בסוף).
- * תרחיש בלי measures מקבל את ההתייעלות והחיסכון של הבסיס; תרחיש עם ערכים מפורשים שומר אותם.
- * מגזר בלי nonElectric מקבל את של הבסיס, ותווית ישנה ("תחבורה (חשמול)") מוחלפת בתווית הבסיס.
- * מגזרי החימום והקירור והחום התעשייתי שחסרים מפוצלים מהמגזר המקורי (הסך לא משתנה), ותחבורה בלי תתי-מגזרים
- * מקבלת את חמשת תתי-המגזרים של הבסיס.
- * `base` הוא התרחיש המוכן שממנו משלימים (ברירת המחדל: ביקוש בינוני).
- * תרחיש שכבר מעודכן חוזר כמו שהוא.
+ * Updates a demand scenario from an earlier version: missing sectors (for example "Palestinian Authority") are added with the base values,
+ * and the sector order is the base order (sectors the base does not know stay at the end).
+ * A scenario without measures gets the base's efficiency and saving; a scenario with explicit values keeps them.
+ * A sector without nonElectric gets the base's, and an old label ("תחבורה (חשמול)") is replaced by the base label.
+ * Missing heating and cooling and industrial heat sectors are split from the original sector (the total does not change), and transport without sub-sectors
+ * gets the base's five sub-sectors.
+ * `base` is the ready-made scenario to complete from (default: medium demand).
+ * A scenario that is already up to date is returned as is.
  */
 export function upgradeDemand(scenario: DemandScenario, base: DemandScenario = baselineDemand): DemandScenario {
   const merged = mergeByBaseline(splitMissing(scenario.sectors, base), base.sectors);

@@ -17,9 +17,9 @@ from .data import PLAN_BASE_YEAR, PLAN_HORIZON_YEAR, plan_presets
 from .demand import apply_measures, series_at
 from .supply import compute_supply, interpolate_capacity
 
-#: מקורות הדלק, מלמטה למעלה בערימה.
+#: The fuel sources, bottom to top in the stack.
 FUEL_KEYS = ("importClean", "hydrogenImport", "importFossil")
-#: מקורות החשמל שהכללים קובעים, מלמטה למעלה.
+#: The electricity sources the rules set, bottom to top.
 PLAN_RULE_KEYS = ("solar", "solarRooftop", "solarAgro", "importElectricity", "geothermal", "fusion")
 GAS_KEY = "gas"
 GAS_DIRECT_KEY = "gasDirect"
@@ -30,7 +30,7 @@ def is_rule_key(key: str) -> bool:
     return key in PLAN_RULE_KEYS
 
 
-# ── ביקוש שאינו חשמל ─────────────────────────────────────────────────────
+# ── Non-electric demand ─────────────────────────────────────────────────
 
 
 def project_non_electric(demand: dict, demand_points: list[dict]) -> list[dict]:
@@ -352,7 +352,7 @@ def plan_supply(scenario: dict, years: list[int], electric: list[dict], fuels: l
     def rank(k: str) -> int:
         return PLAN_RULE_KEYS.index(k) if is_rule_key(k) else 1000 if k == GAS_KEY else 100
 
-    # מיון לפי (דרגה, מיקום מקורי): אותו סדר כמו ב-TypeScript.
+    # Sort by (rank, original position): the same order as in TypeScript.
     keys = [s for _r, _i, s in sorted((rank(s["key"]), i, s["key"]) for i, s in enumerate(enabled))]
     raw = {f"{p['source']}|{p['year']}": p for p in compute_supply(scenario, years)}
     elec_by_year = {t["year"]: t for t in electric}

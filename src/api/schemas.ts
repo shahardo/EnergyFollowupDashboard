@@ -7,15 +7,15 @@
 import { z } from 'zod';
 import { SupplyScenarioSchema } from '../schema';
 
-/** מצבי ההרצה. */
+/** The run modes. */
 export const RunModeSchema = z.enum(['free', 'capped', 'follow']);
-/** מצב של הרצה. */
+/** The state of a run. */
 export const RunStatusSchema = z.enum(['queued', 'running', 'done', 'failed', 'cancelled']);
 
 const num = z.number();
 const nullableNum = z.number().nullable();
 
-/** מצב השרת. */
+/** The server state. */
 export const HealthSchema = z.object({
   status: z.literal('ok'),
   version: z.string(),
@@ -27,7 +27,7 @@ export const HealthSchema = z.object({
   maxActiveRuns: num,
 });
 
-/** התרחיש השמור בשרת (בלי התוכן). */
+/** The scenario saved on the server (without its content). */
 export const ScenarioMetaSchema = z.object({
   id: z.string(),
   kind: z.enum(['demand', 'supply', 'projects']),
@@ -36,7 +36,7 @@ export const ScenarioMetaSchema = z.object({
   storedAt: z.string(),
 });
 
-/** הרצת OSeMOSYS (a summary from the list, or the full status of one run). */
+/** An OSeMOSYS run (a summary from the list, or the full status of one run). */
 export const RunSchema = z.object({
   id: z.string(),
   status: RunStatusSchema,
@@ -54,24 +54,24 @@ export const RunSchema = z.object({
   name: z.string().nullish(),
 });
 
-/** התוצאה של הרצה, במונחי הדשבורד וביחידות SI (W, J, kg, $). */
+/** The result of a run, in the dashboard's terms and in SI units (W, J, kg, $). */
 export const RunResultSchema = z.object({
   status: z.literal('optimal'),
   seconds: num,
   years: z.array(num),
-  /** הספק מותקן (W) לכל מקור ושנה. */
+  /** Installed power (W) per source and year. */
   capacity: z.array(z.object({ year: num, source: z.string(), power: num })),
-  /** ייצור חשמל ומימן, ויבוא הדלקים שלו (J), לכל מקור ושנה. */
+  /** Electricity and hydrogen generation, and its fuel imports (J), per source and year. */
   production: z.array(z.object({ year: num, source: z.string(), electricity: num, hydrogen: num, fuelImport: num })),
-  /** האנרגיה הסופית (J) שכל מגזר (סחורת ביקוש) צורך מכל נשא, כפי שהמודל בחר. */
+  /** The final energy (J) each sector (demand commodity) consumes from each carrier, as the model chose. */
   endUse: z
     .array(z.object({ year: num, commodity: z.string(), carrier: z.enum(['electricity', 'fuels', 'gas']), energy: num }))
     .optional(),
-  /** פליטות CO₂ (kg) בכל שנה. */
+  /** CO₂ emissions (kg) per year. */
   emissions: z.array(z.object({ year: num, co2: num })),
   /** CO₂ (kg) per source and year (a source key, or `_finalUse…` for fuels burnt in final use). Missing in older runs. */
   emissionsBySource: z.array(z.object({ year: num, source: z.string(), co2: num })).optional(),
-  /** עלות מהוונת ($) בכל שנה. */
+  /** Discounted cost ($) per year. */
   cost: z.array(z.object({ year: num, discountedCost: num })),
   /** The total discounted system cost ($), without the carbon charge. */
   objective: num,
@@ -79,16 +79,16 @@ export const RunResultSchema = z.object({
   carbonCharge: num.optional(),
 });
 
-/** קטע מהפלט של הפותר, מהמיקום שהתבקש; offset = המיקום לקריאה הבאה. */
+/** A chunk of the solver output from the requested offset; offset = the position to read next. */
 /** The emissions key of the fuels burnt in final use (`FINAL_USE_KEY` in backend/energy_model/osemosys/solve.py); `_finalUse:<fuel>` splits it by fuel. */
 export const FINAL_USE_KEY = '_finalUse';
 
 export const RunLogSchema = z.object({ text: z.string(), offset: num, status: RunStatusSchema });
 
-/** טווח של פרמטר שנתי ביחידות המודל. */
+/** The range of a yearly parameter, in the model's units. */
 export const SpanSchema = z.object({ min: num, max: num });
 
-/** טכנולוגיה במודל (supply = מקור היצע, endUse = שימוש סופי, import = יבוא דלק, blend = תערובת הנשא Fuels). */
+/** A technology in the model (supply = a supply source, endUse = final use, import = fuel import, blend = the Fuels carrier blend). */
 export const RunTechnologySchema = z.object({
   id: z.string(),
   group: z.enum(['supply', 'endUse', 'import', 'blend', 'other']),
@@ -100,28 +100,28 @@ export const RunTechnologySchema = z.object({
   outputs: z.array(z.string()),
   /** M$/GW = $/kW. */
   capex: nullableNum,
-  /** $/kW לשנה. */
+  /** $/kW per year. */
   opexFixed: nullableNum,
   /** M$/PJ = $/GJ. */
   opexVariable: nullableNum,
   operatingLife: nullableNum,
   capacityFactor: nullableNum,
   reserveCredit: nullableNum,
-  /** GW בשנת הבסיס. */
+  /** GW in the base year. */
   residualCapacity: nullableNum,
   capacityMax: SpanSchema.nullable(),
   capacityMin: SpanSchema.nullable(),
-  /** PJ לשנה. */
+  /** PJ per year. */
   activityMin: SpanSchema.nullable(),
   activityMax: SpanSchema.nullable(),
   firstBuildYear: nullableNum,
   /** The most new capacity per year (GW/yr), over the years building is open; absent in older runs. */
   buildMax: SpanSchema.nullish(),
-  /** Mt CO₂ ל-PJ פעילות. */
+  /** Mt CO₂ per PJ of activity. */
   emission: nullableNum,
 });
 
-/** הפרמטרים שהפותר קיבל בהרצה, ביחידות המודל (PJ, GW, M$). */
+/** The parameters the solver received for the run, in the model's units (PJ, GW, M$). */
 export const RunParametersSchema = z.object({
   system: z.object({
     modelId: z.string(),
@@ -138,10 +138,10 @@ export const RunParametersSchema = z.object({
     technologies: num,
     commodities: num,
   }),
-  /** הביקוש השימושי (PJ) של כל סחורת ביקוש, ערך לכל שנה ב-system.years. */
+  /** The useful demand (PJ) of each demand commodity, one value per year in system.years. */
   demand: z.array(z.object({ commodity: z.string(), sector: z.string().nullable(), label: z.string(), values: z.array(num) })),
   technologies: z.array(RunTechnologySchema),
-  /** מחיר היבוא ($/GJ) ושנת ההתחלה של כל דלק. */
+  /** The import price ($/GJ) and start year of each fuel. */
   fuels: z.array(
     z.object({
       commodity: z.string(),
@@ -159,11 +159,11 @@ export const RunParametersSchema = z.object({
 /** The server's auto-adjust answer: the adjusted supply scenario and what was added / removed (W per source). */
 export const AutoAdjustResultSchema = z.object({
   scenario: SupplyScenarioSchema,
-  /** ההספק (W) שנוסף לכל מקור בשנה האחרונה של התקופה. */
+  /** The power (W) added to each source in the last year of the period. */
   added: z.record(num),
-  /** ההספק (W) שהורד מכל מקור בשנה האחרונה של התקופה (כשההיצע עלה על הביקוש). */
+  /** The power (W) removed from each source in the last year of the period (when supply exceeded demand). */
   removed: z.record(num),
-  /** מקדם ההקטנה בכל שנת עוגן (1 = בלי הקטנה). */
+  /** The scale-down factor at each anchor year (1 = no scale-down). */
   factors: z.array(z.object({ year: num, k: num })),
 });
 

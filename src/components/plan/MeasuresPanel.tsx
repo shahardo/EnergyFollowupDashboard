@@ -10,7 +10,7 @@ import { EFFICIENCY_COLOR, SAVING_COLOR } from '../charts/palette';
 import { fmt } from '../../utils/format';
 import { CenteredSlider } from '../controls/CenteredSlider';
 
-/** התייעלות וחיסכון באנרגיה (DemandScenario.measures), בלוח הביקוש מתחת למגזרים. */
+/** Energy efficiency and saving (DemandScenario.measures), in the demand board below the sectors. */
 export function MeasuresPanel() {
   const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
   const measures = useDemandStore((s) => s.scenario.measures) ?? NO_MEASURES;

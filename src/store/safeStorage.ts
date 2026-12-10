@@ -24,7 +24,7 @@ function reportFailure(error: unknown): void {
   failureHandler?.(error);
 }
 
-/** localStorage שלא זורק שגיאה: אם הגישה נכשלת (מצב פרטי, אחסון חסום), האפליקציה ממשיכה לעבוד בלי שמירה. */
+/** A localStorage that does not throw: if access fails (private mode, blocked storage), the app keeps working without saving. */
 const raw = {
   getItem: (k: string): string | null => {
     try {
@@ -44,7 +44,7 @@ const raw = {
     try {
       localStorage.removeItem(k);
     } catch {
-      /* מתעלמים */
+      /* ignore */
     }
   },
 };
@@ -73,7 +73,7 @@ export function safeSetItem(k: string, v: string): void {
   raw.setItem(k, v);
 }
 
-/** אחסון JSON לחנויות Zustand, מעל localStorage הבטוח. */
+/** JSON storage for the Zustand stores, over the safe localStorage. */
 /** Removes one value through the safe storage (a failure is ignored). */
 export function safeRemoveItem(k: string): void {
   void safe.removeItem(k);

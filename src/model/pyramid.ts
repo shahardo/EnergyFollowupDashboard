@@ -2,32 +2,32 @@ import { clamp } from './math';
 import { TRILEMMA_AXES, axisPoint, type TrilemmaScore } from './trilemma';
 
 /**
- * פירמידת הטרילמה: משולש הציונים מונח על "רצפה" אופקית, וקודקוד הפירמידה מעל מרכז הכובד שלו,
- * בגובה יחסי ליישימות. היטל אורתוגרפי: המבט מסתובב סביב הציר האנכי (yaw) ומוטה מעל האופק (pitch).
- * pitch 0 = מבט מהצד (הרצפה קו), 90° = מבט מלמעלה (ציר היישימות פונה ישר אל הצופה).
+ * The trilemma pyramid: the score triangle lies on a horizontal "floor", and the pyramid's apex is above its centroid,
+ * at a height proportional to feasibility. Orthographic projection: the view rotates about the vertical axis (yaw) and is tilted above the horizon (pitch).
+ * pitch 0 = a side view (the floor is a line), 90° = a view from above (the feasibility axis points straight at the viewer).
  *
- * קואורדינטות תלת-ממדיות: X ימינה, Y למעלה (גובה), Z לעומק (חיובי = רחוק). מרכז הרצפה ב-(0,0,0).
+ * 3D coordinates: X to the right, Y up (height), Z in depth (positive = far). The floor's centre is at (0,0,0).
  */
 export type Vec3 = [number, number, number];
 
-/** זווית המבט מעל האופק (ברדיאנים) כברירת מחדל: הרצפה מתקצרת בעומק פי sin, הגובה פי cos (יחס 1:2). */
+/** The default view angle above the horizon (radians): the floor shortens in depth by sin, and the height by cos (a 1:2 ratio). */
 const PITCH = Math.atan(0.5);
-/** טווח ההטיה: מבט מהצד עד כמעט מלמעלה. */
+/** The tilt range: a side view to almost from above. */
 const PITCH_MIN = 0;
-/** ההטיה המרבית (80°): כמעט מבט מלמעלה. */
+/** The maximum tilt (80°): almost a view from above. */
 export const PITCH_MAX = (80 * Math.PI) / 180;
-/** סיבוב המבט סביב הציר האנכי (ברדיאנים), כדי שהפאות לא ייראו סימטריות ושטוחות. */
+/** The view's rotation about the vertical axis (radians), so the faces do not look symmetric and flat. */
 const YAW = (20 * Math.PI) / 180;
 
-/** נקודה על הרצפה מתוך ציון על ציר: מיקום הציר ב-2D הופך לעומק (ציר הביטחון מאחור). */
+/** A point on the floor from a score on an axis: the axis position in 2D becomes depth (the security axis is at the back). */
 export function groundPoint(axis: (typeof TRILEMMA_AXES)[number], value: number, r: number): Vec3 {
   const [x, y] = axisPoint(axis, value, 0, 0, r);
   return [x, 0, -y];
 }
 
 /**
- * היטל של נקודה תלת-ממדית למסך (SVG, y כלפי מטה), אחרי סיבוב yaw סביב הציר האנכי שעובר ב-pivot
- * והטיה pitch מעל האופק. ה-pivot מוטל בדיוק ל-(cx, cy).
+ * The projection of a 3D point to the screen (SVG, y downward), after a yaw rotation about the vertical axis through the pivot
+ * and a pitch tilt above the horizon. The pivot is projected exactly to (cx, cy).
  */
 export function project(
   [x, y, z]: Vec3,
@@ -44,25 +44,25 @@ export function project(
   return [cx + dx * c - dz * s, cy - (dx * s + dz * c) * Math.sin(pitch) - (y - pivot[1]) * Math.cos(pitch)];
 }
 
-/** כיוון המבט, משותף לכל הפירמידות: סיבוב סביב ציר היישימות והטיה של הציר אל הצופה. */
+/** The view direction, shared by all the pyramids: a rotation about the feasibility axis and a tilt of the axis toward the viewer. */
 export interface PyramidView {
   yaw: number;
   pitch: number;
 }
-/** המבט ההתחלתי (לחיצה כפולה או Home מחזירות אליו). */
+/** The initial view (a double click or Home returns to it). */
 export const DEFAULT_VIEW: PyramidView = { yaw: YAW, pitch: PITCH };
 
-/** הטיה בטווח PITCH_MIN..PITCH_MAX. */
+/** A tilt within the range PITCH_MIN..PITCH_MAX. */
 export const clampPitch = (pitch: number) => clamp(pitch, PITCH_MIN, PITCH_MAX);
 
-/** זווית בטווח −π..π. */
+/** An angle in the range −π..π. */
 export function normalizeYaw(yaw: number): number {
   const t = 2 * Math.PI;
   const r = (((yaw + Math.PI) % t) + t) % t;
   return r - Math.PI;
 }
 
-/** וקטור כלפי הצופה (מלמעלה ומלפנים), מנורמל. נקודות לאורכו מוטלות לאותה נקודה במסך. */
+/** A vector toward the viewer (from above and the front), normalised. Points along it are projected to the same screen point. */
 export function viewDir(pitch = PITCH, yaw = YAW): Vec3 {
   const cp = Math.cos(pitch);
   return [-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp];
@@ -76,51 +76,51 @@ const unit = (a: Vec3): Vec3 => {
   return n > 1e-9 ? [a[0] / n, a[1] / n, a[2] / n] : [0, 0, 0];
 };
 
-/** כיוון האור במערכת המצלמה (מלמעלה, משמאל ומלפנים): האור מסתובב עם המבט, כך שהפאה שפונה לצופה תמיד מוארת. */
+/** The light direction in the camera frame (from above, the left and the front): the light turns with the view, so the face toward the viewer is always lit. */
 const LIGHT_CAM = unit([-0.5, 1, -0.6]);
 
-/** וקטור במערכת המצלמה → מערכת העולם, לפי yaw (ההפך מהסיבוב של project). */
+/** A vector in the camera frame → the world frame, by yaw (the inverse of project's rotation). */
 function camToWorld([x, y, z]: Vec3, yaw: number): Vec3 {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   return [x * c + z * s, y, -x * s + z * c];
 }
 
-/** פאה צדדית אחת של הפירמידה. */
+/** One side face of the pyramid. */
 export interface PyramidFace {
-  /** שלושת הקודקודים (שניים על הרצפה והקודקוד העליון), בתלת-ממד. */
+  /** The three vertices (two on the floor and the apex), in 3D. */
   points: [Vec3, Vec3, Vec3];
-  /** הנורמל החיצוני, מנורמל. */
+  /** The outward normal, normalised. */
   normal: Vec3;
-  /** האם הפאה פונה אל הצופה (פאות אחוריות לא מצוירות). */
+  /** Whether the face points toward the viewer (back faces are not drawn). */
   visible: boolean;
-  /** עוצמת התאורה 0..1 (למפל בהירות בין הפאות, לא לקידוד נתונים). */
+  /** The light intensity 0..1 (for a brightness gradient between the faces, not for encoding data). */
   light: number;
 }
 
-/** פירמידה בנויה: קודקודים בתלת-ממד ופאות מוכנות לציור. */
+/** A built pyramid: 3D vertices and faces ready to draw. */
 export interface Pyramid {
-  /** שלושת קודקודי הבסיס (משולש הציונים) על הרצפה. */
+  /** The three base vertices (the score triangle) on the floor. */
   base: [Vec3, Vec3, Vec3];
-  /** מרכז הכובד של הבסיס, על הרצפה. */
+  /** The base's centroid, on the floor. */
   centroid: Vec3;
-  /** הקודקוד העליון, מעל מרכז הכובד. */
+  /** The apex, above the centroid. */
   apex: Vec3;
-  /** גובה הקודקוד: maxHeight × יישימות. */
+  /** The apex height: maxHeight × feasibility. */
   height: number;
   faces: PyramidFace[];
 }
 
 /**
- * בונה את הפירמידה: הבסיס = משולש הציונים ברדיוס r, הגובה = maxHeight × יישימות.
- * הפאות לפי סדר: ביטחון–מחיר, מחיר–קיימות, קיימות–ביטחון. yaw ו-pitch קובעים אילו פאות גלויות; האור מסתובב עם yaw.
+ * Builds the pyramid: the base = the score triangle with radius r, the height = maxHeight × feasibility.
+ * The faces in order: security–price, price–sustainability, sustainability–security. yaw and pitch decide which faces are visible; the light turns with yaw.
  */
 export function buildPyramid(score: TrilemmaScore, r: number, maxHeight: number, yaw = YAW, pitch = PITCH): Pyramid {
   const base = TRILEMMA_AXES.map((ax) => groundPoint(ax, score[ax], r)) as [Vec3, Vec3, Vec3];
   const centroid: Vec3 = [(base[0][0] + base[1][0] + base[2][0]) / 3, 0, (base[0][2] + base[1][2] + base[2][2]) / 3];
   const height = maxHeight * clamp(score.feasibility, 0, 1);
   const apex: Vec3 = [centroid[0], height, centroid[2]];
-  // נקודה פנימית, מעט מתחת לרצפה, כך שגם בפירמידה שטוחה הנורמלים פונים למעלה
+  // An inner point, slightly below the floor, so that even in a flat pyramid the normals point up
   const inside: Vec3 = [centroid[0], height / 4 - 1e-3, centroid[2]];
   const view = viewDir(pitch, yaw);
   const light = camToWorld(LIGHT_CAM, yaw);

@@ -7,9 +7,9 @@ import { J_PER_M3_GAS, J_PER_TWH, KG_PER_MT } from './units';
 const perTWh = (mtPerTWh: number) => (mtPerTWh * KG_PER_MT) / J_PER_TWH;
 
 /**
- * ברירות מחדל למקור בלי efficiency / emissionFactor / inputFuel (קבצים ישנים או מפתח לא מוכר). התרחישים
- * המוכנים נושאים את הערכים בעצמם (src/data/policies). נצילות לפי מוסכמת IEA: שמש, רוח ויבוא חשמל 1,
- * גרעין 0.33, גיאותרמיה 0.1. פליטות מחזור חיים (חציוני IPCC AR5), kg CO₂eq ל-J חשמל.
+ * Defaults for a source without efficiency / emissionFactor / inputFuel (old files or an unknown key). The ready-made
+ * scenarios carry the values themselves (src/data/policies). Efficiency by the IEA convention: solar, wind and electricity import 1,
+ * nuclear 0.33, geothermal 0.1. Life-cycle emissions (IPCC AR5 medians), kg CO₂eq per J of electricity.
  */
 const DEFAULT_EFFICIENCY: Record<string, number> = {
   gas: 0.5,
@@ -41,21 +41,21 @@ const DEFAULT_EMISSION: Record<string, number> = Object.fromEntries(
     hydrogenImport: 0.05,
   }).map(([k, v]) => [k, perTWh(v)]),
 );
-/** הדלקים שהם גז טבעי (לצריכת הגז ב-m³). */
+/** The fuels that are natural gas (for the gas consumption in m³). */
 const GAS_FUELS = ['NaturalGas', 'LNG'];
 const DEFAULT_GAS_SOURCES = ['gas', 'lng'];
 
-/** מקדמי ההמרה של מקור אספקה: נצילות, פליטות ל-J, והאם הוא שורף גז טבעי. */
+/** The conversion factors of a supply source: efficiency, emissions per J, and whether it burns natural gas. */
 export interface SourceFactor {
   efficiency: number;
-  /** kg CO₂eq ל-J תפוקה. */
+  /** kg CO₂eq per J of output. */
   emissionFactor: number;
   burnsGas: boolean;
 }
 
 type FactorInput = Pick<SupplySource, 'key' | 'efficiency' | 'emissionFactor' | 'inputFuel'>;
 
-/** המקדמים של מקור: הערכים שלו, ומה שחסר מברירות המחדל לפי המפתח. */
+/** A source's factors: its own values, and what is missing from the defaults by key. */
 export function factorOf(s: FactorInput | string): SourceFactor {
   const src: FactorInput = typeof s === 'string' ? { key: s } : s;
   return {
@@ -65,41 +65,41 @@ export function factorOf(s: FactorInput | string): SourceFactor {
   };
 }
 
-/** פונקציה מהמפתח למקדמים, לפי המקורות של תרחיש (ומפתח לא מוכר: ברירות המחדל). */
+/** A function from the key to the factors, by the sources of a scenario (and an unknown key: the defaults). */
 export function factorsOf(sources: FactorInput[]): (key: string) => SourceFactor {
   const map = new Map(sources.map((s) => [s.key, factorOf(s)]));
   return (key) => map.get(key) ?? factorOf(key);
 }
 
-/** אנרגיה ראשונית (J) של מקור שמייצר energy (J) חשמל. */
+/** The primary energy (J) of a source that produces energy (J) of electricity. */
 export const sourcePrimaryEnergy = (f: SourceFactor, energy: number): number =>
   f.efficiency > 0 ? energy / f.efficiency : 0;
 
-/** צריכת הגז (m³) של מקור שמייצר energy (J) חשמל; 0 למקור שאינו גז. */
+/** The gas consumption (m³) of a source that produces energy (J) of electricity; 0 for a source that is not gas. */
 export const sourceGasVolume = (f: SourceFactor, energy: number): number =>
   f.burnsGas && f.efficiency > 0 ? energy / f.efficiency / J_PER_M3_GAS : 0;
 
-/** פליטות (kg CO₂eq) של מקור שמייצר energy (J) חשמל. */
+/** The emissions (kg CO₂eq) of a source that produces energy (J) of electricity. */
 export const sourceCo2 = (f: SourceFactor, energy: number): number => energy * f.emissionFactor;
 
-/** יחסי ההמרה מאנרגיית חשמל (J) ליחידות האחרות, בתמהיל ההיצע של שנה אחת. */
+/** The conversion ratios from electricity energy (J) to the other units, in the supply mix of one year. */
 export interface FuelRatio {
   year: number;
-  /** אנרגיה ראשונית (J) לכל J חשמל. */
+  /** Primary energy (J) per J of electricity. */
   primaryPerJ: number;
-  /** m³ גז לכל J חשמל. */
+  /** m³ of gas per J of electricity. */
   gasVolumePerJ: number;
-  /** kg CO₂eq לכל J חשמל. */
+  /** kg CO₂eq per J of electricity. */
   co2PerJ: number;
 }
 
-/** יחסי ההמרה של תמהיל ההיצע בכל שנה (0 בשנה בלי היצע). משמשים להמרת הביקוש. */
+/** The conversion ratios of the supply mix in each year (0 in a year with no supply). They are used to convert the demand. */
 export function fuelRatios(
   points: SupplyPoint[],
   years: number[],
   factor: (key: string) => SourceFactor = factorOf,
 ): FuelRatio[] {
-  // הסכומים לפי שנה, במעבר אחד על כל הנקודות.
+  // The sums by year, in one pass over all the points.
   const sums = sumByYear(
     points,
     () => ({ energy: 0, primary: 0, gas: 0, co2: 0 }),
@@ -120,8 +120,8 @@ export function fuelRatios(
 }
 
 /**
- * פליטות השריפה של דלק בשימוש ישיר (לא לייצור חשמל), kg CO₂eq ל-J אנרגיה סופית. ערכי דוגמה:
- * דלקים פוסיליים (סולר/בנזין) ~0.27 Mt/TWh, גז טבעי ~0.20, דלקים נקיים ומימן לפי מחזור חיים. מפתח לא מוכר: 0.
+ * The combustion emissions of a fuel used directly (not for electricity generation), kg CO₂eq per J of final energy. Sample values:
+ * fossil fuels (diesel / petrol) ~0.27 Mt/TWh, natural gas ~0.20, clean fuels and hydrogen by life cycle. An unknown key: 0.
  */
 const FINAL_EMISSION_FACTOR: Record<string, number> = {
   importFossil: perTWh(0.27),
@@ -130,8 +130,8 @@ const FINAL_EMISSION_FACTOR: Record<string, number> = {
   hydrogenImport: perTWh(0.03),
 };
 
-/** צריכת הגז (m³) של דלק בשימוש ישיר: רק גז טבעי ישיר (gasDirect). */
+/** The gas consumption (m³) of a fuel used directly: only direct natural gas (gasDirect). */
 export const fuelGasVolume = (key: string, energy: number): number => (key === 'gasDirect' ? energy / J_PER_M3_GAS : 0);
 
-/** פליטות (kg CO₂eq) של דלק בשימוש ישיר. */
+/** The emissions (kg CO₂eq) of a fuel used directly. */
 export const fuelCo2 = (key: string, energy: number): number => energy * (FINAL_EMISSION_FACTOR[key] ?? 0);

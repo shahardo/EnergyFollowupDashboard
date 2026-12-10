@@ -1,24 +1,24 @@
-/** הטווח והצעד של סליידר. */
+/** A slider's range and step. */
 export interface SliderRange {
   min: number;
   max: number;
   step: number;
 }
 
-/** צעד "עגול" לפי רוחב הטווח. */
+/** A "round" step by the width of the range. */
 const niceStep = (span: number) => (span <= 2 ? 0.05 : span <= 10 ? 0.1 : span <= 40 ? 0.5 : 1);
 
 /**
- * טווח סליידר שהערך הבסיסי נמצא בדיוק באמצעו.
- * span הוא המרחק מהבסיס לכל צד: לפחות minSpan, ולפחות |base| (כך ש-15% נותן 0..30%).
- * floor, אם ניתן, הוא הגבול התחתון (למשל 0 להספק): אז הטווח הוא floor..2×base, והבסיס עדיין באמצע.
+ * A slider range with the base value exactly in its middle.
+ * span is the distance from the base to each side: at least minSpan, and at least |base| (so that 15% gives 0..30%).
+ * floor, if given, is the lower bound (for example 0 for power): then the range is floor..2×base, and the base is still in the middle.
  */
 export function centeredRange(base: number, minSpan: number, floor?: number): SliderRange {
   if (!Number.isFinite(base)) base = 0; // a NaN / Infinity base never gives NaN bounds
   let span = Math.max(minSpan, Math.abs(base));
   if (floor !== undefined && base - span < floor) {
-    // לא יורדים מתחת ל-floor: הטווח הוא floor..2×base, והבסיס עדיין באמצע.
-    // בסיס שיושב על ה-floor (למשל 0 GW) לא יכול להיות באמצע; אז floor..floor+2×minSpan.
+    // Do not go below floor: the range is floor..2×base, and the base is still in the middle.
+    // A base that sits on the floor (for example 0 GW) cannot be in the middle; then floor..floor+2×minSpan.
     if (base - floor <= 0) {
       const step0 = niceStep(minSpan);
       return { min: floor, max: floor + 2 * minSpan, step: step0 };

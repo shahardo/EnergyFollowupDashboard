@@ -20,7 +20,7 @@ const TrackingPage = lazy(() => import('./pages/TrackingPage').then((m) => ({ de
 const TrilemmaPage = lazy(() => import('./pages/TrilemmaPage').then((m) => ({ default: m.TrilemmaPage })));
 const OptimizePage = lazy(() => import('./pages/OptimizePage').then((m) => ({ default: m.OptimizePage })));
 
-/** הכתובת הישנה /pyramid: טאב הטרילמה בתצוגת 3D. */
+/** The old /pyramid address: the trilemma tab in 3D view. */
 function PyramidRedirect() {
   useEffect(() => useUiStore.getState().setTrilemmaView('3d'), []);
   return <Navigate to="/trilemma" replace />;
@@ -33,8 +33,8 @@ function ScenariosRedirect() {
 }
 
 /**
- * גרירת קובץ תרחיש לכל מקום בחלון פותחת אותו. מחזיר true בזמן גרירה (לשכבת "שחררו כאן").
- * סופרים כניסות ויציאות (dragenter / dragleave) במקום לבדוק relatedTarget, שבספארי תמיד null.
+ * Dragging a scenario file anywhere in the window opens it. Returns true while dragging (for the "drop here" layer).
+ * Counts dragenter / dragleave events instead of checking relatedTarget, which is always null in Safari.
  */
 function useFileDrop() {
   const { openFile } = useScenarioActions();
@@ -47,7 +47,7 @@ function useFileDrop() {
       depth++;
       setDragging(true);
     };
-    // בלי preventDefault ב-dragover הדפדפן לא מאפשר שחרור.
+    // Without preventDefault on dragover the browser does not allow a drop.
     const over = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault();
     };
@@ -78,13 +78,13 @@ function useFileDrop() {
   return dragging;
 }
 
-/** מסגרת האפליקציה: הסרגל העליון, הדפים לפי הנתיב, חלון הייצוא ושכבת הגרירה. */
+/** The app frame: the top bar, the pages by route, the export dialog and the drag layer. */
 function Shell() {
   const { pathname } = useLocation();
   const dragging = useFileDrop();
-  // השרת אופציונלי: בודקים פעם אחת אם הוא זמין (מוסיף את טאב האופטימיזציה ואת השמירה בשרת).
+  // The server is optional: check once whether it is available (adds the optimisation tab and saving to the server).
   const apiStatus = useApiStore((s) => s.status);
-  // הנתיב קיים גם בזמן הבדיקה, כדי שכתובת ישירה ל-#/optimize לא תעבור לטאב אחר לפני שהשרת ענה.
+  // The route exists during the check too, so a direct link to #/optimize does not switch to another tab before the server answers.
   const optimizeRoute = apiStatus !== 'offline';
   useEffect(() => {
     void useApiStore.getState().check();
@@ -111,15 +111,15 @@ function Shell() {
           >
           <Routes>
             <Route path="/plan" element={<PlanPage />} />
-            {/* הכתובות הישנות של מסכי הביקוש וההיצע מפנות לדף התכנון המשולב */}
+            {/* The old addresses of the demand and supply screens redirect to the combined planning page */}
             <Route path="/demand" element={<Navigate to="/plan" replace />} />
             <Route path="/supply" element={<Navigate to="/plan" replace />} />
-            {/* הטאב "תכנון תרחישים" אוחד עם טאב התכנון: מצב ההיצע "מוגבל לביקוש" */}
+            {/* The "scenario planning" tab was merged into the plan tab: the "limited to demand" supply mode */}
             <Route path="/scenarios" element={<ScenariosRedirect />} />
             <Route path="/priority" element={<PriorityPage />} />
             <Route path="/tracking" element={<TrackingPage />} />
             <Route path="/trilemma" element={<TrilemmaPage />} />
-            {/* טאב הפירמידות אוחד עם טאב הטרילמה: הכתובת הישנה פותחת אותו בתצוגת 3D */}
+            {/* The pyramid tab was merged into the trilemma tab: the old address opens it in 3D view */}
             <Route path="/pyramid" element={<PyramidRedirect />} />
             {optimizeRoute && <Route path="/optimize" element={<OptimizePage />} />}
             <Route path="*" element={<Navigate to="/plan" replace />} />
@@ -141,7 +141,7 @@ function Shell() {
   );
 }
 
-/** שורש האפליקציה: נתיבים ב-hash (עובד גם מקובץ סטטי וגם בתוך iframe). */
+/** The app root: hash routes (works from a static file and inside an iframe). */
 export default function App() {
   return (
     <HashRouter>

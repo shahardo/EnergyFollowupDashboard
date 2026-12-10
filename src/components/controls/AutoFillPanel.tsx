@@ -27,12 +27,12 @@ import { colorFor, sourceColors } from '../charts/palette';
 import { PlayIcon } from '../layout/icons';
 import { ColorSquare } from './inputs';
 
-/** שינויים קטנים מהדיוק המוצג (0.1 GW) לא נכנסים להודעה. */
+/** Changes smaller than the displayed precision (0.1 GW) are not included in the message. */
 const MIN_NOTIFY_GW = 0.05;
 
 /**
- * פאנל ההתאמה האוטומטית (autoAdjust): הרצה, ביטול, ובחירת המקורות שמשתתפים בהשלמה.
- * מתחיל מקופל; במצב מקופל כפתור ▶ ליד הכותרת מריץ את ההתאמה בלי לפתוח אותו.
+ * The auto-adjust panel (autoAdjust): run, undo, and choosing the sources that take part in the fill.
+ * Starts collapsed; when collapsed, a ▶ button next to the title runs the adjustment without opening it.
  */
 export function AutoFillPanel() {
   const scenario = useSupplyStore((s) => s.scenario);
@@ -47,20 +47,20 @@ export function AutoFillPanel() {
   const apiOnline = useApiStore((s) => s.status === 'online');
   const demandScenario = useDemandStore((s) => s.scenario);
 
-  // סדר המילוי הוא הסדר ב-fillPriority; מקור שמסמנים מצטרף לסופו.
+  // The fill order is the order in fillPriority; a source that is ticked joins its end.
   const included = new Set(scenario.fillPriority);
   const onToggle = (key: string, on: boolean) =>
     setFillPriority(
       on ? [...scenario.fillPriority.filter((k) => k !== key), key] : scenario.fillPriority.filter((k) => k !== key),
     );
 
-  // בשרת (כשהוא זמין) מנוע ה-Python מחשב; אחרת, או אם הבקשה נכשלה, אותו חישוב בדפדפן (התוצאות זהות).
+  // On the server (when available) the Python engine computes; otherwise, or if the request failed, the same calculation in the browser (the results are identical).
   const adjust = async () => {
     if (apiOnline) {
       try {
         return await api.autoAdjust(demandScenario, scenario);
       } catch {
-        /* חוזרים לחישוב בדפדפן */
+        /* fall back to the calculation in the browser */
       }
     }
     return autoAdjust(totals, scenario);
@@ -68,7 +68,7 @@ export function AutoFillPanel() {
 
   const run = async () => {
     const { scenario: next, added, removed: dropped } = await adjust();
-    // ההודעות ב-GW (יחידת התצוגה); התוצאה ב-W.
+    // The messages are in GW (the display unit); the result is in W.
     const visible = ([, gw]: [string, number]) => gw >= MIN_NOTIFY_GW;
     const inGW = (r: Record<string, number>) => Object.entries(r).map(([k, w]) => [k, toGW(w)] as [string, number]);
     const entries = inGW(added).filter(visible);
@@ -98,13 +98,13 @@ export function AutoFillPanel() {
             {t.title}
           </Title>
         </UnstyledButton>
-        {/* מכווץ: כפתור "נגן" צמוד לכותרת משמאל, שמריץ את ההתאמה בלי לפתוח את הפאנל. */}
+        {/* Collapsed: a "play" button next to the title on the left, which runs the adjustment without opening the panel. */}
         {!open && (
           <ActionIcon variant="light" color="teal" size="lg" radius="xl" aria-label={t.run} title={t.run} onClick={run}>
             <PlayIcon />
           </ActionIcon>
         )}
-        {/* שאר השורה פותח וסוגר בלחיצה (נוחות לעכבר); הכפתור הנגיש הוא הכותרת. */}
+        {/* The rest of the row opens and closes on a click (a mouse convenience); the accessible button is the title. */}
         <div
           onClick={() => setOpen(!open)}
           style={{

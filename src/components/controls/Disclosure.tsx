@@ -10,7 +10,7 @@ interface Props {
   label: ReactNode;
   opened: boolean;
   onToggle: () => void;
-  /** תוכן נוסף בשורת הידית (למשל מונה), אחרי הכותרת. */
+  /** Extra content in the handle row (for example a counter), after the title. */
   extra?: ReactNode;
   children: ReactNode;
 }

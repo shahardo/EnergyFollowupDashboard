@@ -1,22 +1,22 @@
-/** מקרא הגרפים: שתי שורות מתחת לגרף, בלי חיצי גלילה. */
+/** The charts' legend: two rows below the chart, with no scroll arrows. */
 
-/** מחלק את פריטי המקרא לשתי שורות: החצי הראשון (מעוגל למעלה) בשורה העליונה. */
+/** Divides the legend items into two rows: the first half (rounded up) in the top row. */
 export function splitLegend<T>(items: readonly T[]): [T[], T[]] {
   const half = Math.ceil(items.length / 2);
   return [items.slice(0, half), items.slice(half)];
 }
 
 /**
- * רוחב הטקסט המרבי שבו שורת מקרא נכנסת ברוחב הזמין.
- * `widths` הם רוחבי הטקסטים, `overhead` הוא מה שכל פריט מוסיף (סמל ורווחים).
- * מחזיר null אם השורה נכנסת בלי לקצר; אחרת תקרה אחידה, כך שרק הטקסטים הארוכים מקוצרים.
+ * The maximum text width at which a legend row fits in the available width.
+ * `widths` are the text widths, `overhead` is what each item adds (a symbol and gaps).
+ * Returns null if the row fits without shortening; otherwise a uniform cap, so only the long texts are shortened.
  */
 export function legendTextCap(widths: readonly number[], available: number, overhead: number): number | null {
   const room = available - overhead * widths.length;
   const total = widths.reduce((a, b) => a + b, 0);
   if (total <= room) return null;
   if (room <= 0) return 0;
-  // מילוי מים: הטקסטים הקצרים נשארים שלמים, והשאר מתחלקים בשווה ברוחב שנותר.
+  // Water filling: the short texts stay whole, and the rest share the remaining width equally.
   const sorted = [...widths].sort((a, b) => a - b);
   let left = room;
   for (let i = 0; i < sorted.length; i++) {

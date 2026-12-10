@@ -34,7 +34,7 @@ interface Props {
   onReset: (kind: ScenarioKind) => void;
 }
 
-/** חלון השמירה, הפתיחה והפעולות, שנפתח מגלגל השיניים בפינת הסרגל העליון. */
+/** The save, open and actions window, opened from the gear in the corner of the top bar. */
 export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) {
   const t = he.topBar;
   const demandName = useDemandStore((s) => s.scenario.name);
@@ -43,7 +43,7 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const targetYear = useUiStore((s) => s.targetYear);
   const setTargetYear = useUiStore((s) => s.setTargetYear);
   const years = useMemo(() => yearRange(baseYear, horizonYear).map(String), [baseYear, horizonYear]);
-  // שנת יעד שנשמרה מחוץ לטווח של התרחיש (למשל אחרי פתיחת קובץ אחר) מוצגת כשנה הקרובה בטווח.
+  // A target year that was saved outside the scenario's range (for example after opening another file) is shown as the nearest year in the range.
   const shownTarget = clamp(targetYear, baseYear, horizonYear);
   const supplyName = useSupplyStore((s) => s.scenario.name);
   const projectsName = useProjectsStore((s) => s.data.name);
@@ -53,7 +53,7 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const compareNames = [compareDemand?.name, compareSupply?.name].filter(Boolean).join(' · ');
   const apiOnline = useApiStore((s) => s.status === 'online');
 
-  /** סוגר את החלון ומריץ את הפעולה באותה לחיצה, כדי שבחירת קובץ תעבוד. */
+  /** Closes the window and runs the action in the same click, so the file picker works. */
   const run = (fn: () => void) => () => {
     onClose();
     fn();

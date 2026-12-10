@@ -50,7 +50,7 @@ describe('priority weights and merit', () => {
     expect(r[0].key).toBe('solar');
     expect(r.find((x) => x.key === 'fusion')!.eligible).toBe(false);
     expect(r.find((x) => x.key === 'coal')!.retiring).toBe(true);
-    // ערוץ בלי צי קיים לא "מושבת"
+    // A channel with no existing fleet is not "retired"
     expect(r.find((x) => x.key === 'lng')!.retiring).toBe(false);
     const same = { security: 5, affordability: 5, sustainability: 5, feasibility: 0.5 };
     const tied = rankSources(sc.sources, () => same, opts(), 2025);
@@ -157,7 +157,7 @@ describe('start years', () => {
     expect(effectiveStartYear({ earliest: 2035, realistic: 2030 }, 0.5)).toBe(2035);
   });
 
-  // היתוך עם ציונים מלאים בראש הדירוג, בלי סף יישימות ובלי תקרה: נבנה ברגע שמותר.
+  // Fusion with full scores at the top of the ranking, with no feasibility threshold and no cap: built as soon as it is allowed.
   const best = { security: 10, affordability: 10, sustainability: 10, feasibility: 1 };
   const scores = (k: string) => (k === 'fusion' ? best : scoreFor(k));
   const fusionFirst = (feasibility: number) =>

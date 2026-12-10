@@ -7,10 +7,10 @@ import { ProjectsDataSchemaV1 } from '../schema/v1';
 import { backupRaw, markRepaired, repairList, repairObject } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
-/** רשימת המשימות של גאנט המעקב, והפעולות עליה. */
+/** The list of tracking Gantt tasks, and the actions on it. */
 interface ProjectsState {
   data: ProjectsData;
-  /** מוסיף פרויקט חדש, או מחליף את הפרויקט עם אותו id. */
+  /** Adds a new project, or replaces the project with the same id. */
   upsertProject: (p: Project) => void;
   deleteProject: (id: string) => void;
   setAsOf: (asOf: string) => void;
@@ -19,7 +19,7 @@ interface ProjectsState {
   reset: () => void;
 }
 
-/** חנות המשימות (נשמרת ב-localStorage, גרסה 3). */
+/** The tasks store (kept in localStorage, version 3). */
 export const useProjectsStore = create<ProjectsState>()(
   persist(
     (set) => ({
@@ -40,9 +40,9 @@ export const useProjectsStore = create<ProjectsState>()(
     {
       name: 'energy-dashboard/projects',
       storage: safeJSONStorage,
-      // גרסה 3: משימות אסטרטגיות לדוגמה עד 2050; מצב ישן יותר חוזר לרשימה החדשה.
-      // גרסה 4: מקורות חדשים; רשימה מגרסה 3 נשמרת, ומקבלת את משימות הדוגמה של מקורות שאין להם אף משימה.
-      // גרסה 5: יחידות SI (התקדמות כשבר, הספק ב-W); רשימה מגרסה 3–4 מומרת.
+      // Version 3: sample strategic tasks through 2050; an older state returns to the new list.
+      // Version 4: new sources; a version-3 list is kept, and sources that have no task get the sample tasks.
+      // Version 5: SI units (progress as a fraction, power in W); a version 3–4 list is converted.
       version: 5,
       migrate: (persisted, version) => {
         if (version >= 5) return persisted;

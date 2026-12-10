@@ -53,7 +53,7 @@ class Strict(BaseModel):
 GrowthRate = Annotated[float, Field(gt=-1, le=1)]
 
 
-# ---------- ביקוש ----------
+# ---------- demand ----------
 class NonElectric(Model):
     fuels: NonNeg
     gas: NonNeg
@@ -136,7 +136,7 @@ class DemandScenario(Model):
         return self
 
 
-# ---------- היצע ----------
+# ---------- supply ----------
 class Slope(Model):
     start: Year
     slope: NonNeg
@@ -271,7 +271,7 @@ class SystemOverrides(Model):
     fuelPricesEnd: dict[str, FiniteNonNeg] | None = None
 
 
-# ---------- מעקב ----------
+# ---------- tracking ----------
 class Milestone(Model):
     name: str
     date: IsoDate
@@ -312,7 +312,7 @@ class TrilemmaScore(Model):
     feasibility: Unit
 
 
-# ---------- קבצים שמורים ----------
+# ---------- saved files ----------
 class DemandFile(Model):
     schema_: Literal["energy-dashboard/v2"] = Field(alias="schema")
     kind: Literal["demand"]

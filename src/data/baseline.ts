@@ -1,4 +1,4 @@
-/** התרחישים המוכנים (ערכי דוגמה), כפי שהם נטענים מקובצי ה-JSON ונבדקים בטעינה. */
+/** The ready-made scenarios (sample values), as loaded from the JSON files and checked on load. */
 import {
   DemandFileSchema,
   DemandPresetSchema,
@@ -24,12 +24,12 @@ import supplyMediumDeclared from './scenarios/supply-medium-declared.json';
 import supplyMediumReference from './scenarios/supply-medium-reference.json';
 import supplyMediumTested from './scenarios/supply-medium-tested.json';
 
-/** סדר התרחישים בתפריט. */
+/** The order of the scenarios in the menu. */
 export const DEMAND_PRESETS: readonly DemandPreset[] = DemandPresetSchema.options;
-/** סדר מדיניות ההיצע בתפריט. */
+/** The order of the supply policies in the menu. */
 export const SUPPLY_PRESETS: readonly SupplyPreset[] = SupplyPresetSchema.options;
 
-/** ערכי דוגמה בלבד. צריך לאמת אותם מול מקורות רשמיים לפני שמסתמכים עליהם. */
+/** Sample values only. They must be verified against official sources before relying on them. */
 export const demandPresets: Record<DemandPreset, DemandScenario> = {
   low: DemandFileSchema.parse(demandLow).data,
   medium: DemandFileSchema.parse(demandMedium).data,
@@ -38,8 +38,8 @@ export const demandPresets: Record<DemandPreset, DemandScenario> = {
 
 const supply = (json: unknown) => SupplyFileSchema.parse(json).data;
 /**
- * תרחישי ההיצע: לכל תרחיש ביקוש, שלוש מדיניות שמותאמות לו כך שהביקוש מסופק בכל שנה.
- * נבנים מהתבניות ב-src/data/policies/ בעזרת `npm run fit:supply`.
+ * The supply scenarios: for each demand scenario, three policies fitted to it so that demand is met in every year.
+ * Built from the templates in src/data/policies/ with `npm run fit:supply`.
  */
 export const supplyPresets: Record<DemandPreset, Record<SupplyPreset, SupplyScenario>> = {
   low: { reference: supply(supplyLowReference), declared: supply(supplyLowDeclared), tested: supply(supplyLowTested) },
@@ -55,10 +55,10 @@ export const supplyPresets: Record<DemandPreset, Record<SupplyPreset, SupplyScen
   },
 };
 
-/** תרחישי ברירת המחדל, וגם הרשימה המלאה של המגזרים והמקורות (לעדכון תרחישים ישנים). */
+/** The default scenarios, and also the full list of sectors and sources (for updating old scenarios). */
 export const DEFAULT_DEMAND_PRESET: DemandPreset = 'medium';
 export const DEFAULT_SUPPLY_PRESET: SupplyPreset = 'declared';
 export const baselineDemand = demandPresets[DEFAULT_DEMAND_PRESET];
 export const baselineSupply = supplyPresets[DEFAULT_DEMAND_PRESET][DEFAULT_SUPPLY_PRESET];
-/** משימות הדוגמה של גאנט המעקב (בדויות). */
+/** The sample tasks of the tracking Gantt (fictional). */
 export const baselineProjects = ProjectsFileSchema.parse(projectsJson).data;

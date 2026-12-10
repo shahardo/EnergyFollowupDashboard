@@ -89,7 +89,7 @@ def _plan_presets() -> dict:
     for p in SUPPLY_PRESETS:
         r = raw[p]
         params = {**{k: v for k, v in r.items() if k != "solar"}}
-        # אותו סדר מפתחות כמו ב-Zod (סדר הסכמה), כדי שהקובץ שנכתב יהיה זהה.
+        # Same key order as in Zod (schema order), so the written file is identical.
         out[p] = {
             "solar": {"base": base, "slope": r["solar"]["slope"]},
             "solarRooftop": params["solarRooftop"],

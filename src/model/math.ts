@@ -1,28 +1,28 @@
-/** עזרי חישוב קטנים שמשותפים לכמה מודולים במודל. */
+/** Small calculation helpers shared by several modules in the model. */
 import { W_PER_GW, W_PER_MW } from './units';
 
-/** v בתוך הטווח lo..hi. */
+/** v within the range lo..hi. */
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 /**
- * המיקום היחסי (0..1) של x בין a ל-b, חסום בשני הקצוות.
- * בטווח מנוון (b ≤ a): 1 מ-b והלאה, 0 לפניו.
+ * The relative position (0..1) of x between a and b, clamped at both ends.
+ * For a degenerate range (b ≤ a): 1 from b on, 0 before it.
  */
 export function linearShare(x: number, a: number, b: number): number {
   if (b <= a) return x >= b ? 1 : 0;
   return clamp((x - a) / (b - a), 0, 1);
 }
 
-/** צעד העיגול של הספק: 0.01 GW (‎1e7 W). */
+/** The power rounding step: 0.01 GW (1e7 W). */
 export const POWER_STEP = 0.01 * W_PER_GW;
 
 /**
- * עיגול הספק (W) כלפי מעלה לצעד של 0.01 GW, עם סובלנות קטנה כדי ש-1.2300000001 GW לא יהפוך ל-1.24.
- * ההשלמה האוטומטית מעגלת כלפי מעלה כדי שהעיגול לא ישאיר פער קטן.
+ * Rounds power (W) up to a step of 0.01 GW, with a small tolerance so that 1.2300000001 GW does not become 1.24.
+ * The auto-fill rounds up so that the rounding does not leave a small gap.
  */
 export const roundUpPower = (w: number): number => Math.ceil(w / POWER_STEP - 1e-6) * POWER_STEP + 0; // + 0: never -0
 
-/** עיגול רגיל של הספק (W) לצעד של 0.01 GW. */
+/** Ordinary rounding of power (W) to a step of 0.01 GW. */
 export const roundPower = (w: number): number => Math.round(w / POWER_STEP) * POWER_STEP + 0; // + 0: never -0
 
 /** Below this power (W) the editing helpers round to 1 MW instead of 0.01 GW, so MW-scale sources keep their size. */
@@ -87,7 +87,7 @@ export function sumByYear<P extends { year: number }, T>(
   return out;
 }
 
-/** עיגול רגיל ל-0.01. */
+/** Ordinary rounding to 0.01. */
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 /**

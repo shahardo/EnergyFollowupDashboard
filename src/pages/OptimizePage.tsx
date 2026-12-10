@@ -47,13 +47,13 @@ import { fmt, fmtPct } from '../utils/format';
 /** The scenario's own generation line on the generation chart (gray, next to the blue demand line). */
 const SCENARIO_LINE_COLOR = NEUTRAL_GRAY;
 
-/** כל כמה זמן בודקים הרצה שעוד לא הסתיימה (מילישניות). */
+/** How often a run that has not ended is checked (milliseconds). */
 const POLL_MS = 3000;
 /** How often a submission that waits for its run looks for the run in the list (so it shows within a second). */
 const WATCH_MS = 1000;
 /**
- * טאב האופטימיזציה: שולח את הביקוש וההיצע הפעילים להרצת OSeMOSYS בשרת, עוקב אחרי ההרצה, ומציג את התוצאה
- * (הספק וייצור לפי מקור, עלות, פליטות) מול התרחיש הפעיל. מוצג רק כשהשרת זמין.
+ * The optimisation tab: sends the active demand and supply to an OSeMOSYS run on the server, follows the run, and shows the result
+ * (power and generation by source, cost, emissions) against the active scenario. Shown only when the server is available.
  */
 export function OptimizePage() {
   const demand = useDemandStore((s) => s.scenario);
@@ -120,7 +120,7 @@ export function OptimizePage() {
     [display, show],
   );
 
-  // בטעינה: ההרצות הקודמות, והאחרונה שבהן מוצגת.
+  // On load: the previous runs, and the latest of them is shown.
   useEffect(() => {
     api
       .listRuns()
@@ -131,7 +131,7 @@ export function OptimizePage() {
       .catch(() => undefined);
   }, [openRun]);
 
-  // מעקב אחרי הרצה שעוד לא הסתיימה (בקשה אחת בכל פעם, מבוטלת כשההרצה מתחלפת או כשהדף נסגר).
+  // Following a run that has not ended (one request at a time, cancelled when the run changes or the page closes).
   const polling = useRunPolling(
     run?.id ?? null,
     active(run),
@@ -158,8 +158,8 @@ export function OptimizePage() {
     setBusy(true);
     setResult(null);
     setLogOpen(true);
-    // שרת שמחכה עד סוף ההרצה (RUN_IN_REQUEST, Cloud Run) עונה רק בסופה: בינתיים מציגים את ההרצה הפעילה מהרשימה,
-    // כך שהמצב, הלוג והביטול עובדים גם אז
+    // A server that waits until the run ends (RUN_IN_REQUEST, Cloud Run) answers only at the end: meanwhile the active run is shown from the list,
+    // so the status, log and cancel work then too
     const ctrl = new AbortController();
     submitCtrl.current = ctrl;
     let looking = false; // a slow list request makes the next tick skip
@@ -227,11 +227,11 @@ export function OptimizePage() {
     energyInfo,
   } = useOsemosysSeries(result);
 
-  /** טבלת CSV של הסדרות: שורה לכל שנה, עמודה לכל מקור. */
+  /** A CSV table of the series: a row per year, a column per source. */
   const tableCsv = (rows: { name: string; values: number[] }[]) =>
     toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i])])]);
 
-  // ── המדדים ──
+  // ── The metrics ──
   const shownYears = kpiYears(targetYear, demand.horizonYear, years);
   /** The model's last year (a result with no years shows no cost cards). */
   const lastYear = result?.years.at(-1);

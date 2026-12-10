@@ -11,13 +11,13 @@ import type { TrilemmaScoreV1 } from '../schema/v1';
 import { backupRaw, markRepaired } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
-/** שנות ההשבתה המוקדמת שאפשר לבחור. */
+/** The early-retirement years that can be chosen. */
 export const RETIRE_YEARS = [2030, 2035, 2040, 2045, 2050] as const;
 
-/** ברירות המחדל של הפרמטרים (מלבד המשקלות). */
+/** The default parameters (except the weights). */
 const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
 
-/** הפרמטרים של כלי התעדוף. */
+/** The priority tool's parameters. */
 type PriorityOptions = typeof PRIORITY_DEFAULTS;
 
 /**
@@ -26,7 +26,7 @@ type PriorityOptions = typeof PRIORITY_DEFAULTS;
  */
 interface PriorityState extends PriorityOptions {
   weights: PriorityWeights;
-  /** ציונים שנערכו, לפי מפתח ערוץ. ערוץ שלא נערך מקבל את ערכי הדוגמה (scoreFor). */
+  /** Edited scores, by channel key. A channel that was not edited gets the sample values (scoreFor). */
   scores: Record<string, TrilemmaScore>;
   setWeight: (axis: PriorityAxis, v: number) => void;
   setWeights: (w: PriorityWeights) => void;
@@ -116,7 +116,7 @@ export function mergePriority<T extends PriorityOptions & { weights: PriorityWei
   return { ...current, ...out };
 }
 
-/** חנות כלי התעדוף (נשמרת ב-localStorage; מצב לא תקין מוחלף בברירות המחדל, שדה אחר שדה). */
+/** The priority tool's store (kept in localStorage; an invalid state is replaced by the defaults, field by field). */
 export const usePriorityStore = create<PriorityState>()(
   persist(
     (set) => ({
@@ -133,7 +133,7 @@ export const usePriorityStore = create<PriorityState>()(
     {
       name: 'energy-dashboard/priority',
       storage: safeJSONStorage,
-      // גרסה 2: יחידות SI (יישימות כשבר, תקרות ב-W). מצב מגרסה 1 מומר.
+      // Version 2: SI units (feasibility as a fraction, caps in W). A state from version 1 is converted.
       version: 2,
       migrate: (persisted, version) => (version >= 2 ? persisted : migratePriorityV1(persisted)),
       partialize: (st) => ({
@@ -148,13 +148,13 @@ export const usePriorityStore = create<PriorityState>()(
   ),
 );
 
-/** פונקציית הציון של ערוץ: הציון שנערך, או ערכי הדוגמה. */
+/** A channel's score function: the edited score, or the sample values. */
 const scoreFrom =
   (scores: Record<string, TrilemmaScore>) =>
   (key: string): TrilemmaScore =>
     scores[key] ?? scoreFor(key);
 
-/** פונקציית הציון לפי הציונים שבחנות (יציבה כל עוד הציונים לא השתנו). */
+/** The score function over the scores in the store (stable as long as the scores do not change). */
 export function useScoreOf(): (key: string) => TrilemmaScore {
   const scores = usePriorityStore((s) => s.scores);
   return useMemo(() => scoreFrom(scores), [scores]);

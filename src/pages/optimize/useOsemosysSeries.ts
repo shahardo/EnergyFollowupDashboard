@@ -36,7 +36,7 @@ export function useOsemosysSeries(result: RunResult | null) {
   const { totals, years: demandYears } = useSeries();
   const nonElectric = useNonElectric();
   const t = he.optimize;
-  // ── הגרפים: שנות הדשבורד בלבד, מקורות לפי סדר התרחיש, ומולם התרחיש הפעיל ──
+  // ── The charts: dashboard years only, sources in the scenario's order, and the active scenario against them ──
   const years = useMemo(
     () => (result ? result.years.filter((y) => y >= demand.baseYear && y <= demand.horizonYear) : []),
     [result, demand.baseYear, demand.horizonYear],
@@ -82,7 +82,7 @@ export function useOsemosysSeries(result: RunResult | null) {
       }),
     [years, demandYears, totals],
   );
-  // תמהיל הנשאים שהמודל בחר (אנרגיה סופית), ומולו האנרגיה הסופית של הדשבורד
+  // The carrier mix the model chose (final energy), against the dashboard's final energy
   const endUseGroups = useMemo((): SeriesGroup[] => {
     if (!result?.endUse) return [];
     // Each carrier's items are the main sectors (a split heat sector folds into its parent), as in the demand chart.
