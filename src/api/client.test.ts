@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, isAbortError } from './client';
+import { api, ApiError, checkApiBase, isAbortError, requestHeaders, setApiToken } from './client';
 
 /** A fetch that never answers until its signal aborts (then it rejects like a real one). */
 function hangingFetch() {
@@ -83,5 +83,48 @@ describe('client error bodies', () => {
     expect(describeError(new ApiError(401, 'x'))).toBe(he.server.tokenNeeded);
     expect(describeError(new ApiError(404, 'run not found'))).toBe('run not found');
     expect(describeError(new Error('boom'))).toBe('boom');
+  });
+});
+
+describe('the run token', () => {
+  afterEach(() => setApiToken(null));
+
+  it('goes only with writes', () => {
+    expect(requestHeaders('GET', false, 'secret')).toEqual({});
+    expect(requestHeaders('get', false, 'secret')).toEqual({});
+    expect(requestHeaders('POST', true, 'secret')).toEqual({ 'Content-Type': 'application/json', 'X-Run-Token': 'secret' });
+    expect(requestHeaders('DELETE', false, 'secret')).toEqual({ 'X-Run-Token': 'secret' });
+    expect(requestHeaders('POST', true, null)).toEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('a real read does not carry it and a real write does', async () => {
+    setApiToken('secret');
+    const seen: Record<string, string>[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      seen.push(init?.headers as Record<string, string>);
+      return new Response(JSON.stringify([]), { status: 200 });
+    }));
+    await api.listRuns();
+    await api.cancelRun('r1');
+    expect(seen[0]['X-Run-Token']).toBeUndefined();
+    expect(seen[1]['X-Run-Token']).toBe('secret');
+  });
+});
+
+describe('checkApiBase', () => {
+  it('accepts no address (same origin), HTTPS, and a local server over HTTP', () => {
+    expect(checkApiBase(undefined)).toBe('');
+    expect(checkApiBase('')).toBe('');
+    expect(checkApiBase('https://api.example.org/')).toBe('https://api.example.org');
+    expect(checkApiBase('http://localhost:8000')).toBe('http://localhost:8000');
+    expect(checkApiBase('http://127.0.0.1:8000/')).toBe('http://127.0.0.1:8000');
+  });
+
+  it('refuses plain HTTP to another host, other schemes and nonsense', () => {
+    expect(checkApiBase('http://api.example.org')).toBeNull();
+    expect(checkApiBase('http://localhost.evil.example')).toBeNull();
+    expect(checkApiBase('ftp://example.org')).toBeNull();
+    expect(checkApiBase('javascript:alert(1)')).toBeNull();
+    expect(checkApiBase('not a url')).toBeNull();
   });
 });

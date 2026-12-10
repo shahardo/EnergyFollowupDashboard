@@ -17,8 +17,40 @@ import {
   type RunMode,
 } from './schemas';
 
-/** הכתובת של השרת (ריקה = אותו מקור). */
-export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+/**
+ * Checks the build-time server address: empty means the same origin; otherwise it must be HTTPS (the run token and the
+ * scenarios travel to it), except for a local server (`localhost`, `127.0.0.1`, `[::1]`). Returns the address without a
+ * trailing slash, or `null` when it is not acceptable (the app then runs without a server, never on a plain-HTTP one).
+ */
+export function checkApiBase(raw: string | undefined): string | null {
+  const value = (raw ?? '').trim().replace(/\/$/, '');
+  if (!value) return '';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol === 'https:' || (url.protocol === 'http:' && local)) return value;
+  return null;
+}
+
+const checkedBase = checkApiBase(import.meta.env.VITE_API_URL as string | undefined);
+/** The server's address (empty = the same origin); `API_DISABLED` when the configured address was refused. */
+const API_BASE = checkedBase ?? '';
+const API_DISABLED = checkedBase === null;
+
+/** The HTTP methods that only read: they go without the run token (the server leaves reads open). */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The headers a request carries: JSON when it has a body, and the run token only on a write. */
+export function requestHeaders(method: string, hasBody: boolean, runToken: string | null): Record<string, string> {
+  return {
+    ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+    ...(runToken && !READ_METHODS.has(method.toUpperCase()) ? { 'X-Run-Token': runToken } : {}),
+  };
+}
 
 export type {
   AutoAdjustResult,
@@ -119,11 +151,7 @@ async function call<T = unknown>(
     const res = await fetch(`${API_BASE}${path}`, {
       ...init,
       signal: ctrl.signal,
-      headers: {
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { 'X-Run-Token': token } : {}),
-        ...init.headers,
-      },
+      headers: { ...requestHeaders(init.method ?? 'GET', !!init.body, token), ...init.headers },
     });
     const text = await res.text();
     const body = parseBody(text);
@@ -154,6 +182,7 @@ export const api = {
    * (ApiError מהסכמה) היא "לא השרת שלנו".
    */
   health: async (): Promise<Health | null> => {
+    if (API_DISABLED) return null;
     for (let attempt = 0; attempt < HEALTH_ATTEMPTS; attempt++) {
       try {
         return await call('/api/health', HealthSchema, {}, HEALTH_TIMEOUT_MS);

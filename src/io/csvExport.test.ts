@@ -5,7 +5,7 @@ import { applyMeasures } from '../model/measures';
 import { computeGap } from '../model/gap';
 import { computeSupply } from '../model/supply';
 import { yearRange } from '../model/years';
-import { BOM, demandCsv, projectsCsv, supplyCsv, toCsv } from './csvExport';
+import { BOM, demandCsv, parseCsv, projectsCsv, supplyCsv, toCsv, unprotectCell } from './csvExport';
 
 describe('csv', () => {
   it('quotes cells with commas and quotes, and rounds numbers', () => {
@@ -44,5 +44,21 @@ describe('csv', () => {
     const rows = projectsCsv(baselineProjects.projects, baselineProjects.asOf, (k) => k).split('\r\n');
     expect(rows[0].startsWith(BOM + 'משימה,מקור אנרגיה')).toBe(true);
     expect(rows).toHaveLength(baselineProjects.projects.length + 2);
+  });
+});
+
+describe('unprotectCell', () => {
+  it('undoes the formula-protection apostrophe for display, only where it was added', () => {
+    expect(unprotectCell("'=SUM(A1)")).toBe('=SUM(A1)');
+    expect(unprotectCell("'+1")).toBe('+1');
+    expect(unprotectCell("'@x")).toBe('@x');
+    expect(unprotectCell("'quoted")).toBe("'quoted");
+    expect(unprotectCell('plain')).toBe('plain');
+  });
+
+  it('a protected cell round-trips through the CSV text to what the user typed', () => {
+    const csv = toCsv([['name'], ['=cmd|calc'], ['it\'s']]);
+    expect(csv).toContain("'=cmd|calc"); // the file keeps the protection
+    expect(parseCsv(csv).map((r) => r.map(unprotectCell))).toEqual([['name'], ['=cmd|calc'], ["it's"]]);
   });
 });

@@ -6,6 +6,7 @@ import { describeError } from '../../api/errorText';
 import { he } from '../../i18n/he';
 import { parseCsv, toCsv } from '../../io/csvExport';
 import { downloadBlob, downloadText } from '../../io/download';
+import { assertFileSize, FileTooLargeError } from '../../io/fileLimits';
 import { useExportDialog } from '../../io/exportDialog';
 import { runsTable, parseRunNames } from '../../io/runsTable';
 import { isAbort, isEmbedded, pickFileWithInput } from '../../io/scenarioFiles';
@@ -156,11 +157,14 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
   const loadFile = async (kind: 'csv' | 'xlsx') => {
     try {
       const file = await pickFileWithInput(kind === 'csv' ? '.csv,text/csv' : `.xlsx,${XLSX_MIME}`);
+      assertFileSize(file.size);
       if (kind === 'csv') return stage(parseRunNames(parseCsv(await file.text())));
       const sheets = await readSheets(await file.arrayBuffer());
       stage(sheets.map(parseRunNames).find((m) => m !== null) ?? null);
     } catch (e) {
-      if (!isAbort(e)) notifications.show({ color: 'red', message: t.files.error });
+      if (!isAbort(e)) {
+        notifications.show({ color: 'red', message: e instanceof FileTooLargeError ? e.message : t.files.error });
+      }
     }
   };
 

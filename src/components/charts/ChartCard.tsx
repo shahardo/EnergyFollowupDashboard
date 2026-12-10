@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { he } from '../../i18n/he';
 import { downloadImage, downloadText } from '../../io/download';
-import { parseCsv } from '../../io/csvExport';
+import { parseCsv, unprotectCell } from '../../io/csvExport';
 import { safeFileStem } from '../../io/scenarioFiles';
 import classes from './ChartCard.module.css';
 
@@ -96,7 +96,7 @@ export function ChartCard({
             variant="default"
             onClick={() =>
               run(() => {
-                setTableRows(parseCsv(csv()));
+                setTableRows(parseCsv(csv()).map((row) => row.map(unprotectCell)));
                 return undefined;
               })
             }

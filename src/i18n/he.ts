@@ -555,6 +555,7 @@ export const he = {
     writeFailed: 'לא ניתן לשמור בדפדפן (האחסון מלא או חסום): השינויים ייאבדו בסגירת הדף. כדאי לשמור קובץ דרך ⚙.',
   },
   files: {
+    tooLarge: (mb: number) => `הקובץ גדול מדי (יותר מ-${mb} MB).`,
     /** Opening a file over data that was edited since it was last loaded or saved. */
     replaceTitle: 'החלפת נתונים שנערכו',
     replaceConfirm: 'פתיחה והחלפה',
@@ -588,6 +589,7 @@ export const he = {
     nothing: 'לא נמצאו בקובץ נתוני ביקוש שמתאימים למגזרים של הדשבורד.',
     noSheet: 'לא נמצא בקובץ גיליון עם העמודות Year, Value ו-Fuel.',
     unreadable: (reason: string) => `לא ניתן לקרוא את הקובץ: ${reason}`,
+    invalid: (reason: string) => `הנתונים בקובץ אינם מתאימים לתרחיש: ${reason}`,
     error: 'ייבוא הביקוש נכשל',
     exportError: 'ייצוא הביקוש נכשל',
     /** The growth slider of a sector on yearly data is an adjustment on top of the file's values. */

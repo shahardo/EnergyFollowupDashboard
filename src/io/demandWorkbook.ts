@@ -10,7 +10,7 @@ import { projectNonElectric } from '../model/carriers';
 import { projectDemand, sectorTotalEnergy, seriesAt, subSectorEnergy, type SeriesCarrier } from '../model/demand';
 import { J_PER_PJ, J_PER_TOE, J_PER_TWH } from '../model/units';
 import { yearRange } from '../model/years';
-import type { DemandScenario, DemandSeriesPoint, SectorDemand, SubSector } from '../schema';
+import { DemandScenarioSchema, type DemandScenario, type DemandSeriesPoint, type SectorDemand, type SubSector } from '../schema';
 
 /** One row of the workbook (the English label columns, the year and the value in `units`). */
 export interface DemandRow {
@@ -280,6 +280,24 @@ export function applyDemandRows(
       years: Number.isFinite(minYear) ? [minYear, maxYear] : null,
     },
   };
+}
+
+/** The longest scenario name an imported workbook may give (the file's name, cut). */
+export const IMPORTED_NAME_MAX = 100;
+
+/**
+ * An imported scenario ready for the store: named after the file (cut to `IMPORTED_NAME_MAX`, the scenario's own name
+ * when the file has none) and checked against the same schema as a scenario file. Throws `Error` with the first
+ * problem's path and message, so a bad workbook never reaches the store.
+ */
+export function finishImport(scenario: DemandScenario, fileName: string): DemandScenario {
+  const name = fileName.replace(/\.xlsx$/i, '').trim().slice(0, IMPORTED_NAME_MAX) || scenario.name;
+  const parsed = DemandScenarioSchema.safeParse({ ...scenario, name });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`${issue.path.join('.') || '(root)'}: ${issue.message}`);
+  }
+  return parsed.data;
 }
 
 /** The workbook labels a dashboard sector or sub-sector is written under: English and Hebrew. */

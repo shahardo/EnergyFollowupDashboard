@@ -50,6 +50,7 @@ export function ServerCard({
       {health?.tokenRequired && (
         <PasswordInput
           size="xs"
+          autoComplete="off"
           placeholder={t.token}
           aria-label={t.token}
           title={t.tokenHint}

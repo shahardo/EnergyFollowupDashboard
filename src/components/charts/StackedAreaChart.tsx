@@ -319,10 +319,10 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
               const weight = i.seriesIndex === hoveredRef.current ? 700 : 400;
               return (
                 `<div ${TT_ATTR}="${i.seriesIndex}" style="font-weight:${weight}">` +
-                `${i.marker} ${escapeHtml(i.seriesName)}: <b>${fmt(i.value as number)}</b> ${unit}</div>`
+                `${i.marker} ${escapeHtml(i.seriesName)}: <b>${fmt(i.value as number)}</b> ${escapeHtml(unit)}</div>`
               );
             });
-          return [`<div><b>${items[0]?.axisValueLabel ?? ''}</b></div>`, ...rows].join('');
+          return [`<div><b>${escapeHtml(items[0]?.axisValueLabel ?? '')}</b></div>`, ...rows].join('');
         },
       },
       legend,

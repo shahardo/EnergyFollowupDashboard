@@ -20,6 +20,12 @@ const cell = (v: string | number) => {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
+/**
+ * The cell as a person should read it: undoes the leading ' that `toCsv` adds so Excel won't run text as a formula
+ * (only before the characters it is added for). For on-screen tables; the CSV file itself keeps the apostrophe.
+ */
+export const unprotectCell = (v: string): string => v.replace(/^'(?=[=+\-@\t\r])/, '');
+
 /** Table → CSV text with a BOM and CRLF rows (so Excel opens it correctly). */
 export function toCsv(rows: (string | number)[][]): string {
   return BOM + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';

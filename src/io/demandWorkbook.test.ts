@@ -11,6 +11,8 @@ import {
   MissingColumnsError,
   applyDemandRows,
   demandRows,
+  finishImport,
+  IMPORTED_NAME_MAX,
   parseDemandSheet,
   targetOf,
   type DemandRow,
@@ -191,5 +193,19 @@ describe('parseDemandSheet leaves out unusable rows', () => {
 
   it('a sheet without the key columns is a MissingColumnsError', () => {
     expect(() => parseDemandSheet([['a', 'b']])).toThrow(MissingColumnsError);
+  });
+});
+
+describe('finishImport', () => {
+  it('names the scenario after the file (without .xlsx) and cuts a long name', () => {
+    expect(finishImport(demandPresets.medium, 'my demand.xlsx').name).toBe('my demand');
+    expect(finishImport(demandPresets.medium, `${'n'.repeat(500)}.xlsx`).name).toHaveLength(IMPORTED_NAME_MAX);
+    expect(finishImport(demandPresets.medium, '.xlsx').name).toBe(demandPresets.medium.name); // nothing left of the name
+  });
+
+  it('refuses a scenario that does not pass the schema, naming the field', () => {
+    const bad = structuredClone(demandPresets.medium);
+    bad.sectors[0].loadFactor = 7;
+    expect(() => finishImport(bad, 'x.xlsx')).toThrow(/loadFactor/);
   });
 });

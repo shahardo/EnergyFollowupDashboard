@@ -10,6 +10,7 @@ import {
   type SupplyScenario,
 } from '../schema';
 import { DemandFileSchemaV1, ProjectsFileSchemaV1, SCHEMA_VERSION_V1, SupplyFileSchemaV1 } from '../schema/v1';
+import { assertFileSize } from './fileLimits';
 import { migrateDemandV1, migrateProjectsV1, migrateSupplyV1 } from './migrateV1';
 
 type Handle = FileSystemFileHandle | null;
@@ -25,9 +26,23 @@ export const clearHandle = (kind: ScenarioKind) => {
 /** ביטול של המשתמש בבוחר קבצים (לא שגיאה שצריך להציג). */
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
-/** שם קובץ בלי התווים שאסורים במערכות קבצים; fallback כשלא נשאר כלום. */
-export const safeFileStem = (name: string, fallback = 'export') =>
-  name.replace(/[\\/:*?"<>|]+/g, '-').trim() || fallback;
+/** The longest file name stem written (the rest is cut). */
+const FILE_STEM_MAX = 100;
+/** Names Windows reserves (with or without an extension): such a stem gets an underscore in front. */
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
+/**
+ * A file name without what file systems refuse: path and wildcard characters, control characters, trailing dots and
+ * spaces; at most `FILE_STEM_MAX` characters; a Windows device name (`CON`, `NUL`, ...) gets a `_` prefix.
+ * `fallback` when nothing is left.
+ */
+export function safeFileStem(name: string, fallback = 'export'): string {
+  // eslint-disable-next-line no-control-regex
+  let stem = name.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[\\/:*?"<>|]+/g, '-');
+  stem = stem.trim().slice(0, FILE_STEM_MAX).replace(/[. ]+$/, '').trim();
+  if (!stem) return fallback;
+  return WINDOWS_RESERVED.test(stem.split('.')[0]) ? `_${stem}` : stem;
+}
 
 /**
  * בתוך iframe (למשל כ-Artifact ב-claude.ai) הדפדפן חוסם הורדות ואת File System Access API.
@@ -118,6 +133,7 @@ function describe(error: import('zod').ZodError): string {
 
 /** rememberHandle = false כשטוענים קובץ להשוואה, כדי ש"שמור" ימשיך לשמור לקובץ של התרחיש הפעיל. */
 export async function readScenarioFile(file: File | FileWithHandle, rememberHandle = true): Promise<ParsedFile> {
+  assertFileSize(file.size);
   const parsed = parseScenarioText(await file.text());
   if (rememberHandle) handles[parsed.kind] = (file as FileWithHandle).handle ?? null;
   return parsed;

@@ -36,7 +36,7 @@ export function buildTooltip(c: GanttCtx) {
       return [
         `<b>${escapeHtml(p.name)}</b>`,
         p.owner ? `${src} · ${escapeHtml(p.owner)}` : src,
-        `${t.planned}: ${p.plannedStart} – ${p.plannedEnd}`,
+        `${t.planned}: ${escapeHtml(p.plannedStart)} – ${escapeHtml(p.plannedEnd)}`,
         `${t.progress}: ${Math.round(toPct(p.progress))}% (${t.expected} ${toPct(exp).toFixed(0)}%)`,
         `${t.projectedEnd}: ${proj}`,
         `<span style="color:${statusColors[status]}">● ${t.statuses[status]}</span>`,

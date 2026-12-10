@@ -12,11 +12,12 @@ import { fileOpen } from 'browser-fs-access';
 import { baselineDemand } from '../data/baseline';
 import { catalog } from '../data/catalog';
 import { toCsv } from './csvExport';
-import { DEMAND_COLUMNS, applyDemandRows, demandRows } from './demandWorkbook';
+import { DEMAND_COLUMNS, applyDemandRows, demandRows, finishImport } from './demandWorkbook';
 import { downloadBlob } from './download';
 import { XLSX_MIME } from './xlsx';
 import { useExportDialog } from './exportDialog';
 import { askReplace } from './replaceConfirm';
+import { assertFileSize } from './fileLimits';
 import { forgetActive, markActiveSaved, targetSlot, wouldReplaceEdits } from './slots';
 import {
   clearHandle,
@@ -129,6 +130,7 @@ export function useScenarioActions() {
           ? await pickFileWithInput(`.xlsx,${XLSX_MIME}`)
           : await fileOpen({ extensions: ['.xlsx'], mimeTypes: [XLSX_MIME], description: t.description }));
       const { readDemandWorkbook, NoDemandSheetError } = await import('./demandWorkbookFile');
+      assertFileSize(file.size);
       let parsed;
       try {
         parsed = await readDemandWorkbook(await file.arrayBuffer());
@@ -141,9 +143,15 @@ export function useScenarioActions() {
       const store = useDemandStore.getState();
       const { scenario, report } = applyDemandRows(store.scenario, rows, subLabels, catalogSubKeys);
       if (!report.matched.length) throw new ScenarioFileError(t.nothing);
-      const name = file.name.replace(/\.xlsx$/i, '');
+      let imported;
+      try {
+        imported = finishImport(scenario, file.name);
+      } catch (e) {
+        throw new ScenarioFileError(t.invalid(e instanceof Error ? e.message : String(e)));
+      }
+      const name = imported.name;
       clearHandle('demand');
-      store.setScenario({ ...scenario, name });
+      store.setScenario(imported);
       const labelOf = new Map(scenario.sectors.map((s) => [s.key, s.label]));
       notifications.show({
         color: 'teal',
