@@ -139,7 +139,7 @@ export function CenteredSlider({
           </div>
         )}
         {gear && detail !== 'low' && (
-          <Collapse in={gear.open} transitionDuration={COLLAPSE_MS} className={classes.details}>
+          <Collapse expanded={gear.open} transitionDuration={COLLAPSE_MS} className={classes.details}>
             <div className={`${classes.panel} ${classes.joined}`}>{children}</div>
           </Collapse>
         )}

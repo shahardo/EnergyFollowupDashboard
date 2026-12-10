@@ -125,7 +125,7 @@ export function AutoFillPanel() {
           </Text>
         </div>
       </Group>
-      <Collapse in={open}>
+      <Collapse expanded={open}>
         <Stack gap="xs" mt="xs">
           <Group gap={6}>
             <Button size="xs" onClick={run}>

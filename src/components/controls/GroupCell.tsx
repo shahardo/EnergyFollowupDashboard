@@ -36,7 +36,7 @@ export function GroupCell({
     <div>
       <HalfRow>{head}</HalfRow>
       {children ? (
-        <Collapse in={opened}>
+        <Collapse expanded={opened}>
           <div className={classes.children}>
             <SimpleGrid cols={columns === 2 ? { base: 1, sm: 2 } : 1} spacing="lg" verticalSpacing={0}>
               {children}

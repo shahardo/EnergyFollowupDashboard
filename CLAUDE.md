@@ -25,7 +25,7 @@ is actually organised.
 | `npm install` | Install dependencies (Node 22) |
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`) |
-| `npm run coverage` / `npm run coverage:py` | The same tests with a coverage summary (`@vitest/coverage-v8`, `pytest-cov`; `coverage/` is gitignored and not linted). A report only, no threshold; CI prints both summaries in its log. Baseline (WP-27): TS statements 41%, branches 86%, functions 66% (the components have no DOM tests; `src/model` is far higher) |
+| `npm run coverage` / `npm run coverage:py` | The same tests with a coverage summary (`@vitest/coverage-v8`, `pytest-cov`; `coverage/` is gitignored and not linted). A report only, no threshold; CI prints both summaries in its log. Baseline (vitest 5, all of `src/` counted): TS statements 45%, branches 42%, functions 37% (the components have no DOM tests; `src/model` is far higher; the figures before the vitest 5 bump, 41% / 86% / 66%, counted differently) |
 | `npm run lint` | ESLint |
 | `npm run build` | Typecheck (`tsc -b`) and production build to `dist/` |
 | `npm run typecheck` | Typecheck only (`tsc -b --noEmit`; covers `src/`, `scripts/` and `vite.config.ts`) |
@@ -53,9 +53,9 @@ and should be set as the default in the repo settings.
 
 ## Stack
 
-React 18 + TypeScript + Vite · Mantine 7 (UI, RTL via `DirectionProvider`) · ECharts 5
-(`echarts-for-react`, tree-shaken through `echarts/core`) · Zustand 5 with `persist` · Zod 3 ·
-`browser-fs-access` · React Router 6 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest · `@types/node` (a direct devDependency, for the tests' `node:fs`: as an optional peer of vite / vitest it is not installed everywhere, which broke `tsc -b` on Windows).
+React 19 + TypeScript 6 + Vite 8 (rolldown) · Mantine 9 (UI, RTL via `DirectionProvider`) · ECharts 6
+(`echarts-for-react`, tree-shaken through `echarts/core`) · Zustand 5 with `persist` · Zod 4 ·
+`browser-fs-access` · React Router 7 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest 5 · ESLint 10 · `@types/node` (a direct devDependency, for the tests' `node:fs`: as an optional peer of vite / vitest it is not installed everywhere, which broke `tsc -b` on Windows).
 Backend: Python 3.12 · FastAPI + uvicorn · Pydantic 2 · tz-osemosys 0.4.1 (linopy) + HiGHS (`highspy`) ·
 google-cloud-storage (state mirror) · pytest + ruff. Docker (one image: Node build stage → Python runtime, port `$PORT`, default 7860) on Google Cloud Run.
 
@@ -938,8 +938,10 @@ price without the "change" link. Phase 3 (post-run "not chosen" list, run-list l
 - Phase 4: hourly profile, sensitivity analysis.
 - Playwright e2e tests (the save → open → same results flow was verified manually).
 - Left over from the audit remediation (5 critical, 15 major, about 90 minor findings, all 28 work packages done, see
-  [`docs/AUDIT-REMEDIATION-PLAN.md`](docs/AUDIT-REMEDIATION-PLAN.md) and its tracker for the exceptions): the dependency advisories that
-  need a major version (vitest 4+, zod 4, echarts 6, react-router 7), and a coverage floor (the baseline is in the commands table).
+  [`docs/AUDIT-REMEDIATION-PLAN.md`](docs/AUDIT-REMEDIATION-PLAN.md) and its tracker for the exceptions): a coverage floor (the baseline
+  is in the commands table), and the `npm audit` findings that remain, which all come in through `exceljs` (glob, unzipper, uuid; the fix
+  is an older ExcelJS) and are only reachable when a demand workbook is opened. Every other dependency is on its latest major except
+  TypeScript, held at 6.0 because typescript-eslint allows `<6.1` (`.github/dependabot.yml` ignores 6.1+ until it supports 7).
   The `audit-project` skill (`.claude/skills/audit-project/`) re-runs the read-only audit.
 
 Known quirk: in this container's headless Chromium, a Hebrew download filename falls back to
