@@ -19,7 +19,7 @@ const KindSchema = z.object({
   gas: EndUseSpecSchema,
 });
 /** The sector kinds' end-use data from energySystem.json, checked when the app loads (the file also holds `$comment` strings). */
-const kinds = z.record(KindSchema).parse(Object.fromEntries(Object.entries(energySystem.endUse).filter(([, v]) => typeof v === 'object')));
+const kinds = z.record(z.string(), KindSchema).parse(Object.fromEntries(Object.entries(energySystem.endUse).filter(([, v]) => typeof v === 'object')));
 
 /**
  * The end-use defaults of a sector's kind, or undefined for a sector the catalogue doesn't know or whose kind has no

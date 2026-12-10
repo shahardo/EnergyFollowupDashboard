@@ -1,5 +1,5 @@
 /** The Zod schemas as JSON Schema, for comparison with the server's Pydantic models. Not used in the UI. */
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { z } from 'zod';
 import {
   DemandScenarioSchema,
   ProjectsDataSchema,
@@ -11,11 +11,26 @@ import {
 /** The file's location. */
 export const SCHEMA_EXPORT_PATH = 'backend/tests/zod-schema.json';
 
+/** Zod 4 gives every `.int()` the safe-integer range as bounds; Pydantic has no such bound, so they are left out. */
+const dropSafeIntBounds = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(dropSafeIntBounds);
+  if (typeof node !== 'object' || node === null) return node;
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([k, v]) => !((k === 'minimum' && v === Number.MIN_SAFE_INTEGER) || (k === 'maximum' && v === Number.MAX_SAFE_INTEGER)))
+      .map(([k, v]) => [k, dropSafeIntBounds(v)]),
+  );
+};
+
+/** Zod's JSON Schema output for one schema: draft-07, every object spelled out in place (no `$ref`). */
+const toJson = (schema: z.ZodType) =>
+  dropSafeIntBounds(z.toJSONSchema(schema, { target: 'draft-7', io: 'input', reused: 'inline', unrepresentable: 'any' }));
+
 /** The main schemas, without $ref (every object is spelled out in place). */
 export const schemaExport = () => ({
-  DemandScenario: zodToJsonSchema(DemandScenarioSchema, { $refStrategy: 'none' }),
-  SupplyScenario: zodToJsonSchema(SupplyScenarioSchema, { $refStrategy: 'none' }),
-  ProjectsData: zodToJsonSchema(ProjectsDataSchema, { $refStrategy: 'none' }),
-  SystemOverrides: zodToJsonSchema(SystemOverridesSchema, { $refStrategy: 'none' }),
-  TrilemmaScore: zodToJsonSchema(TrilemmaScoreSchema, { $refStrategy: 'none' }),
+  DemandScenario: toJson(DemandScenarioSchema),
+  SupplyScenario: toJson(SupplyScenarioSchema),
+  ProjectsData: toJson(ProjectsDataSchema),
+  SystemOverrides: toJson(SystemOverridesSchema),
+  TrilemmaScore: toJson(TrilemmaScoreSchema),
 });

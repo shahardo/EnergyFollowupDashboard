@@ -106,7 +106,7 @@ export interface CallOptions {
 export const isAbortError = (e: unknown): boolean => e instanceof DOMException && e.name === 'AbortError';
 
 /** A Zod schema of an answer, with its inferred type (the schemas of `./schemas`). */
-type Schema<T> = z.ZodType<T, z.ZodTypeDef, unknown>;
+type Schema<T> = z.ZodType<T, unknown>;
 
 /** The first problem of a failed parse, as `path: message` (what the user and the logs need to find the bad field). */
 function describeIssue(error: z.ZodError): string {

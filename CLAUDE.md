@@ -560,7 +560,7 @@ plain dicts in the JSON shape (camelCase); request bodies are validated with the
 **Parity:** `src/test-support/goldens.ts` (not in `model/`: it reads the data files) computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
 `npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
-engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.
+engine to match within 1e-9. `zod-schema.json` (Zod 4's `z.toJSONSchema`, `src/schema/export.ts`) is compared field by field with the Pydantic models.
 Plan presets live in `src/data/planPresets.json` and the preset names + the saved-at stamp of the fitted files in `src/data/presetNames.json` (also read by `he.ts`), so both engines read them; `PLAN_BASE_YEAR` / `PLAN_HORIZON_YEAR` (2025 / 2050, in `data/scenarioPlan.ts` and `data.py`) are the planning window the rules were authored for. JS rounding is kept (`js_round`, `round_up2`).
 API: `/api/health`; compute (`/api/series`, `plan-supply`, `auto-adjust`, `apply-plan-rules`, `ideal-supply`);
 `/api/scenarios` (CRUD of `energy-dashboard/v2` envelopes; a v1 upload is converted by `migrate.py` and stored as v2); `/api/osemosys/model`, `/api/osemosys/runs` (submit, list,

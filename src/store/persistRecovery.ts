@@ -28,10 +28,9 @@ export function backupRaw(key: string, persisted: unknown): void {
   }
 }
 
-type ObjectSchema = z.ZodObject<z.ZodRawShape> | z.ZodEffects<z.ZodObject<z.ZodRawShape>>;
+type ObjectSchema = z.ZodObject<z.ZodRawShape>;
 
-const shapeOf = (schema: ObjectSchema): z.ZodRawShape =>
-  schema instanceof z.ZodEffects ? schema.innerType().shape : schema.shape;
+const shapeOf = (schema: ObjectSchema): z.ZodRawShape => schema.shape;
 
 /**
  * Repairs an object field by field: a field that fails its own schema takes the value from `base` (or is left out when
@@ -49,7 +48,7 @@ export function repairObject<S extends ObjectSchema>(
   const fallback = base as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [k, field] of Object.entries(shapeOf(schema))) {
-    const r = field.safeParse(src[k]);
+    const r = (field as z.ZodType).safeParse(src[k]);
     if (r.success) {
       if (r.data !== undefined) out[k] = r.data;
     } else if (fallback[k] !== undefined) out[k] = fallback[k];
