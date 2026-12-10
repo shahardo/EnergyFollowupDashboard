@@ -484,7 +484,7 @@ export const he = {
     share: (y: number) => `החלק מהדלקים ב-${y}`,
     baseGW: 'הספק בשנת הבסיס',
     residual: 'משלים את מה שנשאר',
-    elecOnlyNote: 'במצב GW מוצג רק החשמל; דלקים וגז נכנסים במצבי TWh, שעט"ן, BCM ופליטות.',
+    elecOnlyNote: 'במצבי TWh ו-GW מוצג רק החשמל; דלקים וגז נכנסים במצבי שעט"ן, BCM ופליטות.',
     solarHint: 'סולארי 30% / 40%: אותו CF לכל GW; הנצילות משנה את התפוקה למ"ר, לא ל-GW.',
     thumb: (source: string, param: string) => `${source}: ${param}`,
     /** An electricity source that's also a fuel band (fuel/hydrogen imports for power generation). */
