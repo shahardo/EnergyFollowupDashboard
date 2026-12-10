@@ -28,6 +28,7 @@ is actually organised.
 | `npm run coverage` / `npm run coverage:py` | The same tests with a coverage summary (`@vitest/coverage-v8`, `pytest-cov`; `coverage/` is gitignored and not linted). A report only, no threshold; CI prints both summaries in its log. Baseline (WP-27): TS statements 41%, branches 86%, functions 66% (the components have no DOM tests; `src/model` is far higher) |
 | `npm run lint` | ESLint |
 | `npm run build` | Typecheck (`tsc -b`) and production build to `dist/` |
+| `npm run typecheck` | Typecheck only (`tsc -b --noEmit`; covers `src/`, `scripts/` and `vite.config.ts`) |
 | `npm run preview` | Serve `dist/` locally |
 | `npm run import:demand` | Rebuild the 3 demand presets from the demand-model workbook `data/demand-model-for-bi.xlsx` (then `fit:supply`, `goldens`) |
 | `npm run fit:supply` | Regenerate the 9 supply presets from `src/data/policies/` (run after editing a policy or a demand preset) |
