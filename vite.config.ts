@@ -42,11 +42,14 @@ export default defineConfig({
   build: {
     // ECharts alone is ~510kB minified; ExcelJS (~940kB) is its own chunk, loaded only for demand workbooks.
     chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          echarts: ['echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'zrender'],
-          mantine: ['@mantine/core', '@mantine/hooks', '@mantine/notifications'],
+        // Vendor chunks: ECharts (+ zrender) and Mantine each in their own file.
+        codeSplitting: {
+          groups: [
+            { name: 'echarts', test: /node_modules[\\/](echarts|zrender)[\\/]/ },
+            { name: 'mantine', test: /node_modules[\\/]@mantine[\\/]/ },
+          ],
         },
       },
     },

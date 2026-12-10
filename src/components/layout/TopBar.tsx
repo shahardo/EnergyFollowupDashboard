@@ -66,7 +66,9 @@ export function TopBar() {
         onChange={(v) => {
           if (!v) return;
           setTarget(v);
-          startTransition(() => navigate(`/${v}`));
+          startTransition(() => {
+            void navigate(`/${v}`);
+          });
         }}
         unstyled
         classNames={{ list: classes.list, tab: classes.tab }}
