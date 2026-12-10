@@ -37,13 +37,14 @@ is actually organised.
 | `python -m energy_model.fit_presets [--check]` | (in `backend/`) the Python twin of `fit:supply`; `--check` = byte-identical to the committed presets |
 | `python -m energy_model.osemosys.export --demand medium --policy declared --out <dir>` | (in `backend/`) write the generated OSeMOSYS model in osemosys_israel's layout (`osemosys_data_yaml/israel_energy_model.yaml` + README) |
 | `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.12 -o constraints.txt --no-header` | Regenerate `backend/constraints.txt`, the exact version of every Python package (runtime + dev); the Dockerfile and the CI python job install with `-c constraints.txt`; run `npm run test:py` after it |
+| `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.11 -o constraints-3.11.txt --no-header` | Regenerate `backend/constraints-3.11.txt`, the same for the CI python job's Python 3.11 entry (the 3.11 set differs from the 3.12 one, so each Python version has its own file); regenerate both together |
 | `docker build -t energy-dashboard .` | The server image (listens on `$PORT`, default 7860); deployed with `gcloud run deploy --source .` |
 
 CI (`.github/workflows/ci.yml`) runs lint, test, and build, a **python** job (ruff, `fit_presets --check`, pytest
 including real OSeMOSYS solves) and a **docker** job (builds the image from the repo root and smoke-tests it on
-`PORT=8080`) on every push and PR, and deploys `dist/` to GitHub Pages on push to the repo's **default branch** (built
+`PORT=8080`; fails when the health check never answers) on every push to `main` and every PR (the python job runs on Python 3.11 and 3.12, each with its own constraints file; `.github/dependabot.yml` proposes weekly npm, pip and Actions updates), and deploys `dist/` to GitHub Pages on push to the repo's **default branch** (built
 with `VITE_API_URL = vars.API_URL`, so Pages can use the server). `deploy-cloud-run.yml` deploys to Google Cloud Run after
-CI passes on the default branch (Workload Identity Federation; repo variables `GCP_PROJECT`, `GCP_REGION`,
+CI passes on the default branch (a running deploy is never cancelled; `STATE_BUCKET` reaches the script through `env:`, and the health step fails when a bucket is set but `stateMirror` is not true or `stateRestore` is `failed`; Workload Identity Federation; repo variables `GCP_PROJECT`, `GCP_REGION`,
 `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `STATE_BUCKET`; secret `run-token` in Google Secret Manager;
 skipped without `GCP_PROJECT`; one-time setup in `deploy/cloud-run/SETUP.md`; only the deploy job gets `id-token: write`, the Workload Identity provider accepts only `refs/heads/main`, and every action in both workflows is pinned by commit SHA with its version in a comment: `test_deploy.py` checks this, so update a pin by SHA, not by tag). `main` is the primary branch
 and should be set as the default in the repo settings.
@@ -214,6 +215,7 @@ backend/                 The Python server (see "Python backend" below)
   api/                   main (FastAPI app, serves dist/; VERSION read from the package metadata), deps (settings from env, token check, the `get_store` / `get_runner` / `not_found` helpers the routes use), store (JSON files + GCS bucket mirror),
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_lcoe, test_osemosys, test_system_overrides, test_api, test_deploy; goldens/, zod-schema.json
+docs/examples/         a sketch and two sample scenario files (kept out of the docs root; see its README)
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (version.mjs: the app
                          version, see "Version and build stamp"; export-goldens.ts,
@@ -746,7 +748,7 @@ The version is `<release>.<NNN>` (now `0.2.NNN`; package.json holds the release 
 `RELEASE_BASE`, +1 when HEAD isn't itself a PR merge, so a branch build shows the number its PR gets and main shows the same
 number after the merge; every merged PR raises it by one with no version commit. Order: env `BUILD_VERSION` → file
 `build-version.txt` (gitignored; the Cloud Run deploy writes it, since Cloud Build gets no `.git`; the Dockerfile copies it
-with an optional glob) → git → `<release>.000`. CI and the deploy check out with `fetch-depth: 0` so git can count.
+with an optional glob) → git → `<release>.000` (with a warning on stderr). CI and the deploy check out with `fetch-depth: 0` so git can count, and PRs must be merged with a **merge commit** (not squash or rebase), or the count stops rising.
 `vite.config.ts` puts it in `__APP_VERSION__`, with `__BUILD_DATE__` / `__BUILD_TIME__` (Israel time), and `App.tsx` shows
 `build 0.2.001 dd.mm.yyyy HH:MM` in small gray text at the top left of the page, under ⚙ (`.build` in `TopBar.module.css`;
 a physical `left`, since its own `direction: ltr` would flip a logical inset). To start a new release, raise `RELEASE`

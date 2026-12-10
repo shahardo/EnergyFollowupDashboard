@@ -108,7 +108,7 @@ def test_python_installs_are_locked():
     assert "highspy==1.14.0" in declared and "highspy==1.14.0" in constraints
     assert "-c backend/constraints.txt" in dockerfile()
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "-c constraints.txt" in ci  # the python job runs in backend/
+    assert "-c ${{ matrix.constraints }}" in ci  # the python job runs in backend/; one pinned set per Python version
 
 
 def test_base_images_are_pinned_by_digest():
@@ -130,3 +130,47 @@ def test_vite_node_is_declared():
     assert re.match(r">=\d+", pkg["engines"]["node"])
     for script in pkg["scripts"].values():
         assert "vite-node" not in script or "vite-node" in pkg["devDependencies"]
+
+
+def _workflow(name: str) -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"))
+
+
+def test_build_uploads_leave_secrets_and_editor_files_out():
+    for name in (".dockerignore", ".gcloudignore"):
+        lines = set((ROOT / name).read_text(encoding="utf-8").splitlines())
+        for needed in (".env*", ".claude", ".vscode"):
+            assert needed in lines, (name, needed)
+    git = set((ROOT / ".gitignore").read_text(encoding="utf-8").splitlines())
+    for needed in (".env*", ".DS_Store", "coverage/", ".pytest_cache", ".ruff_cache"):
+        assert needed in git, needed
+
+
+def test_ci_runs_once_per_change_and_tests_both_pythons():
+    ci = _workflow("ci.yml")
+    triggers = ci.get("on") or ci[True]  # PyYAML reads the key `on` as True
+    assert triggers["push"]["branches"] == ["main"] and "pull_request" in triggers
+    matrix = ci["jobs"]["python"]["strategy"]["matrix"]["include"]
+    assert {m["python"] for m in matrix} == {"3.11", "3.12"}
+    for m in matrix:
+        constraints = ROOT / "backend" / m["constraints"]
+        assert constraints.exists(), m
+        assert f"Python {m['python']}" in constraints.read_text(encoding="utf-8").splitlines()[0]
+    smoke = next(s["run"] for s in ci["jobs"]["docker"]["steps"] if s.get("name") == "smoke test")
+    assert "exit 1" in smoke  # a health check that never answers fails the job
+
+
+def test_a_running_deploy_is_not_cancelled_and_the_bucket_is_not_in_the_script():
+    wf = _workflow("deploy-cloud-run.yml")
+    assert wf["concurrency"]["cancel-in-progress"] is False
+    assert wf["jobs"]["deploy"]["env"]["STATE_BUCKET"] == "${{ vars.STATE_BUCKET }}"
+    for step in wf["jobs"]["deploy"]["steps"]:
+        assert "${{ vars." not in step.get("run", ""), step.get("name")  # values reach scripts through env:
+    health = next(s["run"] for s in wf["jobs"]["deploy"]["steps"] if s.get("name") == "health")
+    assert "stateMirror" in health and "stateRestore" in health
+
+
+def test_dependabot_covers_the_three_ecosystems():
+    cfg = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    assert {u["package-ecosystem"] for u in cfg["updates"]} == {"npm", "pip", "github-actions"}
+    assert all(u["schedule"]["interval"] == "weekly" for u in cfg["updates"])

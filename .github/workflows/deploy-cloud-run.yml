@@ -24,7 +24,8 @@ permissions:
 
 concurrency:
   group: deploy-cloud-run
-  cancel-in-progress: true
+  # a deploy that is already running is never cancelled mid-flight; a newer one waits for it
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -41,6 +42,7 @@ jobs:
     env:
       SERVICE: energy-dashboard
       REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -67,7 +69,7 @@ jobs:
             --memory 2Gi --cpu 1 \
             --min-instances 0 --max-instances 1 \
             --concurrency 20 --timeout 3600 \
-            --set-env-vars "RUN_IN_REQUEST=1,MAX_ACTIVE_RUNS=1,STATE_BUCKET=${{ vars.STATE_BUCKET }}" \
+            --set-env-vars "RUN_IN_REQUEST=1,MAX_ACTIVE_RUNS=1,STATE_BUCKET=${STATE_BUCKET}" \
             --set-secrets "RUN_TOKEN=run-token:latest" \
             --labels "commit=${GITHUB_SHA::7}" \
             --quiet
@@ -75,5 +77,15 @@ jobs:
         run: |
           url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
-          for i in $(seq 1 10); do curl -fsS "$url/api/health" && exit 0; sleep 6; done
-          exit 1
+          health=""
+          for i in $(seq 1 10); do
+            health=$(curl -fsS "$url/api/health") && break
+            health=""; sleep 6
+          done
+          [ -n "$health" ] || { echo "health check failed"; exit 1; }
+          echo "$health"
+          # with a bucket configured the state mirror must be on and its restore must not have failed
+          if [ -n "$STATE_BUCKET" ]; then
+            echo "$health" | python3 -c 'import json, sys; h = json.load(sys.stdin); sys.exit(0 if h.get("stateMirror") is True and h.get("stateRestore") != "failed" else 1)' \
+              || { echo "STATE_BUCKET is set but the state mirror is not active (or its restore failed)"; exit 1; }
+          fi

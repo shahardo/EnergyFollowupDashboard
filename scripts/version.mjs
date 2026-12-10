@@ -31,6 +31,8 @@ export function appVersion(root = process.cwd()) {
     const headIsMerge = git('-C', root, 'log', '-1', '--format=%s').startsWith('Merge pull request');
     return formatVersion(RELEASE, merges, headIsMerge);
   } catch {
+    // no git, no history (a shallow clone) or an unreachable RELEASE_BASE: say so, the number is not real
+    console.warn(`version: could not count merges since ${RELEASE_BASE}; using ${RELEASE}.000`);
     return `${RELEASE}.000`;
   }
 }

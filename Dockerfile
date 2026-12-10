@@ -41,6 +41,7 @@ COPY src/data src/data
 COPY --from=web /app/dist dist
 USER user
 EXPOSE 7860
+# for local `docker run` / compose: Cloud Run ignores HEALTHCHECK (it probes the port itself)
 HEALTHCHECK --interval=60s --timeout=5s --start-period=30s CMD python -c "import os, urllib.request; urllib.request.urlopen('http://localhost:' + os.environ['PORT'] + '/api/health')"
 # shell form, so $PORT is expanded; exec hands SIGTERM to uvicorn (the state is pushed to the mirror on shutdown)
 CMD exec python -m uvicorn api.main:app --host 0.0.0.0 --port "$PORT" --app-dir backend
