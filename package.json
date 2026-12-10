@@ -27,7 +27,7 @@
     "@mantine/hooks": "^7.17.8",
     "@mantine/notifications": "^7.17.8",
     "browser-fs-access": "^0.35.0",
-    "echarts": "^5.6.0",
+    "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.2",
     "exceljs": "^4.4.0",
     "react": "^18.3.1",
