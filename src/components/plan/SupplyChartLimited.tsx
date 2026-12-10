@@ -46,8 +46,8 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   const chartRef = useRef<ChartHandle>(null);
   const t = he.scenarioPlan;
   const gw = isPowerUnits(units);
-  // TWh/GW ("חשמל") show electricity only; fuels and direct gas go in only in toe/bcm/co2.
-  const noFuels = gw || units === 'twh';
+  // GW / GWeff (installed power) show electricity only; fuels and direct gas go in every energy mode (TWh/y too).
+  const noFuels = gw;
   const { unit, digits } = unitInfo(units, energyUnit);
   const factors = useMemo(() => factorsOf(scenario.sources), [scenario.sources]);
   const valueOf = useMemo(() => supplyValue(units, factors, energyUnit), [units, factors, energyUnit]);
@@ -102,10 +102,14 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
 
   // Clear bounds per carrier: electricity, and above it electricity + fuels; the total line is also the gas bound (direct
   // gas is the top band), so gas has no line of its own. A line that coincides with the one below it isn't drawn.
+  // In the power units the only line is the electricity demand, labelled as such.
   const carriersShown = !noFuels;
   const line = useMemo(
-    () => ({ name: t.totalDemand, values: demandLines.total, tag: carriersShown ? t.tags.total : undefined }),
-    [demandLines, t, carriersShown],
+    () =>
+      noFuels
+        ? { name: t.electricDemand, values: demandLines.elec, tag: t.tags.electric }
+        : { name: t.totalDemand, values: demandLines.total, tag: t.tags.total },
+    [demandLines, t, noFuels],
   );
   const bounds = useMemo(() => {
     if (!carriersShown) return undefined;

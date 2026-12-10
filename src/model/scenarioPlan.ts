@@ -181,8 +181,8 @@ export interface PlanSupply {
 
 /**
  * The supply for the scenario planning tab's chart, from the shared supply scenario: the rule sources at the bottom, then the other enabled
- * sources, and gas last. Each source supplies only up to the demand that is not yet covered (in energy and peak); the surplus is cut from the top
- * and power stays the installed power. The fuels are divided by the rules of
+ * sources, and gas last (the stacking order). When the sources together exceed the demand in a year (energy or peak), every source is scaled down
+ * by the same factor, so the total equals the demand; power stays the installed power. The fuels are divided by the rules of
  * the fuel sources (importClean, hydrogenImport; a source with no rule: it has no share), and direct gas is supplied entirely by natural gas.
  */
 export function planSupply(
@@ -204,15 +204,16 @@ export function planSupply(
   const fuelRules = fuelRulesOf(scenario.sources);
   for (const year of years) {
     const d = elecByYear.get(year) ?? { energy: 0, peak: 0 };
-    let energyLeft = d.energy;
-    let peakLeft = d.peak;
-    for (const key of electricKeys) {
-      const p = raw.get(`${key}|${year}`) ?? { year, source: key, power: 0, energy: 0, firmPower: 0 };
-      const energy = Math.min(p.energy, Math.max(0, energyLeft));
-      const firmPower = Math.min(p.firmPower, Math.max(0, peakLeft));
-      energyLeft -= energy;
-      peakLeft -= firmPower;
-      out.electric.push({ year, source: key, power: p.power, energy, firmPower });
+    const pts = electricKeys.map(
+      (key) => raw.get(`${key}|${year}`) ?? { year, source: key, power: 0, energy: 0, firmPower: 0 },
+    );
+    // Surplus generation is cut from every source in proportion (energy and firm power each by their own factor).
+    const energyTotal = pts.reduce((a, p) => a + p.energy, 0);
+    const firmTotal = pts.reduce((a, p) => a + p.firmPower, 0);
+    const kEnergy = energyTotal > d.energy ? Math.max(0, d.energy) / energyTotal : 1;
+    const kFirm = firmTotal > d.peak ? Math.max(0, d.peak) / firmTotal : 1;
+    for (const p of pts) {
+      out.electric.push({ year, source: p.source, power: p.power, energy: p.energy * kEnergy, firmPower: p.firmPower * kFirm });
     }
     const f = fuelByYear.get(year) ?? { fuels: 0, gas: 0 };
     out.fuels.push(...fuelSupplyPoints([{ year, energy: f.fuels }], fuelRules));
