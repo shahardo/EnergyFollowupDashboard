@@ -12,4 +12,10 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
   },
+  {
+    // The Node scripts and config files (plain JavaScript).
+    extends: [js.configs.recommended],
+    files: ['**/*.{mjs,cjs}'],
+    languageOptions: { ecmaVersion: 2022, globals: globals.node },
+  },
 );
