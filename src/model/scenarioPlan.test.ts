@@ -123,6 +123,27 @@ describe('planSupply (display)', () => {
       expect(pts.reduce((a, x) => a + x.firmPower, 0)).toBeLessThanOrEqual(t.peak + GW(1e-6));
     }
   });
+  it('cuts a surplus from every source in proportion', () => {
+    const big = applyRule(withPlanParams(base, { ...p, solar: { ...p.solar, slope: GW(6) } }), 'solar', totals);
+    const raw = computeSupply(big, years);
+    const r = planSupply(big, years, totals, fuels);
+    let cut = 0;
+    for (const t of totals) {
+      const pts = r.electric.filter((x) => x.year === t.year);
+      const total = raw.filter((x) => x.year === t.year).reduce((a, x) => a + x.energy, 0);
+      if (total <= t.energy) {
+        for (const x of pts) expect(x.energy).toBeCloseTo(raw.find((q) => q.year === t.year && q.source === x.source)!.energy, 3);
+        continue;
+      }
+      cut += 1;
+      const k = t.energy / total;
+      for (const x of pts) {
+        const q = raw.find((y) => y.year === t.year && y.source === x.source)!;
+        expect(x.energy).toBeCloseTo(q.energy * k, 3);
+      }
+    }
+    expect(cut).toBeGreaterThan(0);
+  });
   it('splits fuels by the mix and supplies direct gas', () => {
     const r = planSupply(base, years, totals, fuels);
     const y = r.fuels.filter((x) => x.year === 2050);

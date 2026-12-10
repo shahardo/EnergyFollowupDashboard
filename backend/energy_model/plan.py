@@ -346,7 +346,10 @@ def apply_rules(scenario: dict, totals: list[dict], history_until: int | None = 
 
 
 def plan_supply(scenario: dict, years: list[int], electric: list[dict], fuels: list[dict]) -> dict:
-    """אספקת טאב תכנון התרחישים: מקורות הכללים, שאר המקורות, הגז אחרון; כל אחד עד הביקוש שנשאר."""
+    """Supply of the demand-limited chart: stacking order = rule sources, other sources, gas last.
+
+    A surplus over the demand is cut from every source in proportion.
+    """
     enabled = [s for s in scenario["sources"] if s["enabled"]]
 
     def rank(k: str) -> int:
@@ -361,16 +364,24 @@ def plan_supply(scenario: dict, years: list[int], electric: list[dict], fuels: l
     fuel_rules = fuel_rules_of(scenario["sources"])
     for year in years:
         d = elec_by_year.get(year, {"energy": 0.0, "peak": 0.0})
-        energy_left = d["energy"]
-        peak_left = d["peak"]
-        for key in keys:
-            p = raw.get(f"{key}|{year}", {"year": year, "source": key, "power": 0.0, "energy": 0.0, "firmPower": 0.0})
-            energy_taken = min(p["energy"], max(0.0, energy_left))
-            firm = min(p["firmPower"], max(0.0, peak_left))
-            energy_left -= energy_taken
-            peak_left -= firm
+        pts = [
+            raw.get(f"{key}|{year}", {"year": year, "source": key, "power": 0.0, "energy": 0.0, "firmPower": 0.0})
+            for key in keys
+        ]
+        # Surplus generation is cut from every source in proportion (energy and firm power each by their own factor).
+        energy_total = sum(p["energy"] for p in pts)
+        firm_total = sum(p["firmPower"] for p in pts)
+        k_energy = max(0.0, d["energy"]) / energy_total if energy_total > d["energy"] else 1.0
+        k_firm = max(0.0, d["peak"]) / firm_total if firm_total > d["peak"] else 1.0
+        for p in pts:
             out["electric"].append(
-                {"year": year, "source": key, "power": p["power"], "energy": energy_taken, "firmPower": firm}
+                {
+                    "year": year,
+                    "source": p["source"],
+                    "power": p["power"],
+                    "energy": p["energy"] * k_energy,
+                    "firmPower": p["firmPower"] * k_firm,
+                }
             )
         f = fuel_by_year.get(year, {"fuels": 0.0, "gas": 0.0})
         out["fuels"].extend(fuel_supply_points([{"year": year, "energy": f["fuels"]}], fuel_rules))

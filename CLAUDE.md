@@ -484,10 +484,10 @@ now opens the plan tab in the limited mode): the supply chart card has a **הי�
 (`ModeToggle`, `uiStore.supplyLimit`, persisted; a display setting, it writes nothing to the scenario). **חופשי** (`SupplyChartFree`):
 each source delivers what its curve gives, the gap stays white; below the parameter panel, the coverage panel
 (`CoveragePanel`: energy and peak coverage at the target year and the horizon, the gap, the years that fall short) and the
-auto-adjust panel. **מוגבל** (`SupplyChartLimited`): each carrier is cut at its demand (`planSupply`: rule channels first, then the
-other enabled sources, gas last; surplus cut from the top), the gas is **computed on the fly** by `fillGas` within the gas
+auto-adjust panel. **מוגבל** (`SupplyChartLimited`): each carrier is cut at its demand (`planSupply`: stacking order rule channels, then the
+other enabled sources, gas last; an electricity surplus over the demand is cut from **every source in proportion**, energy and firm power each by their own factor), the gas is **computed on the fly** by `fillGas` within the gas
 source's `maxBuildRate` (`useLimitedSupply`, module-level memo; not stored), dashed bound lines mark electricity demand and
-electricity + fuels in toe/bcm/co2 mode (the solid total line is tagged "+ גז = כולל"), a thin warning (`ShortfallAlert`) lists the
+electricity + fuels in every energy mode (TWh/y, toe, bcm, co2; the solid total line is tagged "+ גז = כולל", the bounds "חשמל" / "+ דלקים"; in GW / GWeff only the electricity line, tagged "חשמל", since fuels have no installed power), a thin warning (`ShortfallAlert`) lists the
 years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
 `useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
