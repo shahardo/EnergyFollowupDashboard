@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { baselineProjects, baselineSupply } from '../data/baseline';
 import { interpolateCapacity } from './supply';
-import type { Project } from '../schema';
+import { ProjectSchema, isRealIsoDate, type Project } from '../schema';
 import {
   channelTargets,
   computedStatus,
   expectedProgress,
   formatDate,
+  parseDate,
   projectedEnd,
   projectStatus,
   assignLanes,
@@ -116,5 +117,25 @@ describe('capacity', () => {
     expect(lng).toEqual(['בחינת אתרים', 'תכנון סטטוטורי', 'יציאה למכרז', 'הקמה']);
     const statuses = new Set(baselineProjects.projects.map((x) => projectStatus(x, baselineProjects.asOf)));
     expect(statuses.size).toBe(3);
+  });
+});
+
+describe('calendar dates', () => {
+  it('isRealIsoDate accepts real days and refuses impossible ones', () => {
+    expect(isRealIsoDate('2028-02-29')).toBe(true); // a leap year
+    for (const bad of ['2025-13-45', '2025-02-30', '2027-02-29', '2025-00-10', '2025-1-1', '25-01-01', '', 'x']) {
+      expect(isRealIsoDate(bad), bad).toBe(false);
+    }
+  });
+
+  it('parseDate gives NaN for a day that does not exist instead of rolling over', () => {
+    expect(parseDate('2025-13-45')).toBeNaN();
+    expect(formatDate(parseDate('2025-03-01'))).toBe('2025-03-01');
+  });
+
+  it('a project with an impossible date does not pass the schema', () => {
+    expect(ProjectSchema.safeParse(p()).success).toBe(true);
+    expect(ProjectSchema.safeParse(p({ plannedStart: '2025-13-45' })).success).toBe(false);
+    expect(ProjectSchema.safeParse(p({ plannedEnd: '2028-02-30' })).success).toBe(false);
   });
 });

@@ -18,13 +18,11 @@ import {
   projectStatus,
   tasksDueBy,
 } from '../model/projects';
-import type { Project, ProjectStatus } from '../schema';
+import { isRealIsoDate, type Project, type ProjectStatus } from '../schema';
 import { useDemandStore } from '../store/demandStore';
 import { useProjectsStore } from '../store/projectsStore';
 import { useSupplyStore } from '../store/supplyStore';
 import { TRACKING_YEARS, useUiStore, type TrackingYear } from '../store/uiStore';
-
-const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /**
  * טאב המעקב: תאריך "נכון ל-" וסינון (מקור, סטטוס, גורם אחראי), גאנט מקורות האנרגיה עם תיבת KPI לכל
@@ -133,7 +131,7 @@ export function TrackingPage() {
             onChange={(e) => {
               const v = e.currentTarget.value;
               setAsOfDraft(v);
-              if (isIsoDate(v)) setAsOf(v);
+              if (isRealIsoDate(v)) setAsOf(v);
             }}
           />
           <MultiSelect

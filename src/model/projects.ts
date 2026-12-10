@@ -1,11 +1,12 @@
-import { ProjectStatusSchema, type Project, type ProjectStatus, type SupplyScenario } from '../schema';
+import { isRealIsoDate, ProjectStatusSchema, type Project, type ProjectStatus, type SupplyScenario } from '../schema';
 import { linearShare } from './math';
 import { sourceCapacity } from './supply';
 
 const DAY = 86_400_000;
 
-/** 'YYYY-MM-DD' → מילישניות UTC. */
-export const parseDate = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+/** 'YYYY-MM-DD' → UTC milliseconds; NaN for a string that is not a real calendar day (never a silent rollover). */
+export const parseDate = (iso: string) =>
+  isRealIsoDate(iso) ? Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) : NaN;
 /** מילישניות UTC → 'YYYY-MM-DD'. */
 export const formatDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 

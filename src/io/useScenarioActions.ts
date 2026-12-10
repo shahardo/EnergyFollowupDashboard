@@ -1,6 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { useCallback } from 'react';
 import { api } from '../api/client';
+import { describeError } from '../api/errorText';
 import { he } from '../i18n/he';
 import type { ScenarioKind } from '../schema';
 import { useCompareStore } from '../store/compareStore';
@@ -15,6 +16,8 @@ import { DEMAND_COLUMNS, applyDemandRows, demandRows } from './demandWorkbook';
 import { downloadBlob } from './download';
 import { XLSX_MIME } from './xlsx';
 import { useExportDialog } from './exportDialog';
+import { askReplace } from './replaceConfirm';
+import { forgetActive, markActiveSaved, targetSlot, wouldReplaceEdits } from './slots';
 import {
   clearHandle,
   isAbort,
@@ -69,17 +72,24 @@ const catalogSubKeys = Object.fromEntries(
 );
 const subLabels = Object.fromEntries(baselineDemand.sectors.flatMap((s) => (s.subSectors ?? []).map((x) => [x.key, x.label])));
 
-/** הודעת שגיאה אדומה. */
+/** A red error notification (a failed server call gets a Hebrew sentence, see `describeError`). */
 const fail = (title: string, e: unknown) =>
-  notifications.show({ color: 'red', title, message: e instanceof Error ? e.message : String(e), autoClose: 8000 });
+  notifications.show({ color: 'red', title, message: describeError(e), autoClose: 8000 });
 
 /**
  * פעולות הקבצים של חלון הפעולות (⚙) ושל גרירת קובץ לחלון: שמירה, פתיחה, השוואה, שכפול ואיפוס.
  * בתוך iframe השמירה מציגה את ה-JSON להעתקה.
  */
 export function useScenarioActions() {
-  const apply = useCallback((parsed: ParsedFile) => {
+  /** Loads a parsed file; first asks when it would replace edits that no file has (see `wouldReplaceEdits`). */
+  const apply = useCallback(async (parsed: ParsedFile) => {
+    if (wouldReplaceEdits(parsed)) {
+      const slot = targetSlot(parsed);
+      const name = (slot.current as { name?: string }).name ?? '';
+      if (!(await askReplace(he.files.replaceMessage(he.server.kinds[parsed.kind], name)))) return;
+    }
     setData(parsed);
+    markActiveSaved(parsed.kind);
     notifications.show({ color: 'teal', message: loadedMessage[parsed.kind] });
   }, []);
 
@@ -91,6 +101,7 @@ export function useScenarioActions() {
     }
     try {
       await saveScenario(kind, data, saveAs);
+      markActiveSaved(kind);
       notifications.show({ color: 'teal', message: he.files.saved });
     } catch (e) {
       if (!isAbort(e)) fail(he.files.saveError, e);
@@ -99,7 +110,7 @@ export function useScenarioActions() {
 
   const open = useCallback(async () => {
     try {
-      apply(await openScenario());
+      await apply(await openScenario());
     } catch (e) {
       if (!isAbort(e)) fail(he.files.error, e);
     }
@@ -117,13 +128,16 @@ export function useScenarioActions() {
         (isEmbedded
           ? await pickFileWithInput(`.xlsx,${XLSX_MIME}`)
           : await fileOpen({ extensions: ['.xlsx'], mimeTypes: [XLSX_MIME], description: t.description }));
-      const { readDemandWorkbook } = await import('./demandWorkbookFile');
-      let rows;
+      const { readDemandWorkbook, NoDemandSheetError } = await import('./demandWorkbookFile');
+      let parsed;
       try {
-        rows = await readDemandWorkbook(await file.arrayBuffer());
-      } catch {
-        throw new ScenarioFileError(t.noSheet);
+        parsed = await readDemandWorkbook(await file.arrayBuffer());
+      } catch (e) {
+        // "No sheet" is about the file's content; anything else (a corrupt file) keeps its own reason.
+        if (e instanceof NoDemandSheetError) throw new ScenarioFileError(t.noSheet);
+        throw new ScenarioFileError(t.unreadable(e instanceof Error ? e.message : String(e)));
       }
+      const { rows, skipped } = parsed;
       const store = useDemandStore.getState();
       const { scenario, report } = applyDemandRows(store.scenario, rows, subLabels, catalogSubKeys);
       if (!report.matched.length) throw new ScenarioFileError(t.nothing);
@@ -139,6 +153,7 @@ export function useScenarioActions() {
           report.years ? `${report.years[0]}–${report.years[1]}` : '',
           report.missing.map((k) => labelOf.get(k) ?? k).join(', '),
           report.unmatched.length + report.badUnits.length,
+          skipped,
         ),
         autoClose: 10000,
       });
@@ -168,7 +183,7 @@ export function useScenarioActions() {
     async (file: File) => {
       if (isWorkbook(file)) return importDemandWorkbook(file);
       try {
-        apply(await readScenarioFile(file));
+        await apply(await readScenarioFile(file));
       } catch (e) {
         fail(he.files.error, e);
       }
@@ -205,6 +220,7 @@ export function useScenarioActions() {
   /** האישור נעשה בחלון בתוך הדף (TopBar), כי confirm() לא עובד בתוך iframe. */
   const reset = useCallback((kind: ScenarioKind) => {
     clearHandle(kind);
+    forgetActive(kind);
     resetKind(kind);
   }, []);
 
@@ -222,7 +238,7 @@ export function useScenarioActions() {
   const openFromServer = useCallback(
     async (id: string) => {
       try {
-        apply(parseScenarioText(JSON.stringify(await api.getScenario(id))));
+        await apply(parseScenarioText(JSON.stringify(await api.getScenario(id))));
       } catch (e) {
         fail(he.server.error, e);
       }

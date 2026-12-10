@@ -82,6 +82,13 @@ describe('start ranges and caps from the scenario', () => {
 });
 
 describe('idealSupply', () => {
+  it('without demand years starts from the scenario\'s first capacity year, never the clock', () => {
+    const scenario = supplyPresets.medium.declared;
+    const res = idealSupply([], scenario, scoreFor, opts());
+    expect(res.scenario.sources.length).toBe(scenario.sources.length);
+    expect(() => idealSupply([], { ...scenario, sources: [] }, scoreFor, opts())).toThrow(/no years/);
+  });
+
   it('meets demand (energy and peak) every year and respects the caps, for every demand and policy', () => {
     for (const d of DEMAND_PRESETS) {
       const demand = net(d);

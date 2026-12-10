@@ -6,7 +6,15 @@ import { projectNonElectric } from '../model/carriers';
 import { projectDemand, seriesAt } from '../model/demand';
 import { J_PER_TOE } from '../model/units';
 import type { DemandScenario } from '../schema';
-import { DEMAND_COLUMNS, applyDemandRows, demandRows, parseDemandSheet, targetOf, type DemandRow } from './demandWorkbook';
+import {
+  DEMAND_COLUMNS,
+  MissingColumnsError,
+  applyDemandRows,
+  demandRows,
+  parseDemandSheet,
+  targetOf,
+  type DemandRow,
+} from './demandWorkbook';
 import { readDemandWorkbook, writeDemandWorkbook } from './demandWorkbookFile';
 
 const row = (p: Partial<DemandRow>): DemandRow => ({
@@ -111,7 +119,7 @@ describe('applyDemandRows', () => {
 });
 
 /** Rows written by demandRows, read back as parsed rows (through the header cells, like a file). */
-const readBack = (s: DemandScenario) => parseDemandSheet([[...DEMAND_COLUMNS], ...demandRows(s)]);
+const readBack = (s: DemandScenario) => parseDemandSheet([[...DEMAND_COLUMNS], ...demandRows(s)]).rows;
 
 describe('demandRows', () => {
   it.each(['low', 'medium', 'high'] as const)('writes the %s preset so reading it back gives the same demand', (p) => {
@@ -135,7 +143,7 @@ const WORKBOOK_TIMEOUT = 30_000;
 
 describe('the demand presets', () => {
   it('match the demand-model workbook (run `npm run import:demand` after changing it)', async () => {
-    const rows = await readDemandWorkbook(readFileSync('data/demand-model-for-bi.xlsx').buffer as ArrayBuffer);
+    const { rows } = await readDemandWorkbook(readFileSync('data/demand-model-for-bi.xlsx').buffer as ArrayBuffer);
     const { scenario } = applyDemandRows(demandPresets.medium, rows, {}, subKeys);
     const want = new Map(scenario.sectors.map((s) => [s.key, s]));
     for (const s of demandPresets.medium.sectors) {
@@ -150,8 +158,38 @@ describe('the demand presets', () => {
   it('a written workbook reads back to the same rows', async () => {
     const rows = demandRows(demandPresets.medium);
     const blob = await writeDemandWorkbook(rows);
-    const back = await readDemandWorkbook(await blob.arrayBuffer());
+    const { rows: back } = await readDemandWorkbook(await blob.arrayBuffer());
     expect(back).toHaveLength(rows.length);
     expect(back[0]).toEqual(readBack(demandPresets.medium)[0]);
   }, WORKBOOK_TIMEOUT);
+});
+
+describe('parseDemandSheet leaves out unusable rows', () => {
+  const header = [...DEMAND_COLUMNS];
+  const fuel = header.indexOf('Fuel');
+  const yearCol = header.indexOf('Year');
+  const valueCol = header.indexOf('Value');
+  const make = (year: unknown, value: unknown) => {
+    const r = new Array(header.length).fill('');
+    r[fuel] = 'Electricity';
+    r[yearCol] = year;
+    r[valueCol] = value;
+    return r;
+  };
+
+  it('an empty Year cell is skipped and counted, not read as year 0', () => {
+    const parsed = parseDemandSheet([header, make('', 5), make(2030, 7), make('abc', 1)]);
+    expect(parsed.rows.map((r) => r.year)).toEqual([2030]);
+    expect(parsed.skipped).toBe(2);
+  });
+
+  it('a row with no value is counted, a blank line is not', () => {
+    const parsed = parseDemandSheet([header, make(2030, ''), new Array(header.length).fill(''), make(2031, 3)]);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.skipped).toBe(1);
+  });
+
+  it('a sheet without the key columns is a MissingColumnsError', () => {
+    expect(() => parseDemandSheet([['a', 'b']])).toThrow(MissingColumnsError);
+  });
 });

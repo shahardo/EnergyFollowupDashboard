@@ -17,10 +17,11 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
+import { describeError } from '../api/errorText';
 import { latestOnly } from './optimize/latestOnly';
 import { describeRun, runLabel, statusText } from './optimize/runText';
 import { useOsemosysSeries } from './optimize/useOsemosysSeries';
-import { isActive as active, useRunPolling } from './optimize/useRunPolling';
+import { isActive as active, sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
@@ -38,13 +39,11 @@ import { he } from '../i18n/he';
 import { toCsv } from '../io/csvExport';
 import { useDemandStore } from '../store/demandStore';
 import { overridesForRun, useModelStore } from '../store/modelStore';
-import energySystem from '../data/energySystem.json';
+import { HISTORY_UNTIL } from '../data/history';
 import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore } from '../store/uiStore';
 import { fmt, fmtPct } from '../utils/format';
 
-/** The last year the OSeMOSYS model holds at the scenario's values (`energySystem.json` historyUntil). */
-const HISTORY_UNTIL = energySystem.historyUntil;
 /** The scenario's own generation line on the generation chart (gray, next to the blue demand line). */
 const SCENARIO_LINE_COLOR = '#868e96';
 
@@ -82,15 +81,7 @@ export function OptimizePage() {
 
   const fail = (e: unknown) => {
     if (isAbortError(e)) return; // a request a newer one replaced, or the page closing: nothing to tell the user
-    notifications.show({
-      color: 'red',
-      message:
-        e instanceof ApiError
-          ? e.status === 401
-            ? he.server.tokenNeeded
-            : `${he.server.error} (${e.message})`
-          : he.server.error,
-    });
+    notifications.show({ color: 'red', message: e instanceof ApiError && e.status === 401 ? describeError(e) : `${he.server.error} (${describeError(e)})` });
   };
 
   const refreshRuns = useCallback(() => api.listRuns().then(setRuns).catch(() => undefined), []);
@@ -110,7 +101,7 @@ export function OptimizePage() {
       const loaded = await api.getResult(r.id, { signal: req.signal }).catch((e: unknown) => {
         // A result that does not match the schema is reported (not drawn); a missing one (404) just shows "no result".
         if (e instanceof ApiError && e.status !== 404) {
-          notifications.show({ color: 'red', message: `${he.server.error} (${e.message})` });
+          notifications.show({ color: 'red', message: `${he.server.error} (${describeError(e)})` });
         }
         return null;
       });
@@ -141,10 +132,10 @@ export function OptimizePage() {
   }, [openRun]);
 
   // מעקב אחרי הרצה שעוד לא הסתיימה (בקשה אחת בכל פעם, מבוטלת כשההרצה מתחלפת או כשהדף נסגר).
-  useRunPolling(
+  const polling = useRunPolling(
     run?.id ?? null,
     active(run),
-    setRun,
+    (next) => setRun((prev) => (sameRun(prev, next) ? prev : next)),
     (next) => {
       void show(next);
       refreshRuns();
@@ -242,6 +233,8 @@ export function OptimizePage() {
 
   // ── המדדים ──
   const kpiYears = [...new Set([targetYear, demand.horizonYear])].filter((y) => years.includes(y));
+  /** The model's last year (a result with no years shows no cost cards). */
+  const lastYear = result?.years.at(-1);
   const renewable = new Set(supply.sources.filter((s) => s.renewable).map((s) => s.key));
   const renewableShare = (y: number) => {
     const rows = result?.production.filter((p) => p.year === y) ?? [];
@@ -348,6 +341,16 @@ export function OptimizePage() {
         </Group>
         {run && (
           <Box mt="sm">
+            {polling.stalled !== null && (
+              <Group gap="xs" mb="xs">
+                <Text size="xs" c="red">
+                  {t.pollStalled(polling.stalled)}
+                </Text>
+                <Button size="compact-xs" variant="light" onClick={polling.reconnect}>
+                  {t.reconnect}
+                </Button>
+              </Group>
+            )}
             <RunPanel run={run} statusText={statusText(run)} logOpened={logOpen} onToggleLog={() => setLogOpen((o) => !o)} />
           </Box>
         )}
@@ -357,14 +360,16 @@ export function OptimizePage() {
         // a render error in one run's charts must not remove the controls, history and log above
         <ErrorBoundary compact resetKey={run?.id}>
           <SimpleGrid cols={{ base: 1, sm: result.carbonCharge ? 4 : 3 }} spacing="sm">
-            <KpiCard
-              label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
-              values={[{ year: result.years[result.years.length - 1], value: fmt(result.objective / 1e9, 1) }]}
-            />
-            {!!result.carbonCharge && (
+            {lastYear !== undefined && (
+              <KpiCard
+                label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
+                values={[{ year: lastYear, value: fmt(result.objective / 1e9, 1) }]}
+              />
+            )}
+            {lastYear !== undefined && !!result.carbonCharge && (
               <KpiCard
                 label={`${t.carbonCharge} (${t.costUnit})`}
-                values={[{ year: result.years[result.years.length - 1], value: fmt(result.carbonCharge / 1e9, 1) }]}
+                values={[{ year: lastYear, value: fmt(result.carbonCharge / 1e9, 1) }]}
               />
             )}
             <KpiCard

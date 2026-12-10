@@ -1,12 +1,14 @@
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import { createTheme, DirectionProvider, MantineProvider, Slider } from '@mantine/core';
-import { Notifications } from '@mantine/notifications';
+import { notifications, Notifications } from '@mantine/notifications';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import sliderClasses from './components/controls/Slider.module.css';
+import { he } from './i18n/he';
 import { linkStores } from './store/linkStores';
+import { onStorageFailure } from './store/safeStorage';
 
 // Both persisted stores have hydrated at import; now the supply store starts following the demand preset.
 linkStores();
@@ -38,3 +40,7 @@ createRoot(document.getElementById('root')!).render(
     </DirectionProvider>
   </StrictMode>,
 );
+
+// Browser storage that stops accepting writes (a full quota, blocked storage): the app goes on, so say once that
+// changes are no longer kept.
+onStorageFailure(() => notifications.show({ color: 'orange', message: he.storage.writeFailed, autoClose: false }));

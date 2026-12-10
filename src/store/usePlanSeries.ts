@@ -63,6 +63,8 @@ export interface LimitedSupply {
  * The demand-limited supply of the active scenarios, or null when `enabled` is false (the free mode needs none of it).
  * The gas is computed here and not written to the scenario, so switching the mode never edits anything. Module-level memo.
  */
+export function useLimitedSupply(enabled: true): LimitedSupply;
+export function useLimitedSupply(enabled: boolean): LimitedSupply | null;
 export function useLimitedSupply(enabled: boolean): LimitedSupply | null {
   const demand = useDemandStore((s) => s.scenario);
   const supply = useSupplyStore((s) => s.scenario);

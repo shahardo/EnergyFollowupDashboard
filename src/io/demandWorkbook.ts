@@ -391,11 +391,25 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
 /** A cell as text (numbers and empty cells included). */
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
+/** The sheet has no Year / Value / Fuel columns: it is not a demand sheet. */
+export class MissingColumnsError extends Error {
+  constructor() {
+    super('missing columns');
+  }
+}
+
+/** The rows of a demand sheet, and how many non-blank rows had no usable year or value. */
+export interface ParsedDemandSheet {
+  rows: DemandRow[];
+  skipped: number;
+}
+
 /**
  * Rows from a sheet's cell values (first row = headers). Columns are found by their English header (Year and Value
- * also by their Hebrew one), so their order doesn't matter. Throws when the Year, Value or Fuel column is missing.
+ * also by their Hebrew one), so their order doesn't matter. Throws `MissingColumnsError` when the Year, Value or Fuel
+ * column is missing. A row without a usable year or value is left out and counted in `skipped` (blank lines are not).
  */
-export function parseDemandSheet(cells: unknown[][]): DemandRow[] {
+export function parseDemandSheet(cells: unknown[][]): ParsedDemandSheet {
   const header = (cells[0] ?? []).map((h) => norm(text(h)));
   const col = (...names: string[]) => header.findIndex((h) => names.some((n) => norm(n) === h));
   const idx = {
@@ -409,24 +423,32 @@ export function parseDemandSheet(cells: unknown[][]): DemandRow[] {
     year: col('Year', 'שנה'),
     value: col('Value', 'ערך'),
   };
-  if (idx.year < 0 || idx.value < 0 || idx.fuel < 0) throw new Error('missing columns');
+  if (idx.year < 0 || idx.value < 0 || idx.fuel < 0) throw new MissingColumnsError();
   const get = (r: unknown[], i: number) => (i < 0 ? '' : text(r[i]).trim());
-  return cells.slice(1).flatMap((r) => {
-    const year = Number(get(r, idx.year));
-    const value = typeof r[idx.value] === 'number' ? (r[idx.value] as number) : Number(get(r, idx.value));
-    if (!Number.isFinite(year) || !Number.isFinite(value) || get(r, idx.value) === '') return [];
-    return [
-      {
-        sector: get(r, idx.sector),
-        subSector: get(r, idx.subSector),
-        domain: get(r, idx.domain),
-        subDomain: get(r, idx.subDomain),
-        engine: get(r, idx.engine),
-        fuel: get(r, idx.fuel),
-        units: get(r, idx.units),
-        year: Math.round(year),
-        value,
-      },
-    ];
-  });
+  const rows: DemandRow[] = [];
+  let skipped = 0;
+  for (const r of cells.slice(1)) {
+    if (r.every((c) => text(c).trim() === '')) continue; // a blank line is not a problem
+    const yearText = get(r, idx.year);
+    const year = Number(yearText);
+    const valueText = get(r, idx.value);
+    const value = typeof r[idx.value] === 'number' ? (r[idx.value] as number) : Number(valueText);
+    // An empty Year cell is `Number('') = 0`, not a year: such a row (like one with no value) is skipped and counted.
+    if (yearText === '' || !Number.isFinite(year) || valueText === '' || !Number.isFinite(value)) {
+      skipped += 1;
+      continue;
+    }
+    rows.push({
+      sector: get(r, idx.sector),
+      subSector: get(r, idx.subSector),
+      domain: get(r, idx.domain),
+      subDomain: get(r, idx.subDomain),
+      engine: get(r, idx.engine),
+      fuel: get(r, idx.fuel),
+      units: get(r, idx.units),
+      year: Math.round(year),
+      value,
+    });
+  }
+  return { rows, skipped };
 }

@@ -123,18 +123,44 @@ export async function readScenarioFile(file: File | FileWithHandle, rememberHand
   return parsed;
 }
 
-/** בחירת קובץ דרך <input type="file">, בלי File System Access API. */
+/** How long after the window regains focus a picker may still deliver its file before it counts as cancelled (ms). */
+const PICKER_SETTLE_MS = 1500;
+
+/**
+ * A fallback for a browser that fires neither `change` nor `cancel` when the file dialog is dismissed: the window
+ * regains focus when the dialog closes, and if nothing was chosen by `delayMs` later, `onCancel` runs. Returns a
+ * function that stops the watch (call it when the picker settled). `target` is the window.
+ */
+export function settleOnFocus(target: EventTarget, onCancel: () => void, delayMs = PICKER_SETTLE_MS): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onFocus = () => {
+    clearTimeout(timer);
+    timer = setTimeout(onCancel, delayMs);
+  };
+  target.addEventListener('focus', onFocus);
+  return () => {
+    clearTimeout(timer);
+    target.removeEventListener('focus', onFocus);
+  };
+}
+
+/** Picks a file through <input type="file">, without the File System Access API. Rejects with an AbortError when cancelled. */
 export function pickFileWithInput(accept = '.json,application/json'): Promise<File> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
+    const stopWatching = settleOnFocus(window, () => reject(new DOMException('Cancelled', 'AbortError')));
     input.addEventListener('change', () => {
+      stopWatching();
       const file = input.files?.[0];
       if (file) resolve(file);
       else reject(new DOMException('No file selected', 'AbortError'));
     });
-    input.addEventListener('cancel', () => reject(new DOMException('Cancelled', 'AbortError')));
+    input.addEventListener('cancel', () => {
+      stopWatching();
+      reject(new DOMException('Cancelled', 'AbortError'));
+    });
     input.click();
   });
 }

@@ -99,7 +99,8 @@ function tidy(s: DemandScenario): DemandScenario {
 
 async function main() {
   const path = process.argv[2] ?? 'data/demand-model-for-bi.xlsx';
-  const rows = await readDemandWorkbook(readFileSync(path).buffer as ArrayBuffer);
+  const { rows, skipped } = await readDemandWorkbook(readFileSync(path).buffer as ArrayBuffer);
+  if (skipped) console.warn(`${skipped} rows without a usable year or value were left out`);
   const catalog = read('src/data/catalog.json');
   const subKeys = Object.fromEntries(
     catalog.sectors.filter((s: { subSectors?: unknown }) => s.subSectors).map((s: { key: string; subSectors: { key: string }[] }) => [s.key, s.subSectors.map((x) => x.key)]),

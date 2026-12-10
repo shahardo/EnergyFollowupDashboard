@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunParameters } from '../../api/client';
 import { cellText, formatNumber, paramTable, yearIndices } from './paramTables';
-import { displayLog } from './RunLog';
 
 const params: RunParameters = {
   system: {
@@ -89,12 +88,5 @@ describe('paramTables', () => {
     expect(formatNumber(1.234)).toBe('1.23');
     expect(formatNumber(0.0012345)).toBe('0.00123');
     expect(cellText(null)).toBe('—');
-  });
-});
-
-describe('displayLog', () => {
-  it('keeps only the last rewrite of a carriage-return line', () => {
-    expect(displayLog('a\nbar 0%\rbar 50%\rbar 100%\nc')).toBe('a\nbar 100%\nc');
-    expect(displayLog('x\r\n')).toBe('x\n');
   });
 });

@@ -76,6 +76,25 @@ function describeIssue(error: z.ZodError): string {
   return issue ? `${issue.path.join('.') || '(root)'}: ${issue.message}` : 'invalid';
 }
 
+/** Marks a response body that is not JSON (an HTML 502 page from a proxy, for example). */
+const NOT_JSON = Symbol('not-json');
+
+/** Parses a response body: empty is `null`, JSON is its value, anything else is `NOT_JSON` (never throws). */
+export function parseBody(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return NOT_JSON;
+  }
+}
+
+/** The server's `detail` string of an error body, if it has one. */
+function errorDetail(body: unknown): string | null {
+  const detail = (body as { detail?: unknown } | null | undefined)?.detail;
+  return typeof detail === 'string' ? detail : null;
+}
+
 /**
  * One request. With a `schema` the answer is validated: a body that does not match is an `ApiError` (502) naming the
  * bad field, so a wrong or old server cannot push malformed data into the stores or the charts.
@@ -107,8 +126,9 @@ async function call<T = unknown>(
       },
     });
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
-    if (!res.ok) throw new ApiError(res.status, typeof body?.detail === 'string' ? body.detail : res.statusText);
+    const body = parseBody(text);
+    if (!res.ok) throw new ApiError(res.status, errorDetail(body) ?? res.statusText);
+    if (body === NOT_JSON) throw new ApiError(502, 'unexpected response from the server (not JSON)');
     if (!schema) return body as T;
     const parsed = schema.safeParse(body);
     if (!parsed.success) throw new ApiError(502, `unexpected response from the server (${describeIssue(parsed.error)})`);

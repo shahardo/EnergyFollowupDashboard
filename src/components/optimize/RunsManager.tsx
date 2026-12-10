@@ -1,7 +1,8 @@
 import { ActionIcon, Button, Checkbox, Divider, Group, Modal, ScrollArea, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, RUN_NAME_MAX, type Run } from '../../api/client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, RUN_NAME_MAX, type Run } from '../../api/client';
+import { describeError } from '../../api/errorText';
 import { he } from '../../i18n/he';
 import { parseCsv, toCsv } from '../../io/csvExport';
 import { downloadBlob, downloadText } from '../../io/download';
@@ -49,9 +50,10 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const committing = useRef(false);
 
   const fail = (e: unknown) =>
-    notifications.show({ color: 'red', message: e instanceof ApiError ? `${he.server.error} (${e.message})` : he.server.error });
+    notifications.show({ color: 'red', message: `${he.server.error} (${describeError(e)})` });
 
   const load = useCallback(async () => {
     try {
@@ -80,6 +82,8 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
 
   /** Writes the staged changes to the server (deletions, then names), then closes. */
   const commit = async () => {
+    if (committing.current) return; // a second click or key press while the first write is still going
+    committing.current = true;
     setConfirming(false);
     setBusy(true);
     const deleted: string[] = [];
@@ -100,6 +104,7 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
       failed = true;
       fail(e);
     } finally {
+      committing.current = false;
       setBusy(false);
       // Whatever was written is no longer staged; a failure keeps the rest for another try
       setRuns((list) => list.filter((r) => !deleted.includes(r.id)));

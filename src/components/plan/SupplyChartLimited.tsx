@@ -42,7 +42,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   const expanded = useUiStore((s) => s.expanded);
   const compareScenario = useCompareStore((s) => s.supply);
   const { years, totals } = useSeries();
-  const plan = useLimitedSupply(true)!.plan;
+  const plan = useLimitedSupply(true).plan;
   const chartRef = useRef<ChartHandle>(null);
   const t = he.scenarioPlan;
   const gw = isPowerUnits(units);

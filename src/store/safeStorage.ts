@@ -4,6 +4,26 @@ import { createDebouncedWriter } from './debouncedWriter';
 /** The wait before a changed store is written: a slider drag changes the store many times a second. */
 export const WRITE_DELAY_MS = 200;
 
+let failureHandler: ((e: unknown) => void) | null = null;
+let failure: { error: unknown } | null = null;
+
+/**
+ * Registers what to do when a write to localStorage fails (a full quota, blocked storage), called once: from then on
+ * the app works but forgets its state when the page closes. A failure that came before the handler is delivered now.
+ * (A callback, so this file stays free of React and the notification library.)
+ */
+export function onStorageFailure(handler: (e: unknown) => void): void {
+  failureHandler = handler;
+  if (failure) handler(failure.error);
+}
+
+/** Remembers the first write failure and tells the handler (once). */
+function reportFailure(error: unknown): void {
+  if (failure) return;
+  failure = { error };
+  failureHandler?.(error);
+}
+
 /** localStorage שלא זורק שגיאה: אם הגישה נכשלת (מצב פרטי, אחסון חסום), האפליקציה ממשיכה לעבוד בלי שמירה. */
 const raw = {
   getItem: (k: string): string | null => {
@@ -16,8 +36,8 @@ const raw = {
   setItem: (k: string, v: string) => {
     try {
       localStorage.setItem(k, v);
-    } catch {
-      /* מתעלמים */
+    } catch (e) {
+      reportFailure(e); // the app goes on without saving; the user is told once
     }
   },
   removeItem: (k: string) => {

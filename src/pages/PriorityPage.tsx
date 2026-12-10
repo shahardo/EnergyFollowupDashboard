@@ -66,8 +66,9 @@ export function PriorityPage() {
   const idealMix = useMemo(() => mixMetrics(idealPoints, scoreOf, factors), [idealPoints, scoreOf, factors]);
   const activeMix = useMemo(() => mixMetrics(supplyPoints, scoreOf, factors), [supplyPoints, scoreOf, factors]);
 
-  const baseYear = years[0];
-  const horizonYear = years[years.length - 1];
+  // The series always has years (the schema needs horizon > base); the fallback only keeps a bad state from crashing.
+  const baseYear = years[0] ?? targetYear;
+  const horizonYear = years.at(-1) ?? targetYear;
   const kpiYears = [...new Set([targetYear, horizonYear])].filter((y) => years.includes(y)).sort((a, b) => a - b);
   const at = <T extends { year: number }>(xs: T[], y: number) => xs.find((x) => x.year === y);
 

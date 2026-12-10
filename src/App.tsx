@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { ExportDialog } from './components/layout/ExportDialog';
+import { ReplaceConfirm } from './components/layout/ReplaceConfirm';
 import { TopBar } from './components/layout/TopBar';
 import topBarClasses from './components/layout/TopBar.module.css';
 import { he } from './i18n/he';
@@ -118,6 +119,7 @@ function Shell() {
         </Container>
       </AppShell.Main>
       <ExportDialog />
+      <ReplaceConfirm />
       {dragging && (
         <Overlay fixed center backgroundOpacity={0.5} blur={2} zIndex={500}>
           <Text c="white" fz="xl" fw={700}>

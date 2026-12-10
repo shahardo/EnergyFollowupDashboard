@@ -50,3 +50,38 @@ describe('client abort handling', () => {
     expect(isAbortError(err)).toBe(false);
   });
 });
+
+describe('client error bodies', () => {
+  it('an HTML 502 page is an ApiError with its status, not a SyntaxError', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' })));
+    const err = await api.getRun('r1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(502);
+    expect((err as ApiError).message).toBe('Bad Gateway');
+  });
+
+  it('an HTML 200 page is a 502 ApiError ("not JSON")', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>hello</html>', { status: 200 })));
+    const err = await api.getRun('r1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toContain('not JSON');
+  });
+
+  it('health() answers null at once for a non-JSON answer (no second slow attempt)', async () => {
+    const fetchMock = vi.fn(async () => new Response('<html>Not Found</html>', { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await api.health()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('describeError turns the kinds of ApiError into Hebrew sentences', async () => {
+    const { describeError } = await import('./errorText');
+    const { he } = await import('../i18n/he');
+    expect(describeError(new ApiError(0, 'timeout'))).toBe(he.server.errors.timeout);
+    expect(describeError(new ApiError(502, 'Bad Gateway'))).toBe(he.server.errors.serverDown(502));
+    expect(describeError(new ApiError(502, 'unexpected response from the server (x)'))).toBe(he.server.errors.badAnswer);
+    expect(describeError(new ApiError(401, 'x'))).toBe(he.server.tokenNeeded);
+    expect(describeError(new ApiError(404, 'run not found'))).toBe('run not found');
+    expect(describeError(new Error('boom'))).toBe('boom');
+  });
+});

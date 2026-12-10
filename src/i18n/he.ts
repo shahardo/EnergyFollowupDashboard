@@ -42,6 +42,15 @@ export const he = {
     token: 'טוקן הרצה',
     tokenHint: 'השרת דורש טוקן לשמירה ולהרצה. הטוקן נשמר רק בדפדפן הזה.',
     tokenNeeded: 'השרת דורש טוקן הרצה: אפשר להזין אותו פעם אחת בחלון ⚙ (שמירה בשרת).',
+    /** What an `ApiError` says to the user, by kind (the server's own text is appended where it helps). */
+    errors: {
+      timeout: 'השרת לא ענה בזמן.',
+      unreachable: 'אין חיבור לשרת.',
+      badAnswer: 'השרת החזיר תשובה לא תקינה.',
+      tooLarge: 'הבקשה גדולה מדי לשרת.',
+      busy: 'השרת עסוק: אפשר לנסות שוב בעוד רגע.',
+      serverDown: (status: number) => `השרת לא זמין כרגע (${status}).`,
+    },
     kinds: { demand: 'ביקוש', supply: 'היצע', projects: 'משימות' } as Record<string, string>,
   },
   /** The optimisation tab's model-assumptions section: technology table with LCOE, system assumptions. */
@@ -179,6 +188,11 @@ export const he = {
     runPanelTitle: 'ההרצה',
     log: 'פלט הפותר',
     logEmpty: 'עוד אין פלט…',
+    /** Shown when reading the log keeps failing: what happened, and the button that starts reading again. */
+    logStalled: (reason: string) => `קריאת הפלט נעצרה אחרי כמה כשלונות (${reason}).`,
+    reconnect: 'התחברות מחדש',
+    /** The poll of the run itself (status, queue position) gave up. */
+    pollStalled: (reason: string) => `המעקב אחרי ההרצה נעצר אחרי כמה כשלונות (${reason}).`,
     params: {
       title: 'פרמטרי ההרצה',
       hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה. טבלאות לפי שנה מציגות כל חמש שנים (קובץ ה-CSV מכיל את כולן).',
@@ -536,7 +550,16 @@ export const he = {
     /** Confirmation for resetting a preset scenario (demand or supply), by its name. */
     resetConfirmPreset: (name: string) => `לאפס את "${name}" לערכי הדוגמה? שינויים שלא נשמרו יאבדו.`,
   },
+  /** Browser storage (localStorage) problems. */
+  storage: {
+    writeFailed: 'לא ניתן לשמור בדפדפן (האחסון מלא או חסום): השינויים ייאבדו בסגירת הדף. כדאי לשמור קובץ דרך ⚙.',
+  },
   files: {
+    /** Opening a file over data that was edited since it was last loaded or saved. */
+    replaceTitle: 'החלפת נתונים שנערכו',
+    replaceConfirm: 'פתיחה והחלפה',
+    replaceMessage: (kind: string, name: string) =>
+      `יש שינויים שלא נשמרו ב"${name}" (${kind}). לפתוח את הקובץ במקומם?`,
     saved: 'התרחיש נשמר',
     loadedDemand: 'תרחיש הביקוש נטען',
     loadedSupply: 'תרחיש ההיצע נטען',
@@ -553,16 +576,18 @@ export const he = {
     hint: 'הייבוא נכנס לתרחיש הביקוש הפעיל; מגזרים שאין להם נתונים בקובץ נשארים כמו שהם.',
     description: 'קובץ ביקוש (Excel)',
     loaded: (name: string) => `נתוני הביקוש מ-"${name}" נטענו`,
-    report: (matched: number, years: string, kept: string, ignored: number) =>
+    report: (matched: number, years: string, kept: string, ignored: number, skipped = 0) =>
       [
         `${matched} מגזרים ותתי-מגזרים קיבלו נתונים שנתיים (${years}).`,
         kept ? `בלי נתונים בקובץ, נשארו כמו שהם: ${kept}.` : '',
         ignored ? `${ignored} קטגוריות בקובץ לא זוהו והושמטו.` : '',
+        skipped ? `${skipped} שורות בלי שנה או ערך תקינים הושמטו.` : '',
       ]
         .filter(Boolean)
         .join(' '),
     nothing: 'לא נמצאו בקובץ נתוני ביקוש שמתאימים למגזרים של הדשבורד.',
     noSheet: 'לא נמצא בקובץ גיליון עם העמודות Year, Value ו-Fuel.',
+    unreadable: (reason: string) => `לא ניתן לקרוא את הקובץ: ${reason}`,
     error: 'ייבוא הביקוש נכשל',
     exportError: 'ייצוא הביקוש נכשל',
     /** The growth slider of a sector on yearly data is an adjustment on top of the file's values. */

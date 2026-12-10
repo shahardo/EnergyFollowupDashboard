@@ -325,7 +325,17 @@ export const SystemOverridesSchema = z.object({
 });
 
 // ---------- מעקב ----------
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך בפורמט YYYY-MM-DD');
+/** Whether a string is `YYYY-MM-DD` and a day that exists (`2025-13-45` and `2025-02-30` are not). */
+export function isRealIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'תאריך בפורמט YYYY-MM-DD')
+  .refine(isRealIsoDate, 'תאריך לא קיים בלוח השנה');
 
 /** סטטוס משימה: בזמן, בסיכון, מתעכב. */
 export const ProjectStatusSchema = z.enum(['on-track', 'at-risk', 'delayed']);

@@ -194,12 +194,15 @@ src/
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin; the read calls
-                         take `{ signal }` (an abort by the caller is an `AbortError`, `isAbortError`; a timeout is an `ApiError`)
+                         take `{ signal }` (an abort by the caller is an `AbortError`, `isAbortError`; a timeout is an `ApiError`); the status is checked before the body is parsed, so an HTML 502 page is an
+                         `ApiError` with its status (not a SyntaxError) and `health()` answers null at once; `api/errorText.ts` `describeError` turns an `ApiError` into a Hebrew sentence (`he.server.errors`)
   api/schemas.ts         Zod schemas of every server answer (Health, Run, RunResult, RunLog, RunParameters, ScenarioMeta, AutoAdjustResult); the client parses each response with its
                          schema (a mismatch is an `ApiError` 502 naming the bad field) and the client's types are `z.infer` of them; `api/fixtures/` has a real run result and parameters
                          (trimmed, captured from a backend solve) that the schema tests parse; AutoFillPanel falls back to the browser's auto-adjust when the server's answer is invalid
   pages/optimize/        latestOnly (the "newest request wins" guard: `begin()` aborts the previous request, `cancel()` on unmount), useRunPolling (polls the run on
-                         display: one request at a time, aborted when the run changes or the page unmounts); OptimizePage's show / open / history Select go through
+                         display: one request at a time, aborted when the run changes or the page unmounts; after a failure it waits longer each time, `backoff.ts` 1 s → 10 s, and gives up after 8 in a row:
+                         `stalled` + `reconnect()`, shown above the run panel; `sameRun` keeps the old object when a poll changed nothing); `logLines.ts` (the solver output as the last 5,000 lines: `appendLog`
+                         splits only the new chunk, `\r`-rewritten lines at their last state; RunLog has its own backoff and reconnect button); OptimizePage's show / open / history Select go through
                          one `latestOnly`, and the submit watch and request end with the page
   store/linkStores.ts    linkStores(): the explicit demand → supply preset link (idempotent, returns an unlink function)
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
@@ -286,7 +289,7 @@ workbook and keeps its parametric sample. The catalogue's transport shares are t
 The presets are checked against the workbook in `demandWorkbook.test.ts`. **Import / export in the UI:** the ⚙
 modal's "ביקוש מקובץ Excel" card (plan tabs) imports a workbook into the active demand slot (sectors it covers get
 series, others are kept, sub-sectors an older scenario lacks are added; a notification lists what matched / was kept /
-was ignored; dropping an .xlsx on the window does the same) and exports the active scenario in the same format (gross
+was ignored (rows with an empty or invalid Year / Value are left out and counted: `parseDemandSheet` returns `{ rows, skipped }`; a workbook with no demand sheet is a `NoDemandSheetError`, any other read error keeps its reason); dropping an .xlsx on the window does the same) and exports the active scenario in the same format (gross
 demand per sector or sub-sector and carrier, TOE, rows that map back to the same keys; a sector the rules don't know goes
 under Sector "Dashboard" with its key as Domain). Embedded, the export shows CSV text instead. OSeMOSYS: the base year's
 reserve margin is 0 (it is the existing fleet, no new build), the planning reserve applies from the next year.
@@ -672,8 +675,10 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
 - In RTL, the left arrow key increases a slider value (min is on the right).
 - Zustand selectors must return stable values (state fields or store actions). A selector that
   builds a new function or object each call causes an infinite render loop (React error #185).
-- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app. Store writes are debounced per key (`debouncedWriter.ts`, 200 ms trailing; `getItem` sees a pending value) and flushed on `visibilitychange` (hidden) and `pagehide`, so a slider drag writes once, not on every tick (about 300 KB of JSON each); `safeSetItem` (the `/backup` copy) writes at once.
+- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app. Store writes are debounced per key (`debouncedWriter.ts`, 200 ms trailing; `getItem` sees a pending value) and flushed on `visibilitychange` (hidden) and `pagehide`, so a slider drag writes once, not on every tick (about 300 KB of JSON each); `safeSetItem` (the `/backup` copy) writes at once. A failed write (full quota, blocked storage) calls the handler registered with `onStorageFailure` once (`main.tsx` shows one notification that changes are no longer kept).
   Persisted state is re-validated with Zod on load and **repaired, not replaced**: a source / sector / field / task that fails the schema takes its value from the baseline (`store/persistRecovery.ts`), a copy of the saved blob is kept under `<key>/backup`, and one notification says so. Edits that would not load again (an operating life below 1, an efficiency of 0) are clamped by `sanitizeSourcePatch` and the gear's limits (`ECONOMICS_LIMITS`).
+- **Opening a file over edited data asks first** (`io/slots.ts`, `io/editState.ts`, `io/replaceConfirm.ts`, `layout/ReplaceConfirm.tsx`): a slot (a demand / supply preset slot, or the projects list) counts as edited when it differs from what it was last loaded from or saved to a file, else from its preset; then open, drop and open-from-server show a Mantine confirm. Reset forgets the saved state. A file-picker that fires neither `change` nor `cancel` is settled by `settleOnFocus`.
+- **Dates are real days:** `isoDate` in the schema (and `IsoDate` in `schema.py`) refuses `2025-13-45` (a regex alone passed it); `parseDate` gives NaN for such a string instead of rolling over.
 - File handles (Chrome/Edge "Save" to the same file) are kept in memory in `scenarioFiles.ts`,
   never persisted.
 - **The app must also work embedded in a sandboxed iframe** (the claude.ai Artifact). There,

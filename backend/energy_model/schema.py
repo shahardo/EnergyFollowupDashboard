@@ -6,9 +6,10 @@ dict-ים בצורת ה-JSON (model_dump(exclude_none=True)). tests/test_schema.
 
 from __future__ import annotations
 
+from datetime import date as _date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 SCHEMA_VERSION = "energy-dashboard/v2"
 
@@ -20,7 +21,18 @@ Unit = Annotated[float, Field(ge=0, le=1)]
 AxisScore = Annotated[float, Field(ge=0, le=10)]
 DemandPreset = Literal["low", "medium", "high"]
 SupplyPreset = Literal["reference", "declared", "tested"]
-IsoDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+def _real_date(value: str) -> str:
+    """A `YYYY-MM-DD` that is a day that exists (``2025-13-45`` and ``2025-02-30`` are not)."""
+    try:
+        _date.fromisoformat(value)
+    except ValueError as e:
+        raise ValueError("not a real calendar date") from e
+    return value
+
+
+IsoDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$"), AfterValidator(_real_date)]
 
 
 class Model(BaseModel):

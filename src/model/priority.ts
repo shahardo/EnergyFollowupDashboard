@@ -185,6 +185,16 @@ const SHORTFALL_ENERGY_EPS = 0.05 * J_PER_TWH;
 const SHORTFALL_POWER_EPS = 0.05 * W_PER_GW;
 
 /**
+ * The first year any source has a capacity point in: the base year when the demand has no years. Throws when the
+ * scenario has no capacity points either (there is no sensible year to start from, and the clock must not decide).
+ */
+function firstCapacityYear(scenario: SupplyScenario): number {
+  const years = scenario.sources.flatMap((s) => s.capacity.map((p) => p.year));
+  if (!years.length) throw new Error('idealSupply: the demand has no years and the scenario has no capacity points');
+  return Math.min(...years);
+}
+
+/**
  * עקומת האספקה האידאלית: מתחילים מהצי הקיים (עם השבתה מוקדמת של ערוצים שהציון שלהם נמוך מהסף), ובונים
  * את כל ההספק החדש בהשלמה האוטומטית (autoFill) לפי הדירוג: פער האנרגיה לפי סדר הציון, ואחריו פער השיא,
  * קודם ממקורות יציבים, ובכל ערוץ רק משנת ההתחלה שלו (startYearsFor). ערוץ שמושבת נשאר בדירוג (בדרך כלל בסופו), ולכן נבנה מחדש רק אם הערוצים שמעליו לא מספיקים.
@@ -197,7 +207,7 @@ export function idealSupply(
   opts: IdealOptions,
 ): IdealResult {
   const years = demand.map((d) => d.year);
-  const baseYear = years[0] ?? new Date().getFullYear();
+  const baseYear = years[0] ?? firstCapacityYear(scenario);
   const ranking = rankSources(scenario.sources, scoreOf, opts, baseYear);
   const retired = ranking.filter((r) => r.retiring).map((r) => r.key);
   const fleet = existingFleet(scenario, baseYear, new Set(retired), opts.retireByYear, opts.maxPower);

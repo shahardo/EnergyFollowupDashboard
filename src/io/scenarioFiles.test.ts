@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baselineDemand, baselineProjects, baselineSupply } from '../data/baseline';
-import { parseScenarioText, ScenarioFileError, serialize } from './scenarioFiles';
+import { parseScenarioText, ScenarioFileError, serialize, settleOnFocus } from './scenarioFiles';
 
 describe('scenario files', () => {
   it('round-trips demand and supply', () => {
@@ -17,5 +17,42 @@ describe('scenario files', () => {
     const badProject = JSON.parse(serialize('projects', baselineProjects));
     badProject.data.projects[0].plannedEnd = '2000-01-01';
     expect(() => parseScenarioText(JSON.stringify(badProject))).toThrow(/plannedEnd/);
+  });
+});
+
+describe('settleOnFocus', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('cancels when the window regains focus and nothing arrives', () => {
+    vi.useFakeTimers();
+    const win = new EventTarget();
+    const onCancel = vi.fn();
+    settleOnFocus(win, onCancel, 1000);
+    win.dispatchEvent(new Event('focus'));
+    vi.advanceTimersByTime(999);
+    expect(onCancel).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cancel once stopped (the file arrived)', () => {
+    vi.useFakeTimers();
+    const win = new EventTarget();
+    const onCancel = vi.fn();
+    const stop = settleOnFocus(win, onCancel, 1000);
+    win.dispatchEvent(new Event('focus'));
+    stop();
+    vi.advanceTimersByTime(5000);
+    win.dispatchEvent(new Event('focus'));
+    vi.advanceTimersByTime(5000);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('does nothing before the window regains focus', () => {
+    vi.useFakeTimers();
+    const onCancel = vi.fn();
+    settleOnFocus(new EventTarget(), onCancel, 1000);
+    vi.advanceTimersByTime(60_000);
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });
