@@ -48,7 +48,7 @@ function roundShares(values: number[]): number[] {
   const sum = values.reduce((a, b) => a + b, 0);
   if (sum === 0) return r;
   const i = r.indexOf(Math.max(...r));
-  r[i] = Math.round((r[i] + 1 - r.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
+  r[i] = Math.round((r[i]! + 1 - r.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
   return r;
 }
 
@@ -86,8 +86,8 @@ function tidy(s: DemandScenario): DemandScenario {
               subSectors: x.subSectors.map((y, i) => ({
                 ...y,
                 label: RELABEL[y.key] ?? y.label,
-                elecShare: elec[i],
-                fuelShare: fuel[i],
+                elecShare: elec[i]!,
+                fuelShare: fuel[i]!,
                 ...(y.series ? { series: series(y.series) } : {}),
               })),
             };

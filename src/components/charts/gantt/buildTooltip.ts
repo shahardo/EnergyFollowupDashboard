@@ -16,7 +16,7 @@ export function buildTooltip(c: GanttCtx) {
     formatter: (params: { seriesId: string; dataIndex: number; data: GanttRow }) => {
       const t = he.tracking;
       if (params.seriesId === 'kpi') {
-        const s = groups[params.dataIndex].source;
+        const s = groups[params.dataIndex]!.source;
         const n = s.counts['on-track'] + s.counts['at-risk'] + s.counts.delayed;
         return [
           `<b>${escapeHtml(s.label)}</b>`,
@@ -31,7 +31,7 @@ export function buildTooltip(c: GanttCtx) {
       if (params.seriesId !== 'tasks') return '';
       const { project: p, status, value } = params.data;
       const exp = expectedProgress(p, asOf);
-      const proj = value[4] > 0 ? formatDate(value[4]) : t.cannotEstimate;
+      const proj = value[4]! > 0 ? formatDate(value[4]!) : t.cannotEstimate;
       const src = escapeHtml(sourceLabel.get(p.channel) ?? p.channel);
       return [
         `<b>${escapeHtml(p.name)}</b>`,

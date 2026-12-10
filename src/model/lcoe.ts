@@ -90,7 +90,7 @@ export const defaultBuildYear = (source: SupplySource, baseYear: number): number
 export function fuelPriceAt(system: LcoeSystem, commodity: string, year: number): number {
   const path = system.fuelPaths?.[commodity];
   if (!path || path.points.length === 0) return system.fuelPrices[commodity] ?? 0;
-  return year < path.points[0].year ? path.points[0].price : carbonPriceAt(path, year);
+  return year < path.points[0]!.year ? path.points[0]!.price : carbonPriceAt(path, year);
 }
 
 /** The fuel cost of one J of output ($/J) in `year`: price of the input fuel over the efficiency; 0 without an input fuel. */
@@ -217,20 +217,20 @@ export function lcoeTable(
   });
   // The cheapest enabled firm source that emits CO₂ (the first one on a tie).
   const comp = supply.sources.reduce<{ source: SupplySource; lcoe: number } | null>((best, s, i) => {
-    const v = rows[i].lcoe;
+    const v = rows[i]!.lcoe;
     if (v === undefined || !s.enabled || s.capacityCredit < FIRM_CREDIT_MIN || !((s.emissionFactor ?? 0) > 0)) return best;
     return !best || v < best.lcoe ? { source: s, lcoe: v } : best;
   }, null);
   if (comp) {
     supply.sources.forEach((s, i) => {
-      const v = rows[i].lcoe;
+      const v = rows[i]!.lcoe;
       if (v === undefined) return;
       if (s.key === comp.source.key || v <= comp.lcoe) {
-        rows[i].breakEven = 0;
+        rows[i]!.breakEven = 0;
         return;
       }
-      const be = breakEvenCarbon(s, comp.source, system, baseYear, rows[i].buildYear);
-      if (be !== null) rows[i].breakEven = be;
+      const be = breakEvenCarbon(s, comp.source, system, baseYear, rows[i]!.buildYear);
+      if (be !== null) rows[i]!.breakEven = be;
     });
   }
   return rows;

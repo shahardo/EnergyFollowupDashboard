@@ -14,7 +14,7 @@ export interface SupplyPoint {
 /** Linear interpolation between the anchor points (W). Before the first point and after the last the value is flat. */
 export function interpolateCapacity(points: CapacityPoint[], year: number): number {
   // The points are almost always sorted already (setCapacityAt sorts); a copy is sorted only when needed.
-  const isSorted = points.every((p, i) => i === 0 || points[i - 1].year <= p.year);
+  const isSorted = points.every((p, i) => i === 0 || points[i - 1]!.year <= p.year);
   return lerpSeries(isSorted ? points : [...points].sort((a, b) => a.year - b.year), year, (p) => p.power);
 }
 
@@ -70,7 +70,7 @@ export function setAnchorSmooth(
   const last = visibleYears[visibleYears.length - 1];
   const next = points.map((p) => {
     if (p.year === year) return { year, power };
-    if (visible.has(p.year) || p.year < first || p.year > last) return p;
+    if (visible.has(p.year) || p.year < first! || p.year > last!) return p;
     return { year: p.year, power: roundEditedPower(pchip(visibleYears, ys, p.year)) };
   });
   if (!points.some((p) => p.year === year)) next.push({ year, power });
@@ -97,7 +97,7 @@ export function scaleCapacityFrom(
   }
   const factor = power / old;
   let next = setCapacityAt(points, horizonYear, old);
-  const firstYear = next[0].year;
+  const firstYear = next[0]!.year;
   if (fromYear > firstYear && !next.some((p) => p.year === fromYear)) {
     next = setCapacityAt(next, fromYear, interpolateCapacity(points, fromYear));
   }

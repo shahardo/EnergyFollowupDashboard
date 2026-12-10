@@ -20,7 +20,7 @@ export function buildTaskSeries(c: GanttCtx) {
       const projected = api.value(4);
       const h = Math.min(api.size([0, 1])[1] * 0.76, 24);
       const y = yMid - h / 2;
-      const { status, project } = rows[params.dataIndex];
+      const { status, project } = rows[params.dataIndex]!;
       const color = statusColors[status];
       const fill = channelColor(project.channel);
       const cs = params.coordSys;

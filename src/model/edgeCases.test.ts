@@ -68,7 +68,7 @@ describe('empty and invalid inputs', () => {
 
   it('a growth rate of -100% or less is refused by the schema', () => {
     const bad = structuredClone(demandPresets.medium);
-    bad.sectors[0].growthRate = -1.5;
+    bad.sectors[0]!.growthRate = -1.5;
     expect(DemandScenarioSchema.safeParse(bad).success).toBe(false);
   });
 

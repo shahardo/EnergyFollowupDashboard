@@ -13,7 +13,7 @@ export const trilemmaScores: Record<string, TrilemmaScore> = Object.fromEntries(
 );
 
 /** A channel's scores by source key; an unknown channel gets the values of "other". */
-export const scoreFor = (key: string): TrilemmaScore => trilemmaScores[key] ?? trilemmaScores.other;
+export const scoreFor = (key: string): TrilemmaScore => trilemmaScores[key] ?? trilemmaScores.other!;
 
 /**
  * The sample potential (max total power, W) of each channel in Israel by 2050, from the catalogue's `potentialGW`. The

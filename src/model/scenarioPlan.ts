@@ -112,20 +112,20 @@ export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: G
     // The rate on the 0.01 GW grid, so rounding never lets a rise exceed it.
     const rate = Math.floor(gas.maxBuildRate / POWER_STEP + 1e-6) * POWER_STEP;
     const locked = Math.max(1, years.filter((y) => y <= (opts.historyUntil ?? -Infinity)).length);
-    for (let i = need.length - 2; i >= locked; i--) power[i] = Math.max(need[i], power[i + 1] - rate);
+    for (let i = need.length - 2; i >= locked; i--) power[i] = Math.max(need[i]!, power[i + 1]! - rate);
     for (let i = locked; i < need.length; i++) {
-      const cap = power[i - 1] + rate;
-      if (power[i] > cap) power[i] = cap;
-      if (need[i] > power[i]) rateShort.push({ year: years[i], power: need[i] - power[i] });
+      const cap = power[i - 1]! + rate;
+      if (power[i]! > cap) power[i] = cap;
+      if (need[i]! > power[i]!) rateShort.push({ year: years[i]!, power: need[i]! - power[i]! });
     }
   }
   // One entry per year: the build-rate gap and the unservable term, whichever is larger.
   const gap = new Map(rateShort.map((x) => [x.year, x.power]));
   years.forEach((year, i) => {
-    if (blocked[i] > 0) gap.set(year, Math.max(gap.get(year) ?? 0, blocked[i]));
+    if (blocked[i]! > 0) gap.set(year, Math.max(gap.get(year) ?? 0, blocked[i]!));
   });
   const shortfall: GasShortfall[] = years.filter((y) => gap.has(y)).map((year) => ({ year, power: gap.get(year)! }));
-  const curve = years.map((year, i) => ({ year, power: power[i] }));
+  const curve = years.map((year, i) => ({ year, power: power[i]! }));
   return { scenario: withCurve(scenario, GAS_KEY, curve), shortfall };
 }
 
@@ -134,7 +134,7 @@ export const refillGas = (scenario: SupplyScenario, totals: DemandTotal[], opts:
   fillGas(scenario, totals, opts).scenario;
 
 /** The demand's base and horizon years. */
-const span = (totals: DemandTotal[]) => ({ base: totals[0].year, horizon: totals[totals.length - 1].year });
+const span = (totals: DemandTotal[]) => ({ base: totals[0]!.year, horizon: totals[totals.length - 1]!.year });
 
 /**
  * Applies one power channel's rule to the supply scenario: its curve is rewritten (fleet + rule, up to its `maxPower`)

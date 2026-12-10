@@ -21,9 +21,9 @@ describe('demand store presets', () => {
     st().updateSector('residential', { growthRate: 0.09 });
     st().select('high');
     expect(st().scenario).toBe(st().scenarios.high);
-    expect(st().scenario.sectors[0].growthRate).toBe(demandPresets.high.sectors[0].growthRate);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(demandPresets.high.sectors[0]!.growthRate);
     st().select('medium');
-    expect(st().scenario.sectors[0].growthRate).toBe(0.09);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(0.09);
   });
 
   it('reset restores only the active preset', () => {
@@ -32,8 +32,8 @@ describe('demand store presets', () => {
     st().select('low');
     st().updateSector('residential', { growthRate: 0.08 });
     st().reset();
-    expect(st().scenario.sectors[0].growthRate).toBe(demandPresets.low.sectors[0].growthRate);
-    expect(st().scenarios.medium.sectors[0].growthRate).toBe(0.09);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(demandPresets.low.sectors[0]!.growthRate);
+    expect(st().scenarios.medium.sectors[0]!.growthRate).toBe(0.09);
   });
 
   it('a file with a preset loads into that slot; one without goes to the active slot', () => {
@@ -145,7 +145,7 @@ describe('persisted state from before SI (v1 shapes)', () => {
     const s = sOpts.migrate!({ active: 'declared', scenarios: { medium: { declared: supplyV1 } } }, 4) as {
       scenarios: Record<string, Record<string, { sources: { capacity: { power: number }[] }[] }>>;
     };
-    const solar = s.scenarios.medium.declared.sources.find((x) => (x as unknown as { key: string }).key === 'solar')!;
+    const solar = s.scenarios.medium!.declared!.sources.find((x) => (x as unknown as { key: string }).key === 'solar')!;
     expect(solar.capacity.at(-1)!.power).toBeCloseTo(
       SupplyFileSchema.parse((await import('../io/fixtures/v2-sample-supply-medium-declared.json')).default).data.sources.find(
         (x) => x.key === 'solar',

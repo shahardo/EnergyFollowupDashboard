@@ -248,7 +248,7 @@ export function applyDemandRows(
       });
       const total = sumSeries(series);
       const at = (c: SeriesCarrier) => seriesAt(total, baseYear, c);
-      const share = (i: number, c: SeriesCarrier) => (at(c) > 0 ? seriesAt(series[i], baseYear, c) / at(c) : 0);
+      const share = (i: number, c: SeriesCarrier) => (at(c) > 0 ? seriesAt(series[i]!, baseYear, c) / at(c) : 0);
       const subSectors = subList.map((x, i) => {
         const rest = omit(x, 'growthRate');
         return {
@@ -293,7 +293,7 @@ export function finishImport(scenario: DemandScenario, fileName: string): Demand
   const parsed = DemandScenarioSchema.safeParse({ ...scenario, name });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw new Error(`${issue.path.join('.') || '(root)'}: ${issue.message}`);
+    throw new Error(`${issue!.path.join('.') || '(root)'}: ${issue!.message}`);
   }
   return parsed.data;
 }
@@ -374,7 +374,7 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
     const l = EXPORT_LABELS[key] ?? { en: ['Dashboard', 'Dashboard', key, ''], he: ['דשבורד', 'דשבורד', label, ''] };
     const [fEn, fHe] = FUEL_LABELS[carrier];
     years.forEach((year, i) => {
-      out.push([...l.en, '', fEn, 'TOE', ...l.he, '', '', fHe, '', year, values[i] / J_PER_TOE]);
+      out.push([...l.en, '', fEn, 'TOE', ...l.he, '', '', fHe, '', year, values[i]! / J_PER_TOE]);
     });
   };
   const neOf = (s: SectorDemand, c: 'fuels' | 'gas') => years.map((y) => ne.get(`${s.key}|${y}`)?.[c] ?? 0);
@@ -392,8 +392,8 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
           return sub.fuelShare;
         };
         emit(sub.key, sub.label, 'electricity', years.map((y) => subSectorEnergy(s, sub, y, baseYear, horizonYear)));
-        emit(sub.key, sub.label, 'fuels', years.map((y, i) => fuels[i] * share(y, 'fuels')));
-        emit(sub.key, sub.label, 'gas', years.map((y, i) => gas[i] * share(y, 'gas')));
+        emit(sub.key, sub.label, 'fuels', years.map((y, i) => fuels[i]! * share(y, 'fuels')));
+        emit(sub.key, sub.label, 'gas', years.map((y, i) => gas[i]! * share(y, 'gas')));
       }
       continue;
     }

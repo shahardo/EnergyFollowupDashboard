@@ -71,7 +71,7 @@ function upgradeSector(s: SectorDemand, base: SectorDemand | undefined): SectorD
       ? {
           subSectors: [
             ...s.subSectors!,
-            ...plainSubs(newSubs).map((x) => ({ ...x, elecShare: 0, fuelShare: 0, ...(s.series ? { series: [{ year: s.series[0].year, electricity: 0, fuels: 0, gas: 0 }] } : {}) })),
+            ...plainSubs(newSubs).map((x) => ({ ...x, elecShare: 0, fuelShare: 0, ...(s.series ? { series: [{ year: s.series[0]!.year, electricity: 0, fuels: 0, gas: 0 }] } : {}) })),
           ],
         }
       : {}),

@@ -37,7 +37,7 @@ export const DemandSeriesSchema = z
   .array(DemandSeriesPointSchema)
   .min(1)
   .max(200)
-  .refine((pts) => pts.every((pt, i) => i === 0 || pt.year >= pts[i - 1].year), 'series must be sorted by year');
+  .refine((pts) => pts.every((pt, i) => i === 0 || pt.year >= pts[i - 1]!.year), 'series must be sorted by year');
 
 /**
  * A sub-sector (for example private transport): a share of the sector's base value in electricity and in non-electric demand, and its own growth
@@ -305,7 +305,7 @@ export const CarbonPriceSchema = z
   .object({
     points: z.array(z.object({ year: z.number().int().min(2000).max(2100), price: z.number().nonnegative().finite() })),
   })
-  .refine((p) => p.points.every((pt, i) => i === 0 || pt.year > p.points[i - 1].year), 'points must be sorted by year');
+  .refine((p) => p.points.every((pt, i) => i === 0 || pt.year > p.points[i - 1]!.year), 'points must be sorted by year');
 
 /**
  * Settings of an optimisation run that override the sample system in `energySystem.json`. Each field is optional and a

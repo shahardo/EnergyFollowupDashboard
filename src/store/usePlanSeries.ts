@@ -43,7 +43,7 @@ export function usePlanSupply(enabled = true): PlanSupply | null {
   if (!enabled) return null;
   if (planCache?.demand !== demand || planCache.totals !== series.totals || planCache.supply !== supply) {
     const m = measureNonElectric(demand, nonElectricFor(demand, series), series.years);
-    const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
+    const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i]!.netEnergy, gas: m.gas[i]!.netEnergy }));
     planCache = {
       demand,
       totals: series.totals,
@@ -79,7 +79,7 @@ export function useLimitedSupply(enabled: boolean): LimitedSupply | null {
   if (!enabled) return null;
   if (limitedCache?.demand !== demand || limitedCache.totals !== series.totals || limitedCache.supply !== supply) {
     const m = measureNonElectric(demand, nonElectricFor(demand, series), series.years);
-    const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
+    const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i]!.netEnergy, gas: m.gas[i]!.netEnergy }));
     const filled = fillGas(supply, series.totals, { historyUntil: HISTORY_UNTIL });
     const plan = planSupply(filled.scenario, series.years, series.totals, fuels);
     limitedCache = {

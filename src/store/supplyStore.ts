@@ -191,7 +191,7 @@ export const useSupplyStore = create<SupplyState>()(
         set(
           patchActive((sc) => ({
             ...sc,
-            sources: sc.sources.map((s) => (patches[s.key] ? detachIfEdited(s, sanitizeSourcePatch(patches[s.key])) : s)),
+            sources: sc.sources.map((s) => (patches[s.key] ? detachIfEdited(s, sanitizeSourcePatch(patches[s.key]!)) : s)),
           })),
         ),
       setRules: (patches, totals) =>

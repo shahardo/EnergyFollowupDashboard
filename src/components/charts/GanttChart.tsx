@@ -101,9 +101,9 @@ export const GanttChart = forwardRef<ChartHandle, Props>(function GanttChart(
       };
     });
     // ── The time axis ──────────────────────────────────────────────────────
-    const plannedMax = Math.max(now, ...rows.map((r) => r.value[2]));
+    const plannedMax = Math.max(now, ...rows.map((r) => r.value[2]!));
     // A very distant expected end (a very slow pace) does not stretch the axis: the dashed bar is cut at the edge.
-    const allTimes = rows.flatMap((r) => [r.value[1], Math.min(Math.max(r.value[2], r.value[4]), plannedMax + 2 * YEAR), now]);
+    const allTimes = rows.flatMap((r) => [r.value[1]!, Math.min(Math.max(r.value[2]!, r.value[4]!), plannedMax + 2 * YEAR), now]);
     const min = allTimes.length ? Math.min(...allTimes) - TIME_PAD : now - YEAR;
     const max = allTimes.length ? Math.max(...allTimes) + TIME_PAD : now + YEAR;
 

@@ -106,8 +106,8 @@ describe('the run token', () => {
     }));
     await api.listRuns();
     await api.cancelRun('r1');
-    expect(seen[0]['X-Run-Token']).toBeUndefined();
-    expect(seen[1]['X-Run-Token']).toBe('secret');
+    expect(seen[0]!['X-Run-Token']).toBeUndefined();
+    expect(seen[1]!['X-Run-Token']).toBe('secret');
   });
 });
 

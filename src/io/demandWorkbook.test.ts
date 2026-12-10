@@ -97,7 +97,7 @@ describe('applyDemandRows', () => {
     ], {}, subKeys);
     const tr = scenario.sectors.find((s) => s.key === 'transport')!;
     expect(tr.subSectors!.map((s) => s.elecShare)).toEqual([1, 0, 0, 0, 0, 0, 0]);
-    expect(tr.subSectors![0].fuelShare).toBe(0.75);
+    expect(tr.subSectors![0]!.fuelShare).toBe(0.75);
     expect(tr.subSectors!.every((s) => s.series)).toBe(true);
     expect(tr.nonElectric).toEqual({ fuels: 4 * J_PER_TOE, gas: 0, growthRate: 0 });
   });
@@ -129,7 +129,7 @@ describe('demandRows', () => {
     const back = applyDemandRows(d, readBack(d), {}, subKeys).scenario;
     const e1 = projectDemand(d);
     const e2 = projectDemand(back);
-    e1.forEach((x, i) => expect(e2[i].energy / x.energy).toBeCloseTo(1, 9));
+    e1.forEach((x, i) => expect(e2[i]!.energy / x.energy).toBeCloseTo(1, 9));
     const n1 = projectNonElectric(d, e1);
     const n2 = new Map(projectNonElectric(back, e2).map((x) => [`${x.sector}|${x.year}`, x]));
     for (const x of n1) {
@@ -205,7 +205,7 @@ describe('finishImport', () => {
 
   it('refuses a scenario that does not pass the schema, naming the field', () => {
     const bad = structuredClone(demandPresets.medium);
-    bad.sectors[0].loadFactor = 7;
+    bad.sectors[0]!.loadFactor = 7;
     expect(() => finishImport(bad, 'x.xlsx')).toThrow(/loadFactor/);
   });
 });

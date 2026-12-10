@@ -20,8 +20,8 @@ describe('csv', () => {
     const measured = applyMeasures(totals, { efficiency: 0.1, saving: 0 }, 2025, 2050);
     const d = demandCsv(points, measured, baselineDemand.sectors).split('\r\n');
     expect(d[0]).toContain('ביקוש נטו (TWh)');
-    expect(d[0].startsWith(BOM + 'שנה,ביתי (TWh)')).toBe(true);
-    expect(d[1].startsWith('2025,16.716,')).toBe(true);
+    expect(d[0]!.startsWith(BOM + 'שנה,ביתי (TWh)')).toBe(true);
+    expect(d[1]!.startsWith('2025,16.716,')).toBe(true);
     expect(d).toHaveLength(26 + 2);
 
     const years = yearRange(2025, 2050);
@@ -36,13 +36,13 @@ describe('csv', () => {
       points: fuels,
       label: (k) => `L-${k}`,
     }).split('\r\n');
-    expect(withFuels[0].endsWith(',L-gasDirect (TWh)')).toBe(true);
-    expect(withFuels[1].endsWith(',1')).toBe(true);
-    expect(withFuels[2].endsWith(',0')).toBe(true);
+    expect(withFuels[0]!.endsWith(',L-gasDirect (TWh)')).toBe(true);
+    expect(withFuels[1]!.endsWith(',1')).toBe(true);
+    expect(withFuels[2]!.endsWith(',0')).toBe(true);
   });
   it('builds a tasks table', () => {
     const rows = projectsCsv(baselineProjects.projects, baselineProjects.asOf, (k) => k).split('\r\n');
-    expect(rows[0].startsWith(BOM + 'משימה,מקור אנרגיה')).toBe(true);
+    expect(rows[0]!.startsWith(BOM + 'משימה,מקור אנרגיה')).toBe(true);
     expect(rows).toHaveLength(baselineProjects.projects.length + 2);
   });
 });

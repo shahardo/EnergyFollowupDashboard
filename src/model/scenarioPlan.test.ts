@@ -25,7 +25,7 @@ const legacyCapacity = (key: string, q: ScenarioPlanParams, year: number, base: 
     case 'solarAgro':
       return q[key].slope * Math.max(0, year - q[key].start + 1);
     case 'importElectricity': {
-      const { start, step, stepYears, steps } = q.importElectricity;
+      const { start, step, stepYears, steps } = q.importElectricity!;
       const anchors = [{ year: start - 1, power: 0 }];
       for (let k = 0; k < steps; k++) anchors.push({ year: start + k * stepYears, power: step * (k + 1) });
       return interpolateCapacity(anchors, year);
@@ -43,7 +43,7 @@ describe('common rule = the old per-group formulas', () => {
       const rules = rulesFromPlanParams(q, years2);
       for (const key of ['solar', 'solarRooftop', 'solarAgro', 'importElectricity', 'geothermal', 'fusion']) {
         for (let y = 2025; y <= 2050; y++) {
-          expect(Math.abs(ruleCapacity(rules[key], y) - legacyCapacity(key, q, y, 2025))).toBeLessThan(1);
+          expect(Math.abs(ruleCapacity(rules[key]!, y) - legacyCapacity(key, q, y, 2025))).toBeLessThan(1);
         }
       }
     });
@@ -52,17 +52,17 @@ describe('common rule = the old per-group formulas', () => {
       const rules = rulesFromPlanParams(q, years2);
       for (let y = 2025; y <= 2050; y++) {
         const part = (r: { start: number; share: number }) => (y < r.start ? 0 : r.share * linearShare(y, r.start, 2050));
-        expect(ruleCapacity(rules.importClean, y)).toBeCloseTo(part(q.cleanFuels), 12);
-        expect(ruleCapacity(rules.hydrogenImport, y)).toBeCloseTo(part(q.hydrogen), 12);
+        expect(ruleCapacity(rules.importClean!, y)).toBeCloseTo(part(q.cleanFuels), 12);
+        expect(ruleCapacity(rules.hydrogenImport!, y)).toBeCloseTo(part(q.hydrogen), 12);
       }
     });
   }
   it('lands the first import step exactly on `step` in the start year', () => {
-    const r = rulesFromPlanParams(p, years2).importElectricity;
+    const r = rulesFromPlanParams(p, years2).importElectricity!;
     expect([2029, 2030, 2035, 2040, 2045, 2050].map((y) => toGW(ruleCapacity(r, y)))).toEqual([0, 1, 2, 3, 4, 4]);
   });
   it('ramps geothermal in, then builds at a steady rate', () => {
-    const r = rulesFromPlanParams(p, years2).geothermal;
+    const r = rulesFromPlanParams(p, years2).geothermal!;
     const end = p.geothermal.start + p.geothermal.rampYears;
     expect(ruleCapacity(r, 2034)).toBe(0);
     expect(ruleCapacity(r, 2035) - ruleCapacity(r, 2034)).toBeLessThan(p.geothermal.rate);
@@ -151,7 +151,7 @@ describe('gas filler with a build rate', () => {
   /** Demand that needs exactly `gw[i]` GW of gas in year 2025 + i (no peak need). */
   const need = (gw: number[]) =>
     gw.map((g, i) => ({ year: 2025 + i, energy: GW(g) * 0.55 * SECONDS_PER_YEAR, peak: 0 }));
-  const curve = (s: SupplyScenario) => s.sources[0].capacity.map((c) => toGW(c.power));
+  const curve = (s: SupplyScenario) => s.sources[0]!.capacity.map((c) => toGW(c.power));
   const opts = { historyUntil: 2026 };
 
   it('without a rate it follows the need', () => {
@@ -164,7 +164,7 @@ describe('gas filler with a build rate', () => {
     expect(curve(scenario)).toEqual([10, 10, 10, 11.5, 13]);
     expect(shortfall).toEqual([]);
     const c = curve(scenario);
-    for (let i = 1; i < c.length; i++) expect(c[i] - c[i - 1]).toBeLessThanOrEqual(1.5 + 1e-9);
+    for (let i = 1; i < c.length; i++) expect(c[i]! - c[i - 1]!).toBeLessThanOrEqual(1.5 + 1e-9);
   });
   it('lets the gas fall at once', () => {
     const { scenario, shortfall } = fillGas(gasOnly(GW(1.5)), need([10, 10, 11, 4, 4]), opts);
@@ -207,7 +207,7 @@ describe('gas filler with zero credit or zero capacity factor', () => {
   /** Demand years from 2025: `gw` GW of gas at CF 0.55 for the energy, and a peak of `peak` GW (W in the result). */
   const demandOf = (rows: { gw?: number; peak?: number }[]) =>
     rows.map((r, i) => ({ year: 2025 + i, energy: GW(r.gw ?? 0) * 0.55 * SECONDS_PER_YEAR, peak: GW(r.peak ?? 0) }));
-  const curve = (s: SupplyScenario) => s.sources[0].capacity.map((c) => toGW(c.power));
+  const curve = (s: SupplyScenario) => s.sources[0]!.capacity.map((c) => toGW(c.power));
   const opts = { historyUntil: 2026 };
 
   it('credit 0 with a peak gap: the gas covers the energy only, and the peak is a shortfall (not millions of GW)', () => {
@@ -257,19 +257,19 @@ describe('retargetRule (the main slider of a rule channel)', () => {
   const target = 2050;
   for (const key of ['solar', 'solarRooftop', 'importElectricity', 'geothermal', 'fusion']) {
     it(`${key}: lands on the target at the horizon and keeps its shape`, () => {
-      const rule = rules[key];
+      const rule = rules[key]!;
       const built = ruleCapacity(rule, target);
       const next = retargetRule(rule, target, built * 1.5);
       expect(ruleCapacity(next, target)).toBeCloseTo(built * 1.5, 3);
       // Every earlier year scales by the same factor, and the start year and ramp stay.
       expect(ruleCapacity(next, 2040)).toBeCloseTo(ruleCapacity(rule, 2040) * 1.5, 3);
-      expect(next.start).toBe(rule.start);
-      expect(next.rampYears).toBe(rule.rampYears);
+      expect(next.start).toBe(rule!.start);
+      expect(next.rampYears).toBe(rule!.rampYears);
     });
   }
 
   it('takes the rate from the target when the rule has built nothing', () => {
-    const idle = { ...rules.solar, rate: 0 };
+    const idle = { ...rules.solar!, rate: 0 };
     const next = retargetRule(idle, target, GW(10));
     expect(ruleCapacity(next, target)).toBeCloseTo(GW(10), 3);
   });

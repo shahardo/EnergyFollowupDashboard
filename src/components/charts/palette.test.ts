@@ -9,7 +9,7 @@ describe('shadesOf', () => {
     expect(new Set(s).size).toBe(4);
     for (const c of s) expect(c).toMatch(/^#[0-9a-f]{6}$/);
     const lum = (c: string) => [1, 3, 5].reduce((a, i) => a + parseInt(c.slice(i, i + 2), 16), 0);
-    for (let i = 1; i < s.length; i++) expect(lum(s[i])).toBeGreaterThan(lum(s[i - 1]));
+    for (let i = 1; i < s.length; i++) expect(lum(s[i]!)).toBeGreaterThan(lum(s[i - 1]!));
   });
   it('returns the colour itself for one shade or a non-hex colour', () => {
     expect(shadesOf('#e8590c', 1)).toEqual(['#e8590c']);

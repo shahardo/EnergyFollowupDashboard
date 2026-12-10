@@ -74,13 +74,13 @@ function placeLabels(vertices: [number, number][], cy: number) {
   const labels = vertices.map((v) => labelPlace(v, cy));
   const span = (l: (typeof labels)[number]) =>
     l.anchor === 'start' ? [l.x, l.x + LABEL_W] : l.anchor === 'end' ? [l.x - LABEL_W, l.x] : [l.x - LABEL_W / 2, l.x + LABEL_W / 2];
-  const order = labels.map((_, i) => i).sort((a, b) => labels[a].y - labels[b].y);
+  const order = labels.map((_, i) => i).sort((a, b) => labels[a]!.y - labels[b]!.y);
   order.forEach((i, k) => {
-    const [a0, a1] = span(labels[i]);
+    const [a0, a1] = span(labels[i]!);
     for (const j of order.slice(0, k)) {
-      const [b0, b1] = span(labels[j]);
-      if (a0 < b1 && b0 < a1 && Math.abs(labels[i].y - labels[j].y) < LABEL_LINE) {
-        labels[i].y = labels[j].y + LABEL_LINE;
+      const [b0, b1] = span(labels[j]!);
+      if (a0! < b1! && b0! < a1! && Math.abs(labels[i]!.y - labels[j]!.y) < LABEL_LINE) {
+        labels[i]!.y = labels[j]!.y + LABEL_LINE;
       }
     }
   });
@@ -279,7 +279,7 @@ export function PyramidCard({ label, score, hue, view, onView }: Props) {
         {/* The axis labels and the score, near the outer vertices of the floor */}
         {TRILEMMA_AXES.map((ax, i) => {
           const l = labels[i];
-          return <AxisLabel key={ax} axis={ax} value={score[ax]} x={l.x} y={l.y} anchor={l.anchor} halo />;
+          return <AxisLabel key={ax} axis={ax} value={score[ax]} x={l!.x} y={l!.y} anchor={l!.anchor} halo />;
         })}
       </svg>
       <FeasibilityLine pct={pct} />

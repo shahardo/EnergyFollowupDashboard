@@ -12,10 +12,10 @@ describe('runs table', () => {
     const t = runsTable(runs, { a1: 'בסיס', b2: '' }, () => 'חופשי', () => 'הסתיימה');
     expect(t[0]).toEqual(['מזהה', 'שם', 'נוצרה', 'מצב', 'סטטוס', 'שניות']);
     expect(t).toHaveLength(3);
-    expect(t[1][0]).toBe('a1');
-    expect(t[1][1]).toBe('בסיס');
-    expect(t[1][5]).toBe(42);
-    expect(t[2][5]).toBe('');
+    expect(t[1]![0]).toBe('a1');
+    expect(t[1]![1]).toBe('בסיס');
+    expect(t[1]![5]).toBe(42);
+    expect(t[2]![5]).toBe('');
   });
 
   it('round-trips the names through CSV, also a name that starts with a formula character', () => {

@@ -68,7 +68,7 @@ describe('applyRules', () => {
       }),
     ]);
     const out = applyRules(s, totals);
-    expect(sourceCapacity(out.sources[0], 2029)).toBe(GW(3));
+    expect(sourceCapacity(out.sources[0]!, 2029)).toBe(GW(3));
     const gap = computeGap(totals, computeSupply(out, totals.map((t) => t.year)), out);
     for (const g of gap) {
       expect(g.gapEnergy).toBeLessThan(TWh(1e-6));
@@ -91,22 +91,22 @@ describe('existingFleet', () => {
 
   it('keeps the base-year power flat, turns a source with no fleet off, and takes the caps given', () => {
     const f = existingFleet(s, 2025, new Set(), 2040, { a: GW(7), b: null });
-    expect(f.sources[0].capacity).toEqual([{ year: 2025, power: GW(2) }]);
-    expect(f.sources[0].maxPower).toBe(GW(7));
-    expect(f.sources[1].enabled).toBe(false);
-    expect(f.sources[1].maxPower).toBeUndefined();
-    expect(f.sources[2].capacity).toEqual([{ year: 2025, power: GW(1) }]);
+    expect(f.sources[0]!.capacity).toEqual([{ year: 2025, power: GW(2) }]);
+    expect(f.sources[0]!.maxPower).toBe(GW(7));
+    expect(f.sources[1]!.enabled).toBe(false);
+    expect(f.sources[1]!.maxPower).toBeUndefined();
+    expect(f.sources[2]!.capacity).toEqual([{ year: 2025, power: GW(1) }]);
   });
 
   it('phases a retiring source out linearly to the retire year, or at once if that is not after the base year', () => {
     const f = existingFleet(s, 2025, new Set(['a', 'b']), 2035, {});
-    expect(f.sources[0].capacity).toEqual([
+    expect(f.sources[0]!.capacity).toEqual([
       { year: 2025, power: GW(2) },
       { year: 2035, power: 0 },
     ]);
-    expect(sourceCapacity(f.sources[0], 2030)).toBe(GW(1));
-    expect(f.sources[1].capacity).toEqual([{ year: 2025, power: 0 }]);
-    expect(existingFleet(s, 2025, new Set(['a']), 2025, {}).sources[0].capacity).toEqual([{ year: 2025, power: 0 }]);
+    expect(sourceCapacity(f.sources[0]!, 2030)).toBe(GW(1));
+    expect(f.sources[1]!.capacity).toEqual([{ year: 2025, power: 0 }]);
+    expect(existingFleet(s, 2025, new Set(['a']), 2025, {}).sources[0]!.capacity).toEqual([{ year: 2025, power: 0 }]);
   });
 });
 
@@ -128,9 +128,9 @@ describe('topUpEveryYear', () => {
       source('gas', { capacityFactor: 0.8, capacityCredit: 0.9 }),
     ]);
     const out = topUpEveryYear(totals, { ...s, fillPriority: ['late', 'off', 'gas'] }, { startYear: { late: 2029 } });
-    expect(sourceCapacity(out.sources[0], 2027)).toBe(0);
-    expect(out.sources[1].enabled).toBe(false);
-    expect(sourceCapacity(out.sources[2], 2027)).toBeGreaterThan(0);
+    expect(sourceCapacity(out.sources[0]!, 2027)).toBe(0);
+    expect(out.sources[1]!.enabled).toBe(false);
+    expect(sourceCapacity(out.sources[2]!, 2027)).toBeGreaterThan(0);
   });
 
   it('is a no-op without demand years', () => {

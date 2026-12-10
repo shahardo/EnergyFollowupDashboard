@@ -42,8 +42,8 @@ describe('peak and totals', () => {
       projectDemand({ id: 'a', name: 'a', baseYear: 2025, horizonYear: 2026, sectors: [base, { ...base, key: 'y' }] }),
     );
     expect(totals).toHaveLength(2);
-    expect(toTWh(totals[0].energy)).toBeCloseTo(20);
-    expect(toTWh(totals[1].energy)).toBeCloseTo(22);
+    expect(toTWh(totals[0]!.energy)).toBeCloseTo(20);
+    expect(toTWh(totals[1]!.energy)).toBeCloseTo(22);
   });
 });
 

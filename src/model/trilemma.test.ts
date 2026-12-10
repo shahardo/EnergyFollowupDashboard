@@ -19,9 +19,9 @@ describe('trilemma', () => {
       0,
       1,
     );
-    expect(a[0]).toBeCloseTo(-s[0]);
-    expect(a[1]).toBeCloseTo(s[1]);
-    expect(a[1]).toBeGreaterThan(0);
+    expect(a![0]).toBeCloseTo(-s![0]);
+    expect(a![1]).toBeCloseTo(s![1]);
+    expect(a![1]).toBeGreaterThan(0);
   });
   it('lower feasibility means less saturation and more lightness (towards light gray)', () => {
     expect(feasibilityColor(200, 1)).toBe('hsl(200 72% 48%)');

@@ -229,7 +229,7 @@ export function OptimizePage() {
 
   /** A CSV table of the series: a row per year, a column per source. */
   const tableCsv = (rows: { name: string; values: number[] }[]) =>
-    toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i])])]);
+    toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i]!)])]);
 
   // ── The metrics ──
   const shownYears = kpiYears(targetYear, demand.horizonYear, years);
@@ -295,12 +295,12 @@ export function OptimizePage() {
               onChange={selectSupply}
             />
           </Input.Wrapper>
-          <Input.Wrapper label={t.runMode} description={t.modes[mode].desc} size="xs" maw={420}>
+          <Input.Wrapper label={t.runMode} description={t.modes[mode]!.desc} size="xs" maw={420}>
             <SegmentedControl
               size="xs"
               value={mode}
               onChange={(v) => setMode(v as RunMode)}
-              data={(['free', 'capped', 'follow'] as const).map((m) => ({ value: m, label: t.modes[m].label }))}
+              data={(['free', 'capped', 'follow'] as const).map((m) => ({ value: m, label: t.modes[m]!.label }))}
             />
           </Input.Wrapper>
           <TextInput

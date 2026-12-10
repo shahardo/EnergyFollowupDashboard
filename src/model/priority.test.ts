@@ -46,8 +46,8 @@ describe('priority weights and merit', () => {
   it('ranks by merit, keeps the original order on ties, and marks eligibility and retirement', () => {
     const sc = supplyPresets.medium.declared;
     const r = rankSources(sc.sources, scoreFor, opts(), 2025);
-    for (let i = 1; i < r.length; i++) expect(r[i - 1].merit).toBeGreaterThanOrEqual(r[i].merit);
-    expect(r[0].key).toBe('solar');
+    for (let i = 1; i < r.length; i++) expect(r[i - 1]!.merit).toBeGreaterThanOrEqual(r[i]!.merit);
+    expect(r[0]!.key).toBe('solar');
     expect(r.find((x) => x.key === 'fusion')!.eligible).toBe(false);
     expect(r.find((x) => x.key === 'coal')!.retiring).toBe(true);
     // A channel with no existing fleet is not "retired"
@@ -63,7 +63,7 @@ describe('start ranges and caps from the scenario', () => {
   it('reads the start range from earliestYear and realisticYear (realistic defaults to the earliest)', () => {
     const r = startRangesOf(declared);
     expect(r.fusion).toEqual({ earliest: 2040, realistic: 2045 });
-    expect(r.solarAgro.realistic).toBe(r.solarAgro.earliest);
+    expect(r.solarAgro!.realistic).toBe(r.solarAgro!.earliest);
     expect(r.gas).toBeUndefined();
   });
   it('never lets the realistic year come before the earliest', () => {
@@ -100,7 +100,7 @@ describe('idealSupply', () => {
           const cap = defaultMaxPower[s.key];
           if (cap === null || cap === undefined) continue;
           for (const y of years) {
-            const existing = sourceCapacity(supplyPresets[d][p].sources.find((x) => x.key === s.key)!, years[0]);
+            const existing = sourceCapacity(supplyPresets[d][p].sources.find((x) => x.key === s.key)!, years[0]!);
             expect(sourceCapacity(s, y)).toBeLessThanOrEqual(Math.max(cap, existing) + GW(0.011));
           }
         }
@@ -142,8 +142,8 @@ describe('mixMetrics', () => {
       { year: 2030, source: 'gas', power: GW(1), energy: TWh(10), firmPower: GW(1) },
     ];
     const [m] = mixMetrics(pts, scoreFor);
-    expect(m.score.sustainability).toBeCloseTo((9 * 30 + 4 * 10) / 40);
-    expect(toMt(m.co2)).toBeCloseTo(30 * 0.048 + 10 * 0.49);
+    expect(m!.score.sustainability).toBeCloseTo((9 * 30 + 4 * 10) / 40);
+    expect(toMt(m!.co2)).toBeCloseTo(30 * 0.048 + 10 * 0.49);
   });
 });
 

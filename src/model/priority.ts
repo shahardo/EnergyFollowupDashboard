@@ -20,7 +20,7 @@ export function normalizeWeights(w: PriorityWeights): PriorityWeights {
   const clean = PRIORITY_AXES.map((a) => Math.max(0, Number.isFinite(w[a]) ? w[a] : 0));
   const sum = clean.reduce((s, v) => s + v, 0);
   const out = {} as PriorityWeights;
-  PRIORITY_AXES.forEach((a, i) => (out[a] = sum > 0 ? clean[i] / sum : 1 / PRIORITY_AXES.length));
+  PRIORITY_AXES.forEach((a, i) => (out[a] = sum > 0 ? clean[i]! / sum : 1 / PRIORITY_AXES.length));
   return out;
 }
 

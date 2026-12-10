@@ -23,13 +23,13 @@ describe('v1 files', () => {
     const raw = SupplyFileSchema.parse(sampleSupply).data;
     // The fixture still carries a legacy `planParams`; upgrading turns it into per-source rules.
     const preset = upgradeSupply(raw, raw);
-    expect(r.data.sources[0].capitalCost).toBeUndefined();
+    expect(r.data.sources[0]!.capitalCost).toBeUndefined();
     const up = upgradeSupply(r.data, preset);
     expect(up.sources.map((s) => s.key)).toEqual(preset.sources.map((s) => s.key));
     up.sources.forEach((s, i) => {
       const p = preset.sources[i];
-      expect(s.capacity.length).toBe(p.capacity.length);
-      s.capacity.forEach((c, j) => expect(c.power).toBeCloseTo(p.capacity[j].power, 0));
+      expect(s.capacity.length).toBe(p!.capacity.length);
+      s.capacity.forEach((c, j) => expect(c.power).toBeCloseTo(p!.capacity[j]!.power, 0));
       expect({ ...s, capacity: [] }).toEqual({ ...p, capacity: [] });
     });
   });

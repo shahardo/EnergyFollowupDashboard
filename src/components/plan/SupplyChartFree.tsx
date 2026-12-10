@@ -92,7 +92,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
         color: colorFor(sourceColors, s.key, scenario.sources.indexOf(s)),
         values: power(s),
       }));
-    return supplyStack(supplyView, bands, fuels, gas, he.scenarioPlan.sources[GAS_DIRECT_KEY], expandedSet);
+    return supplyStack(supplyView, bands, fuels, gas, he.scenarioPlan.sources[GAS_DIRECT_KEY]!, expandedSet);
   }, [scenario, supplyPoints, valueOf, units, nonElecFuel, factors, supplyView, expandedSet]);
   // The gap isn't colored: it stays white, between the top of the stack and the demand line.
   const line = useMemo(

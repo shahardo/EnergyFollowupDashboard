@@ -16,11 +16,11 @@ describe('projectNonElectric', () => {
   it('lets electrification displace transport fuels, never below zero', () => {
     const t = pts.filter((p) => p.sector === 'transport');
     expect(t.every((p) => p.fuels >= 0)).toBe(true);
-    expect(t[t.length - 1].fuels).toBeLessThan(t[0].fuels);
+    expect(t[t.length - 1]!.fuels).toBeLessThan(t[0]!.fuels);
   });
   it('grows direct gas with its growth rate', () => {
     const ind = pts.filter((p) => p.sector === 'industrialHeat');
-    expect(ind[ind.length - 1].gas).toBeGreaterThan(ind[0].gas);
+    expect(ind[ind.length - 1]!.gas).toBeGreaterThan(ind[0]!.gas);
   });
 });
 
@@ -30,8 +30,8 @@ describe('measureNonElectric', () => {
     const years = yearRange(d.baseYear, d.horizonYear);
     const m = measureNonElectric(d, projectNonElectric(d, projectDemand(d)), years);
     const last = m.fuels[m.fuels.length - 1];
-    expect(last.netEnergy / (last.grossEnergy * 0.93 * 0.93)).toBeCloseTo(1, 12);
-    expect(m.fuels[0].netEnergy).toBe(m.fuels[0].grossEnergy);
+    expect(last!.netEnergy / (last!.grossEnergy * 0.93 * 0.93)).toBeCloseTo(1, 12);
+    expect(m.fuels[0]!.netEnergy).toBe(m.fuels[0]!.grossEnergy);
   });
 });
 

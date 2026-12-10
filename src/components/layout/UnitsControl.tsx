@@ -34,7 +34,7 @@ export function UnitsControl({ className }: { className?: string }) {
     if (!step) return;
     e.preventDefault();
     const i = BUTTONS.findIndex((b) => b.value === units);
-    const next = BUTTONS[(i + step + BUTTONS.length) % BUTTONS.length].value;
+    const next = BUTTONS[(i + step + BUTTONS.length) % BUTTONS.length]!.value;
     withBusyCursor(() => setUnits(next));
     (e.currentTarget.querySelector(`[data-value="${next}"]`) as HTMLElement | null)?.focus();
   };

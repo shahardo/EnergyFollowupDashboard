@@ -21,8 +21,8 @@ export function legendTextCap(widths: readonly number[], available: number, over
   let left = room;
   for (let i = 0; i < sorted.length; i++) {
     const cap = left / (sorted.length - i);
-    if (sorted[i] >= cap) return Math.floor(cap);
-    left -= sorted[i];
+    if (sorted[i]! >= cap) return Math.floor(cap);
+    left -= sorted[i]!;
   }
-  return Math.floor(sorted[sorted.length - 1]);
+  return Math.floor(sorted[sorted.length - 1]!);
 }

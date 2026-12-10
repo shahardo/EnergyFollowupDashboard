@@ -664,6 +664,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   `energySystem.json`), never in the backend.
 - **Calculations live in `src/model/` as pure functions** with tests next to them. Anything that
   touches React or a store goes in `src/store/` or a component, never in `model/`.
+- **`noUncheckedIndexedAccess` is on** (`tsconfig.json`): `arr[i]` and `record[key]` are `T | undefined`. Use `!` only where the index is known to be in range (a loop bound, a key from the same list); where it can really be missing, give a default (`?? 0`) or a guard.
 - **Types come from Zod.** Add or change a field in `src/schema/index.ts`; don't hand-write a
   parallel interface. If the saved-file shape changes incompatibly, bump `SCHEMA_VERSION` and add
   a migration in `src/io/scenarioFiles.ts`.

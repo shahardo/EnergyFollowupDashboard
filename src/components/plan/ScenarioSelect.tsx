@@ -42,7 +42,7 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
       aria-label={ariaLabel}
       allowDeselect={false}
       checkIconPosition="right"
-      rightSection={<ScenarioSwatch color={colors[value]} />}
+      rightSection={<ScenarioSwatch color={colors[value]!} />}
       rightSectionWidth={26}
       rightSectionPointerEvents="none"
       value={value}
@@ -57,7 +57,7 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
             </Text>
           </div>
           <span style={{ marginTop: 6 }}>
-            <ScenarioSwatch color={colors[option.value]} />
+            <ScenarioSwatch color={colors[option.value]!} />
           </span>
         </Group>
       )}

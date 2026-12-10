@@ -49,7 +49,7 @@ export function effectiveLcoeSystem(overrides: SystemOverrides, baseYear: number
     if (!FUEL_COMMODITIES.has(k) || horizonYear === undefined || horizonYear <= baseYear || end === fuelPrices[k]) continue;
     fuelPaths[k] = {
       points: [
-        { year: baseYear, price: fuelPrices[k] },
+        { year: baseYear, price: fuelPrices[k]! },
         { year: horizonYear, price: end },
       ],
     };

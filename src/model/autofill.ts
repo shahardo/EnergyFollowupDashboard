@@ -31,8 +31,8 @@ export function autoFillYears(years: number[]): number[] {
   if (years.length === 0) return [];
   const first = years[0];
   const last = years[years.length - 1];
-  const out = years.filter((y) => (y - first) % AUTOFILL_STEP_YEARS === 0);
-  if (out[out.length - 1] !== last) out.push(last);
+  const out = years.filter((y) => (y - first!) % AUTOFILL_STEP_YEARS === 0);
+  if (out[out.length - 1] !== last) out.push(last!);
   return out;
 }
 
@@ -200,7 +200,7 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
       year,
       power: roundUpPower(interpolateCapacity(s.capacity, year) * kAt(year)),
     }));
-    const r = sourceCapacity(s, last) - sourceCapacity({ ...s, capacity }, last);
+    const r = sourceCapacity(s, last!) - sourceCapacity({ ...s, capacity }, last!);
     if (r > REPORT_EPS) removed[s.key] = r;
     return { ...s, capacity };
   });
@@ -232,7 +232,7 @@ export function topUpEveryYear(totals: DemandTotal[], s: SupplyScenario, opts: A
     const g = computeGap([t], computeSupply(cur, [t.year]), cur)[0];
     const byKey = new Map(cur.sources.map((x) => [x.key, x]));
     const priority = cur.fillPriority.map((k) => byKey.get(k)).filter((x): x is SupplySource => !!x && x.enabled);
-    fillGreedy(priority, g.gapEnergy, g.peakGap, (src, wanted) => {
+    fillGreedy(priority, g!.gapEnergy, g!.peakGap, (src, wanted) => {
       const start = opts.startYear?.[src.key] ?? -Infinity;
       if (t.year < start) return 0;
       const now = byKey.get(src.key)!;

@@ -51,7 +51,7 @@ export function FuelRows({ gear }: Props) {
 
   const shareRow = (key: FuelBandKey) => {
     const value = Math.round(bands.now[key].share * 100);
-    const label = t.sources[key];
+    const label = t.sources[key]!;
     const set = (patch: { share?: number; start?: number }) => setFuelBand(key, patch);
     return (
       <HalfRow key={key}>
@@ -62,10 +62,10 @@ export function FuelRows({ gear }: Props) {
           value={value}
           range={centeredRange(Math.round(bands.preset[key].share * 100), 10, 0)}
           onChange={(v) => set({ share: Math.round(v) / 100 })}
-          thumbLabel={t.thumb(label, t.share(horizonYear))}
+          thumbLabel={t.thumb(label!, t.share(horizonYear))}
           formatValue={(v) => `${v.toFixed(0)}%`}
           sideValue={`${fmt(twh(key), 0)} TWh`}
-          gear={gear(`fuel:${key}`, he.plan.details(label))}
+          gear={gear(`fuel:${key}`, he.plan.details(label!))}
         >
           <Stack gap="xs">
             <Text size="xs" c="dimmed">
@@ -86,7 +86,7 @@ export function FuelRows({ gear }: Props) {
 
   const residual = (key: string, color: string) => (
     <HalfRow key={key}>
-      <SummaryRow leading={spacer} color={color} label={t.sources[key]} note={t.residual} side={`${fmt(twh(key), 0)} TWh`} />
+      <SummaryRow leading={spacer} color={color} label={t.sources[key]!} note={t.residual} side={`${fmt(twh(key), 0)} TWh`} />
     </HalfRow>
   );
 
@@ -97,12 +97,12 @@ export function FuelRows({ gear }: Props) {
       </Text>
       <Stack gap={0}>
         {SHARE_BANDS.map(shareRow)}
-        {residual('importFossil', colorFor(sourceColors, 'importFossil', 0))}
+        {residual('importFossil', colorFor(sourceColors, 'importFossil', 0)!)}
       </Stack>
       <Text size="sm" fw={700} mt="xs">
         {c.gas}
       </Text>
-      <Stack gap={0}>{residual(GAS_DIRECT_KEY, sourceColors.gasDirect)}</Stack>
+      <Stack gap={0}>{residual(GAS_DIRECT_KEY, sourceColors.gasDirect!)}</Stack>
     </>
   );
 }

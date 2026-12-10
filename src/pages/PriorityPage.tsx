@@ -134,7 +134,7 @@ export function PriorityPage() {
         <Alert color="red" variant="light">
           {t.shortfall(
             result.shortfall.length > 3
-              ? `${result.shortfall[0].year}–${result.shortfall[result.shortfall.length - 1].year}`
+              ? `${result.shortfall[0]!.year}–${result.shortfall[result.shortfall.length - 1]!.year}`
               : result.shortfall.map((s) => s.year).join(', '),
           )}
         </Alert>

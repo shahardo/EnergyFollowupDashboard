@@ -18,7 +18,7 @@ export function buildKpiSeries(c: GanttCtx) {
     data: groups.map((g, i) => [g.first, g.last, i]),
     renderItem: (params: Params, api: Api) => {
       const cs = params.coordSys;
-      const s = groups[params.dataIndex].source;
+      const s = groups[params.dataIndex]!.source;
       const half = api.size([0, 1])[1] / 2;
       const [, y0] = api.coord([min, api.value(0)]);
       const [, y1] = api.coord([min, api.value(1)]);

@@ -4,7 +4,7 @@ export const MAX_LOG_LINES = 5000;
 /** A line as shown: only what follows its last `\r` (a progress bar the solver rewrites in place). */
 export function collapseLine(line: string): string {
   const parts = line.split('\r').filter((p) => p !== '');
-  return parts.length ? parts[parts.length - 1] : '';
+  return parts.length ? parts[parts.length - 1]! : '';
 }
 
 /** The whole output as shown (`\r`-rewritten lines at their last state). */
@@ -20,10 +20,10 @@ export function appendLog(lines: readonly string[], chunk: string, max = MAX_LOG
   if (!chunk) return lines.slice();
   const parts = chunk.split('\n');
   const out = lines.slice();
-  let last = (out.pop() ?? '') + parts[0];
+  let last = (out.pop() ?? '') + parts[0]!;
   for (let i = 1; i < parts.length; i++) {
     out.push(collapseLine(last));
-    last = parts[i];
+    last = parts[i]!;
   }
   out.push(last);
   return out.length > max ? out.slice(out.length - max) : out;
@@ -32,5 +32,5 @@ export function appendLog(lines: readonly string[], chunk: string, max = MAX_LOG
 /** The kept lines as the text to show. */
 export function logText(lines: readonly string[]): string {
   if (!lines.length) return '';
-  return [...lines.slice(0, -1), collapseLine(lines[lines.length - 1])].join('\n');
+  return [...lines.slice(0, -1), collapseLine(lines[lines.length - 1]!)].join('\n');
 }

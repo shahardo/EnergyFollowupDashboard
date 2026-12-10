@@ -108,7 +108,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
   useEffect(() => {
     const el = wrapRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width / WIDTH_STEP) * WIDTH_STEP));
+    const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e!.contentRect.width / WIDTH_STEP) * WIDTH_STEP));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

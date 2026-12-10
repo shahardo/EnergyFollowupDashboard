@@ -90,14 +90,14 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
     const sum = (keys: string[]) => {
       const out = years.map(() => 0);
       for (const p of plan.fuels) {
-        if (keys.includes(p.source)) out[years.indexOf(p.year)] += fuelValue(units, p.source, p.energy, energyUnit);
+        if (keys.includes(p.source)) out[years.indexOf(p.year)]! += fuelValue(units, p.source, p.energy, energyUnit);
       }
       return out;
     };
     const fuels = sum([...FUEL_KEYS]);
     const gas = sum([GAS_DIRECT_KEY]);
-    const withFuels = elec.map((v, i) => v + fuels[i]);
-    return { elec, withFuels, total: withFuels.map((v, i) => v + gas[i]) };
+    const withFuels = elec.map((v, i) => v + fuels[i]!);
+    return { elec, withFuels, total: withFuels.map((v, i) => v + gas[i]!) };
   }, [totals, plan, years, units, energyUnit, gw, noFuels, factor]);
 
   // Clear bounds per carrier: electricity, and above it electricity + fuels; the total line is also the gas bound (direct
@@ -109,7 +109,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   );
   const bounds = useMemo(() => {
     if (!carriersShown) return undefined;
-    const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 1e-6);
     const out = [{ name: t.electricDemand, values: demandLines.elec, color: carrierColors.electricity, tag: t.tags.electric }];
     if (!same(demandLines.withFuels, demandLines.elec) && !same(demandLines.withFuels, demandLines.total)) {
       out.push({ name: t.electricFuelDemand, values: demandLines.withFuels, color: carrierColors.fuels, tag: t.tags.fuels });

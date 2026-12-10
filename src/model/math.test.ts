@@ -76,7 +76,7 @@ describe('pchip', () => {
   const xs = [0, 1, 2, 3, 4];
   it('passes through every point and holds the end values outside', () => {
     const ys = [0, 2, 3, 7, 7.5];
-    xs.forEach((x, i) => expect(pchip(xs, ys, x)).toBeCloseTo(ys[i], 12));
+    xs.forEach((x, i) => expect(pchip(xs, ys, x)).toBeCloseTo(ys[i]!, 12));
     expect(pchip(xs, ys, -5)).toBe(0);
     expect(pchip(xs, ys, 9)).toBe(7.5);
   });

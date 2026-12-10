@@ -56,8 +56,8 @@ describe('upgradeSupply', () => {
     const up = upgradeSupply(old);
     const known = up.sources.filter((s) => s.key !== 'mine').map((s) => s.key);
     expect(known).toEqual(baselineSupply.sources.map((s) => s.key));
-    expect(up.sources.find((s) => s.key === 'solar')!.capacity[0].power).toBe(GW(9));
-    expect(up.sources[up.sources.length - 1].key).toBe('mine');
+    expect(up.sources.find((s) => s.key === 'solar')!.capacity[0]!.power).toBe(GW(9));
+    expect(up.sources[up.sources.length - 1]!.key).toBe('mine');
     expect(upgradeSupply(up)).toBe(up);
   });
 });
@@ -120,7 +120,7 @@ describe('upgradeSupply: scenario-planning fields', () => {
 describe('upgradeSupply: economics', () => {
   it('fills the missing economic fields of a source (a file from v1) from the baseline, keeping its own values', () => {
     const solar = baselineSupply.sources.find((s) => s.key === 'solar')!;
-    const bare = { ...old.sources[0], capitalCost: 9 };
+    const bare = { ...old.sources[0]!, capitalCost: 9 };
     const up = upgradeSupply({ ...old, sources: [bare] }).sources.find((s) => s.key === 'solar')!;
     expect(up.capitalCost).toBe(9);
     expect(up.operatingLife).toBe(solar.operatingLife);

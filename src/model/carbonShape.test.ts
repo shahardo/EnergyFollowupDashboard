@@ -44,7 +44,7 @@ describe('custom anchors', () => {
     const flat = { points: [{ year: 2030, price: 0.05 }] };
     const next = setAnchorPrice(flat, anchors, 2040, 0.1);
     expect(next.points.map((p) => p.price)).toEqual([0, 0.05, 0.05, 0.1, 0.05, 0.05]);
-    expect(setAnchorPrice(next, anchors, 2040, -1).points[3].price).toBe(0); // never negative
+    expect(setAnchorPrice(next, anchors, 2040, -1).points[3]!.price).toBe(0); // never negative
   });
 });
 

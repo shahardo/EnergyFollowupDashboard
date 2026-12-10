@@ -8,7 +8,7 @@ function persistedNames(): string[] {
   const dir = join(__dirname, '../../store');
   const names: string[] = [];
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.ts') && !x.endsWith('.test.ts'))) {
-    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/name: '(energy-dashboard\/[^']+)'/g)) names.push(m[1]);
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/name: '(energy-dashboard\/[^']+)'/g)) names.push(m[1]!);
   }
   return names;
 }

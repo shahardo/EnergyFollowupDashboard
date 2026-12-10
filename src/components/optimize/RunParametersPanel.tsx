@@ -133,7 +133,7 @@ export function RunParametersPanel({ runId }: { runId: string }) {
                         }}
                       >
                         {i === 0 && table.rowIcons ? (
-                          <RowLabel icon={table.rowIcons[r]} label={cellText(c)} />
+                          <RowLabel icon={table.rowIcons[r]!} label={cellText(c)} />
                         ) : (
                           cellText(c)
                         )}

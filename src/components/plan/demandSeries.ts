@@ -77,7 +77,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
   const net = useMemo(
     () =>
       measured.map((m, i) =>
-        gw ? toGW(m.netPeak) : m.netEnergy * ff + (ne ? (ne.fuels[i].netEnergy + ne.gas[i].netEnergy) * ff : 0),
+        gw ? toGW(m.netPeak) : m.netEnergy * ff + (ne ? (ne.fuels[i]!.netEnergy + ne.gas[i]!.netEnergy) * ff : 0),
       ),
     [measured, gw, ne, ff],
   );
@@ -89,7 +89,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
     const share = (m: MeasuredTotal, energy: number) =>
       gw ? (m.grossEnergy > 0 ? toGW((m.grossPeak * energy) / m.grossEnergy) : 0) : energy * ff;
     const neOf = (i: number, k: 'savingEnergy' | 'efficiencyEnergy') =>
-      ne ? (ne.fuels[i][k] + ne.gas[i][k]) * ff : 0;
+      ne ? (ne.fuels[i]![k] + ne.gas[i]![k]) * ff : 0;
     return {
       net,
       layers: [
@@ -117,7 +117,7 @@ export function useDemandChart({ units, view, fuels }: Args) {
     const byYear = new Map(
       cs.measured.map((m, i) => [
         m.year,
-        gw ? toGW(m.netPeak) : m.netEnergy * ff + (cne ? (cne.fuels[i].netEnergy + cne.gas[i].netEnergy) * ff : 0),
+        gw ? toGW(m.netPeak) : m.netEnergy * ff + (cne ? (cne.fuels[i]!.netEnergy + cne.gas[i]!.netEnergy) * ff : 0),
       ]),
     );
     return [{ name: he.compare.line(compareScenario.name), values: years.map((y) => byYear.get(y) ?? null) }];

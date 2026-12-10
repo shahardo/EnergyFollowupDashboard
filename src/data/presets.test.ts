@@ -74,7 +74,7 @@ describe('scenario presets', () => {
         const curve = yearRange(2025, 2050).map((y) => interpolateCapacity(gas.capacity, y));
         for (let i = 1; i < curve.length; i++) {
           if (2025 + i > HISTORY_UNTIL) {
-            expect(toGW(curve[i] - curve[i - 1]), `${d}/${p} ${2025 + i}`).toBeLessThanOrEqual(toGW(gas.maxBuildRate!) + 1e-9);
+            expect(toGW(curve[i]! - curve[i - 1]!), `${d}/${p} ${2025 + i}`).toBeLessThanOrEqual(toGW(gas.maxBuildRate!) + 1e-9);
           }
         }
         expect(fillGas(s, totals, { historyUntil: HISTORY_UNTIL }).shortfall, `${d}/${p}`).toEqual([]);
@@ -94,7 +94,7 @@ describe('scenario presets', () => {
         const power = (x: typeof s) => yearRange(2025, 2050).map((y) => interpolateCapacity(x.sources.find((q) => q.key === 'gas')!.capacity, y));
         const a = power(filled);
         const b = power(s);
-        a.forEach((v, i) => expect(Math.abs(v - b[i]), `${d}/${p} ${2025 + i}`).toBeLessThan(1));
+        a.forEach((v, i) => expect(Math.abs(v - b[i]!), `${d}/${p} ${2025 + i}`).toBeLessThan(1));
       }
   });
   it('no preset goes over a source maxPower', () => {

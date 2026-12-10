@@ -58,7 +58,7 @@ function EditorBody({ project, asOf, channels, onSave, onDelete, onClose }: Prop
     setDraft((d) => ({ ...d, ...patch }));
     const changed = Object.keys(patch);
     setErrors((e) => {
-      const kept = Object.entries(e).filter(([path]) => !changed.includes(path.split('.')[0]));
+      const kept = Object.entries(e).filter(([path]) => !changed.includes(path.split('.')[0]!));
       return kept.length === Object.keys(e).length ? e : Object.fromEntries(kept);
     });
   };

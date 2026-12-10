@@ -24,7 +24,7 @@ describe('mergeByBaseline', () => {
     ];
     const out = mergeByBaseline(items, base);
     expect(out.map((x) => x.key)).toEqual(['a', 'b', 'c', 'x']);
-    expect(out[2].v).toBe(1);
+    expect(out[2]!.v).toBe(1);
     expect(out[0]).not.toBe(base[0]);
   });
 });

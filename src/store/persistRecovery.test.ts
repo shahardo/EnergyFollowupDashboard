@@ -24,12 +24,12 @@ afterEach(() => vi.unstubAllGlobals());
 describe('repairObject / repairKeyed / repairList', () => {
   it('keeps every valid field and takes only the invalid one from the baseline', () => {
     const base = baseSupply.sources[0];
-    const raw = { ...clone(base), enabled: !base.enabled, efficiency: 0, capacityFactor: 0.42 };
+    const raw = { ...clone(base), enabled: !base!.enabled, efficiency: 0, capacityFactor: 0.42 };
     const r = repairObject(SupplySourceSchema, raw, base);
     expect(r.repaired).toBe(true);
-    expect(r.value?.enabled).toBe(!base.enabled);
+    expect(r.value?.enabled).toBe(!base!.enabled);
     expect(r.value?.capacityFactor).toBe(0.42);
-    expect(r.value?.efficiency).toBe(base.efficiency);
+    expect(r.value?.efficiency).toBe(base!.efficiency);
   });
 
   it('a valid object is returned as is, not marked repaired', () => {
@@ -40,8 +40,8 @@ describe('repairObject / repairKeyed / repairList', () => {
   it('drops an invalid item the baseline does not know, repairs the known ones', () => {
     const items = [{ ...clone(baseSupply.sources[1]), operatingLife: 0 }, { key: 'mystery' }];
     const r = repairKeyed(SupplySourceSchema, items, baseSupply.sources);
-    expect(r.items.map((s) => s.key)).toEqual([baseSupply.sources[1].key]);
-    expect(r.items[0].operatingLife).toBe(baseSupply.sources[1].operatingLife);
+    expect(r.items.map((s) => s.key)).toEqual([baseSupply.sources[1]!.key]);
+    expect(r.items[0]!.operatingLife).toBe(baseSupply.sources[1]!.operatingLife);
   });
 
   it('repairList keeps the valid items', () => {
@@ -69,14 +69,14 @@ describe('supply and demand scenarios', () => {
   it('a source with efficiency 0 repairs only that source; the other edits survive', () => {
     const saved = clone(baseSupply);
     saved.name = 'my edits';
-    saved.sources[0] = { ...saved.sources[0], efficiency: 0, enabled: !saved.sources[0].enabled };
-    saved.sources[2] = { ...saved.sources[2], capacityFactor: 0.33 };
+    saved.sources[0] = { ...saved.sources[0]!, efficiency: 0, enabled: !saved.sources[0]!.enabled };
+    saved.sources[2] = { ...saved.sources[2]!, capacityFactor: 0.33 };
     const r = repairSupplyScenario(saved, baseSupply);
     expect(r.repaired).toBe(true);
     expect(r.scenario?.name).toBe('my edits');
-    expect(r.scenario?.sources[0].efficiency).toBe(baseSupply.sources[0].efficiency);
-    expect(r.scenario?.sources[0].enabled).toBe(saved.sources[0].enabled);
-    expect(r.scenario?.sources[2].capacityFactor).toBe(0.33);
+    expect(r.scenario?.sources[0]!.efficiency).toBe(baseSupply.sources[0]!.efficiency);
+    expect(r.scenario?.sources[0]!.enabled).toBe(saved.sources[0]!.enabled);
+    expect(r.scenario?.sources[2]!.capacityFactor).toBe(0.33);
   });
 
   it('a slot that was never saved is not a repair', () => {
@@ -86,11 +86,11 @@ describe('supply and demand scenarios', () => {
 
   it('a sector with a bad field repairs only that field of that sector', () => {
     const saved = clone(demandPresets.medium);
-    saved.sectors[0] = { ...saved.sectors[0], loadFactor: 0, growthRate: 0.07 };
+    saved.sectors[0] = { ...saved.sectors[0]!, loadFactor: 0, growthRate: 0.07 };
     const r = repairDemandScenario(saved, demandPresets.medium);
     expect(r.repaired).toBe(true);
-    expect(r.scenario?.sectors[0].growthRate).toBe(0.07);
-    expect(r.scenario?.sectors[0].loadFactor).toBe(demandPresets.medium.sectors[0].loadFactor);
+    expect(r.scenario?.sectors[0]!.growthRate).toBe(0.07);
+    expect(r.scenario?.sectors[0]!.loadFactor).toBe(demandPresets.medium.sectors[0]!.loadFactor);
   });
 
   it('garbage in a slot falls back to nothing (the preset is used) and is reported', () => {

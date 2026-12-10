@@ -180,17 +180,17 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   /** One category: a plain source row when it has one source, else a group row with its sources below. */
   const categoryCell = ({ key, sources }: { key: string; sources: SupplySource[] }) => {
     if (sources.length === 1) {
-      const s = sources[0];
+      const s = sources[0]!;
       return (
-        <HalfRow key={key}>{sourceRow(s, colorFor(sourceColors, s.key, scenario.sources.indexOf(s)), spacer)}</HalfRow>
+        <HalfRow key={key}>{sourceRow(s, colorFor(sourceColors, s!.key, scenario.sources.indexOf(s)), spacer)}</HalfRow>
       );
     }
     const gkey = `cat:${key}`;
-    const color = categoryColors[key] ?? colorFor(sourceColors, sources[0].key, 0);
-    const shades = shadesOf(color, sources.length);
+    const color = categoryColors[key] ?? colorFor(sourceColors, sources[0]!.key, 0);
+    const shades = shadesOf(color!, sources.length);
     return (
-      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color, sources)}>
-        {sources.map((s, i) => sourceRow(s, shades[i]))}
+      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color!, sources)}>
+        {sources.map((s, i) => sourceRow(s, shades[i]!))}
       </GroupCell>
     );
   };
@@ -219,7 +219,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
       <GroupCell
         opened={open.has(ekey)}
         columns={1}
-        head={groupRow(ekey, c.electricity, carrierColors.electricity, scenario.sources)}
+        head={groupRow(ekey, c.electricity, carrierColors.electricity!, scenario.sources)}
       >
         {categories.map(categoryCell)}
       </GroupCell>

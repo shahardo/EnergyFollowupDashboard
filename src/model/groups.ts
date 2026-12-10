@@ -30,7 +30,7 @@ export interface GroupBand {
 /** The group's per-year total (the sum of its items). */
 export function groupTotal(g: SeriesGroup, length = g.children[0]?.values.length ?? 0): number[] {
   const out = new Array<number>(length).fill(0);
-  for (const c of g.children) c.values.forEach((v, i) => (out[i] += v ?? 0));
+  for (const c of g.children) c.values.forEach((v, i) => (out[i]! += v ?? 0));
   return out;
 }
 
@@ -67,11 +67,11 @@ export function flattenGroups(
   return groups.flatMap((g) => {
     const live = liveChildren(g);
     if (!live.length) return [];
-    if (live.length === 1) return [{ name: g.name, color: live[0].color ?? g.color, values: live[0].values }];
+    if (live.length === 1) return [{ name: g.name, color: live[0]!.color ?? g.color, values: live[0]!.values }];
     if (!expanded.has(g.key)) return [{ name: g.name, color: g.color, values: groupTotal(g) }];
     const colors = leafColors(g, shade);
     return g.children
-      .map((c, i) => ({ name: c.name, color: colors[i], values: c.values }))
+      .map((c, i) => ({ name: c.name, color: colors[i]!, values: c.values }))
       .filter((b) => nonZero(b.values));
   });
 }

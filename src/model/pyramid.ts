@@ -126,7 +126,7 @@ export function buildPyramid(score: TrilemmaScore, r: number, maxHeight: number,
   const light = camToWorld(LIGHT_CAM, yaw);
 
   const faces = base.map((a, i): PyramidFace => {
-    const b = base[(i + 1) % 3];
+    const b = base[(i + 1) % 3]!;
     let n = unit(cross(sub(b, a), sub(apex, a)));
     const mid: Vec3 = [(a[0] + b[0] + apex[0]) / 3, (a[1] + b[1] + apex[1]) / 3, (a[2] + b[2] + apex[2]) / 3];
     if (dot(n, sub(mid, inside)) < 0) n = [-n[0], -n[1], -n[2]];

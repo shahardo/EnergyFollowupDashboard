@@ -86,7 +86,7 @@ export function useScenarioActions() {
     if (wouldReplaceEdits(parsed)) {
       const slot = targetSlot(parsed);
       const name = (slot.current as { name?: string }).name ?? '';
-      if (!(await askReplace(he.files.replaceMessage(he.server.kinds[parsed.kind], name)))) return;
+      if (!(await askReplace(he.files.replaceMessage(he.server.kinds[parsed.kind]!, name)))) return;
     }
     setData(parsed);
     markActiveSaved(parsed.kind);

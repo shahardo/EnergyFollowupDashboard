@@ -112,7 +112,7 @@ describe('lcoe', () => {
 
   it('a fuel price path is averaged over the plant life, discounted (first price before it, last after)', () => {
     const gas = src('gas');
-    const p0 = sys.fuelPrices.NaturalGas;
+    const p0 = sys.fuelPrices.NaturalGas!;
     const flatPath: CarbonPath = { points: [{ year: 2000, price: p0 }] };
     // a one-point path = the flat price
     expect(lcoe(gas, { ...sys, fuelPaths: { NaturalGas: flatPath } }, BASE)!.lcoe).toBeCloseTo(lcoe(gas, sys, BASE)!.lcoe, 9);
@@ -121,7 +121,7 @@ describe('lcoe', () => {
     const rising: CarbonPath = { points: [{ year: build, price: p0 }, { year: build + gas.operatingLife!, price: 2 * p0 }] };
     const v = lcoe(gas, { ...sys, fuelPaths: { NaturalGas: rising } }, BASE)!;
     expect(v.parts.fuel).toBeGreaterThan(lcoe(gas, sys, BASE)!.parts.fuel);
-    expect(v.parts.fuel).toBeLessThan(lcoe(gas, { ...sys, fuelPrices: { NaturalGas: 2 * p0 } }, BASE)!.parts.fuel);
+    expect(v.parts.fuel).toBeLessThan(lcoe(gas, { ...sys, fuelPrices: { NaturalGas: 2 * p0! } }, BASE)!.parts.fuel);
     expect(fuelPriceAt({ ...sys, fuelPaths: { NaturalGas: rising } }, 'NaturalGas', build - 5)).toBe(p0);
   });
 

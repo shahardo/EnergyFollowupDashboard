@@ -63,10 +63,10 @@ export function carbonSummary(path: CarbonPath): CarbonSummary {
   const first = pts.find((p) => p.price > 0)!;
   const last = pts[pts.length - 1];
   if (pts.every((p) => p.price === first.price)) return { kind: 'flat', price: first.price };
-  return { kind: 'varying', from: first.price, to: last.price, fromYear: first.year, toYear: last.year };
+  return { kind: 'varying', from: first.price, to: last!.price, fromYear: first.year, toYear: last!.year };
 }
 
 /** Whether two paths are the same points (the store keeps no override that equals the default). */
 export const samePath = (a: CarbonPath, b: CarbonPath): boolean =>
   a.points.length === b.points.length &&
-  a.points.every((p, i) => p.year === b.points[i].year && Math.abs(p.price - b.points[i].price) < 1e-12);
+  a.points.every((p, i) => p.year === b.points[i]!.year && Math.abs(p.price - b.points[i]!.price) < 1e-12);

@@ -9,7 +9,7 @@ function carbonText(s: RunParameters['system']): string {
   if (paid.length === 0) return '0';
   const first = paid[0];
   const last = prices[prices.length - 1];
-  return prices.every((v) => v === first) || first === last ? `${formatNumber(first)}` : `${formatNumber(first)} → ${formatNumber(last)}`;
+  return prices.every((v) => v === first) || first === last ? `${formatNumber(first!)}` : `${formatNumber(first!)} → ${formatNumber(last!)}`;
 }
 
 /** A table cell: a number (formatted for display, raw in the CSV), text, or missing. */
@@ -26,7 +26,7 @@ export const DISPLAY_YEAR_STEP = 5;
 
 /** The indices of the years to show: every `step`-th year counted from the first, and always the last. */
 export function yearIndices(years: number[], step: number): number[] {
-  return years.map((_, i) => i).filter((i) => step <= 1 || (years[i] - years[0]) % step === 0 || i === years.length - 1);
+  return years.map((_, i) => i).filter((i) => step <= 1 || (years[i]! - years[0]!) % step === 0 || i === years.length - 1);
 }
 /** The tables of the parameters panel. */
 export type ParamSection = 'system' | 'carbon' | 'demand' | 'technologies' | 'fuels';
@@ -83,15 +83,15 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       if (!p.system.carbonPrice) return { head: [t.key, t.value], rows: [[t.carbonRow, p.system.emissionPenalty ?? 0]] };
       const keep = yearIndices(ys, yearStep);
       const prices = p.system.carbonPrice;
-      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i])]] };
+      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i] ?? null)]] };
     }
     case 'demand': {
       const ys = p.system.years;
       const keep = yearIndices(ys, yearStep);
-      const total = keep.map((i) => p.demand.reduce((a, d) => a + d.values[i], 0));
+      const total = keep.map((i) => p.demand.reduce((a, d) => a + d.values[i]!, 0));
       return {
         head: [t.demandHead, ...keep.map((i) => String(ys[i]))],
-        rows: [...p.demand.map((d) => [d.label, ...keep.map((i) => d.values[i])]), [t.total, ...total]],
+        rows: [...p.demand.map((d) => [d.label, ...keep.map((i) => d.values[i] ?? null)]), [t.total, ...total]],
         rowIcons: [...p.demand.map((d): RowIcon => ({ kind: 'sector', key: d.sector ?? null })), { kind: 'total', key: null }],
       };
     }

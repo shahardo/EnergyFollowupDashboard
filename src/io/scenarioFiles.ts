@@ -43,7 +43,7 @@ export function safeFileStem(name: string, fallback = 'export'): string {
   let stem = name.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[\\/:*?"<>|]+/g, '-');
   stem = stem.trim().slice(0, FILE_STEM_MAX).replace(/[. ]+$/, '').trim();
   if (!stem) return fallback;
-  return WINDOWS_RESERVED.test(stem.split('.')[0]) ? `_${stem}` : stem;
+  return WINDOWS_RESERVED.test(stem.split('.')[0]!) ? `_${stem}` : stem;
 }
 
 /**
@@ -141,7 +141,7 @@ export function parseScenarioText(text: string): ParsedFile {
 /** The message of the first problem found, with its path in the file. */
 function describe(error: import('zod').ZodError): string {
   const first = error.issues[0];
-  return he.files.invalidFile(first.path.join('.') || he.files.rootPath, first.message);
+  return he.files.invalidFile(first!.path.join('.') || he.files.rootPath, first!.message);
 }
 
 /** Reads a scenario file. `rememberHandle = false` for a file loaded for comparison, so "save" keeps saving to the active scenario's file. */

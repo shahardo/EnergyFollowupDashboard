@@ -90,7 +90,7 @@ export function PlanPage() {
           values={rows.map(({ g }, i) => ({
             year: g.year,
             value: `${fmt(gas.bcm(g.year), 0)} ${t.units.bcm}`,
-            hint: i === 0 ? t.gasCumulativeFrom(years[0]) : undefined,
+            hint: i === 0 ? t.gasCumulativeFrom(years[0]!) : undefined,
           }))}
         />
         <KpiCard

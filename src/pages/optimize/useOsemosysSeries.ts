@@ -78,7 +78,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     () =>
       years.map((y) => {
         const i = demandYears.indexOf(y);
-        return i < 0 ? 0 : toTWh(totals[i].energy);
+        return i < 0 ? 0 : toTWh(totals[i]!.energy);
       }),
     [years, demandYears, totals],
   );
@@ -98,7 +98,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     return (['electricity', 'fuels', 'gas'] as const).map((c) => ({
       key: `dcarrier:${c}`,
       name: he.plan.carriers[c],
-      color: carrierColors[c],
+      color: carrierColors[c]!,
       children: tops.map((top) => ({
         key: top,
         name: sectorLabel.get(top) ?? top,
@@ -118,7 +118,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     const m = measureNonElectric(demand, nonElectric, demandYears);
     return years.map((y) => {
       const i = demandYears.indexOf(y);
-      return i < 0 ? 0 : (totals[i].energy + m.fuels[i].netEnergy + m.gas[i].netEnergy) * ef;
+      return i < 0 ? 0 : (totals[i]!.energy + m.fuels[i]!.netEnergy + m.gas[i]!.netEnergy) * ef;
     });
   }, [demand, nonElectric, demandYears, totals, years, ef]);
   // Emissions per source (Mt CO₂eq); a run made before emissionsBySource draws its total as one band

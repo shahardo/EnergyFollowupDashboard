@@ -28,7 +28,7 @@ describe('server response schemas', () => {
     delete bad.capacity;
     const r = RunResultSchema.safeParse(bad);
     expect(r.success).toBe(false);
-    expect(JSON.stringify(r.error?.issues[0].path)).toContain('capacity');
+    expect(JSON.stringify(r.error?.issues[0]!.path)).toContain('capacity');
   });
 
   it('parses real run parameters, also the legacy single emission penalty', () => {

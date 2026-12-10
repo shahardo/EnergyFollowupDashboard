@@ -19,7 +19,7 @@ const BUSY_MIN_MS = 250;
 /** Counts the busy tasks in flight and keeps the wait-cursor class on `<body>` while there is at least one. */
 function setBusy(on: boolean) {
   active = Math.max(0, active + (on ? 1 : -1));
-  document.body.classList.toggle(classes.busy, active > 0);
+  document.body.classList.toggle(classes.busy!, active > 0);
 }
 
 /**

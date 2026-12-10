@@ -21,7 +21,7 @@ describe('safeStorage write failures', () => {
     safeSetItem('a', '1');
     safeSetItem('b', '2');
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler.mock.calls[0][0]).toBeInstanceOf(DOMException);
+    expect(handler.mock.calls[0]![0]).toBeInstanceOf(DOMException);
   });
 
   it('delivers a failure that happened before the handler was registered', async () => {

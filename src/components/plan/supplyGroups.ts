@@ -11,8 +11,8 @@ const categorySize = new Map(sourceCategories.map((c) => [c.key, c.sources.lengt
 function categoryMeta(id: string, items: GroupLeaf[]) {
   const single = (categorySize.get(id) ?? 1) === 1 || items.length === 1;
   return {
-    name: single && items.length === 1 ? items[0].name : (he.groups.categories[id] ?? items[0].name),
-    color: single && items.length === 1 ? (items[0].color ?? colorFor(sourceColors, items[0].key, 0)) : (categoryColors[id] ?? colorFor(sourceColors, items[0].key, 0)),
+    name: single && items.length === 1 ? items[0]!.name : (he.groups.categories[id] ?? items[0]!.name),
+    color: single && items.length === 1 ? (items[0]!.color ?? colorFor(sourceColors, items[0]!.key, 0)) : (categoryColors[id] ?? colorFor(sourceColors, items[0]!.key, 0)),
   };
 }
 
@@ -51,9 +51,9 @@ export function supplyCarrierGroups(electric: GroupLeaf[], fuels: GroupLeaf[], g
   const c = he.groups.supplyCarriers;
   const strip = (xs: GroupLeaf[]) => xs.map(({ key, name, values }) => ({ key, name, values }));
   return [
-    { key: 'scarrier:electricity', name: c.electricity, color: carrierColors.electricity, children: categoryTotals(electric) },
-    { key: 'scarrier:fuels', name: c.fuels, color: carrierColors.fuels, children: strip(fuels) },
-    { key: 'scarrier:gas', name: c.gas, color: carrierColors.gas, children: strip(gas) },
+    { key: 'scarrier:electricity', name: c.electricity, color: carrierColors.electricity!, children: categoryTotals(electric) },
+    { key: 'scarrier:fuels', name: c.fuels, color: carrierColors.fuels!, children: strip(fuels) },
+    { key: 'scarrier:gas', name: c.gas, color: carrierColors.gas!, children: strip(gas) },
   ];
 }
 
@@ -75,8 +75,8 @@ export function supplyStack(
       ? supplyCarrierGroups(electric, fuels, gas)
       : [
           ...sourceCategoryGroups(electric),
-          { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels, children: fuels },
-          { key: `src:${GAS_DIRECT_KEY}`, name: gasName, color: sourceColors.gasDirect, children: gas },
+          { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels!, children: fuels },
+          { key: `src:${GAS_DIRECT_KEY}`, name: gasName, color: sourceColors.gasDirect!, children: gas },
         ];
   return flattenGroups(groups, expanded, shadesOf);
 }

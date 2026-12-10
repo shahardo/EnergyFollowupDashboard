@@ -137,7 +137,7 @@ export function ChartCard({
             {tableRows && tableRows.length > 0 && (
               <Table.Thead>
                 <Table.Tr>
-                  {tableRows[0].map((c, i) => (
+                  {tableRows[0]!.map((c, i) => (
                     <Table.Th key={i} style={i === 0 ? { ...STICKY_COL_STYLE, zIndex: 3 } : undefined}>
                       {c}
                     </Table.Th>

@@ -93,21 +93,21 @@ export const SAVING_COLOR = '#e67700';
 const fallback = ['#e64980', '#20c997', '#fd7e14', '#5c7cfa'];
 /** The colour of a key, or a fallback colour by position when the key is unknown. */
 export const colorFor = (map: Record<string, string>, key: string, i: number) =>
-  map[key] ?? fallback[i % fallback.length];
+  map[key] ?? fallback[i % fallback.length]!;
 
 /** `#rrggbb` (or `#rgb`) → [h 0..360, s 0..1, l 0..1]; anything else → null. */
 function hexToHsl(hex: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
-  const h6 = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h6.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
+  const h6 = m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h6!.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r!, g!, b!);
+  const min = Math.min(r!, g!, b!);
   const l = (max + min) / 2;
   if (max === min) return [0, 0, l];
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = max === r ? (g! - b!) / d + (g! < b! ? 6 : 0) : max === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
   return [h * 60, s, l];
 }
 
