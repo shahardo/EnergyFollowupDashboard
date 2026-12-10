@@ -7,7 +7,7 @@ requires-python = ">=3.11,<3.13"
 # numpy, pandas and highspy are not imported by our code: tz-osemosys (linopy) needs them at run time. highspy stays pinned
 # on purpose (the solver binding; a new release can change results), and pandas stays below 3 for tz-osemosys.
 dependencies = [
-  "pydantic>=2,<2.13",
+  "pydantic>=2,<2.15",
   "numpy",
   "pandas<3",
   "pyyaml",
