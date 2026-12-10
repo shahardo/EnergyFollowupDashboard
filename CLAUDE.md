@@ -25,6 +25,7 @@ is actually organised.
 | `npm install` | Install dependencies (Node 22) |
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`) |
+| `npm run coverage` / `npm run coverage:py` | The same tests with a coverage summary (`@vitest/coverage-v8`, `pytest-cov`; `coverage/` is gitignored and not linted). A report only, no threshold; CI prints both summaries in its log. Baseline (WP-27): TS statements 41%, branches 86%, functions 66% (the components have no DOM tests; `src/model` is far higher) |
 | `npm run lint` | ESLint |
 | `npm run build` | Typecheck (`tsc -b`) and production build to `dist/` |
 | `npm run preview` | Serve `dist/` locally |

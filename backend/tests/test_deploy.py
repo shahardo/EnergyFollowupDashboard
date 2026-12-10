@@ -102,6 +102,7 @@ def test_python_installs_are_locked():
         "highspy",
         "tz-osemosys",
         "pytest",
+        "pytest-cov",
     )
     for dep in wanted:
         assert dep in names, dep
@@ -109,6 +110,8 @@ def test_python_installs_are_locked():
     assert "-c backend/constraints.txt" in dockerfile()
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "-c ${{ matrix.constraints }}" in ci  # the python job runs in backend/; one pinned set per Python version
+    # coverage is reported in the log of both jobs; it has no threshold, so it cannot fail a run by itself
+    assert "npm run coverage" in ci and "--cov=energy_model" in ci and "--cov-fail-under" not in ci
 
 
 def test_base_images_are_pinned_by_digest():

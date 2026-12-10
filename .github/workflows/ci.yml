@@ -24,7 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      # the tests with a coverage summary in the log (a report only: no threshold, see WP-27 in docs/AUDIT-REMEDIATION-PLAN.md)
+      - run: npm run coverage
       - run: npm run build
         env:
           # the Cloud Run server's URL (repo variable API_URL), so the Pages copy gets the server features too
@@ -61,7 +62,8 @@ jobs:
       # the 9 supply presets rebuilt in Python are byte-identical to the committed ones
       - run: python -m energy_model.fit_presets --check
       # unit tests, parity with the TypeScript engine (goldens), the schema mirror, the API and real OSeMOSYS solves
-      - run: pytest -q
+      # (with a coverage summary in the log: a report only, no threshold)
+      - run: pytest -q --cov=energy_model --cov=api --cov-report=term
 
   docker:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SectorDemand } from '../schema';
-import { demandTotals, peakFromEnergy, projectDemand, sectorEnergy } from './demand';
+import { demandTotals, peakFromEnergy, projectDemand, sectorEnergy, sectorTotalEnergy, subSectorEnergy } from './demand';
 import { fromGW as GW, fromTWh as TWh, toTWh } from './units';
 
 const base: SectorDemand = {
@@ -44,5 +44,39 @@ describe('peak and totals', () => {
     expect(totals).toHaveLength(2);
     expect(toTWh(totals[0].energy)).toBeCloseTo(20);
     expect(toTWh(totals[1].energy)).toBeCloseTo(22);
+  });
+});
+
+describe('sub-sectors', () => {
+  const sub = (patch = {}) => ({ key: 's', label: 's', elecShare: 0.25, fuelShare: 0.25, ...patch });
+  const at = (sector: SectorDemand, sb: ReturnType<typeof sub>, y: number) =>
+    toTWh(subSectorEnergy(sector, sb, y, 2025, 2050));
+
+  it('takes its share of the base and grows at the sector rate unless it has its own', () => {
+    expect(at(base, sub(), 2025)).toBeCloseTo(2.5);
+    expect(at(base, sub(), 2035)).toBeCloseTo(0.25 * twh(base, 2035), 9);
+    expect(at(base, sub({ growthRate: 0 }), 2035)).toBeCloseTo(2.5);
+  });
+
+  it('a sub-sector with its own yearly series follows the series', () => {
+    const series = [
+      { year: 2025, electricity: TWh(1), fuels: 0, gas: 0 },
+      { year: 2035, electricity: TWh(3), fuels: 0, gas: 0 },
+    ];
+    expect(at({ ...base, growthRate: 0 }, sub({ series }), 2030)).toBeCloseTo(2);
+  });
+
+  it('under a sector with a series it takes its share of the sector series', () => {
+    const series = [
+      { year: 2025, electricity: TWh(8), fuels: 0, gas: 0 },
+      { year: 2035, electricity: TWh(16), fuels: 0, gas: 0 },
+    ];
+    expect(at({ ...base, growthRate: 0, series }, sub(), 2030)).toBeCloseTo(3);
+  });
+
+  it('the sector total is the sum of its sub-sectors, and the sector itself when it has none', () => {
+    const parts = [sub({ key: 'a', elecShare: 0.6 }), sub({ key: 'b', elecShare: 0.4 })];
+    expect(toTWh(sectorTotalEnergy({ ...base, subSectors: parts }, 2040, 2025, 2050))).toBeCloseTo(twh(base, 2040), 9);
+    expect(toTWh(sectorTotalEnergy(base, 2040, 2025, 2050))).toBeCloseTo(twh(base, 2040), 12);
   });
 });

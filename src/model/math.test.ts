@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, lerpSeries, linearShare, round2, roundPower, roundUpPower, sumByYear } from './math';
+import { clamp, lerpSeries, linearShare, pchip, round2, roundPower, roundUpPower, sumByYear } from './math';
 import { fromGW as GW } from './units';
 
 describe('math helpers', () => {
@@ -69,5 +69,50 @@ describe('sumByYear', () => {
       [2031, { x: 5 }],
       [2030, { x: 2 }],
     ]);
+  });
+});
+
+describe('pchip', () => {
+  const xs = [0, 1, 2, 3, 4];
+  it('passes through every point and holds the end values outside', () => {
+    const ys = [0, 2, 3, 7, 7.5];
+    xs.forEach((x, i) => expect(pchip(xs, ys, x)).toBeCloseTo(ys[i], 12));
+    expect(pchip(xs, ys, -5)).toBe(0);
+    expect(pchip(xs, ys, 9)).toBe(7.5);
+  });
+
+  it('never overshoots: it stays between two neighbouring values, flat across a plateau', () => {
+    const ys = [0, 5, 5, 5, 10];
+    for (let x = 1; x <= 3; x += 0.1) expect(pchip(xs, ys, x)).toBeCloseTo(5, 12);
+    for (let x = 0; x <= 1; x += 0.05) {
+      const v = pchip(xs, ys, x);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(5 + 1e-12);
+    }
+  });
+
+  it('is monotone through monotone data', () => {
+    const ys = [0, 1, 1.2, 6, 6.1];
+    let prev = -Infinity;
+    for (let x = 0; x <= 4; x += 0.05) {
+      const v = pchip(xs, ys, x);
+      expect(v).toBeGreaterThanOrEqual(prev - 1e-12);
+      prev = v;
+    }
+  });
+
+  it('is linear through two points and constant through one, and 0 through none', () => {
+    expect(pchip([0, 10], [0, 20], 2.5)).toBeCloseTo(5, 12);
+    expect(pchip([3], [7], 100)).toBe(7);
+    expect(pchip([], [], 1)).toBe(0);
+  });
+
+  it('puts a local extremum at a point, not between points', () => {
+    const ys = [0, 4, 1, 3, 0];
+    for (let x = 0; x <= 4; x += 0.05) {
+      const v = pchip(xs, ys, x);
+      expect(v).toBeLessThanOrEqual(4 + 1e-12);
+      expect(v).toBeGreaterThanOrEqual(-1e-12);
+    }
   });
 });

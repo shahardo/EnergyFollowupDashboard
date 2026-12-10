@@ -53,5 +53,12 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts'],
+    // `npm run coverage`: a report only, no thresholds (see docs/AUDIT-REMEDIATION-PLAN.md WP-27 for the baseline).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/test-support/**'],
+      reporter: ['text-summary', 'lcov'],
+    },
   },
 });

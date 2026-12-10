@@ -11,13 +11,15 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "lint": "eslint .",
     "fit:supply": "vite-node scripts/fit-supply-presets.ts",
     "import:demand": "vite-node scripts/import-demand-workbook.ts",
     "goldens": "vite-node scripts/export-goldens.ts",
     "schema": "vite-node scripts/export-schema.ts",
     "api": "node scripts/venv-run.mjs python -m uvicorn api.main:app --reload --port 8000",
-    "test:py": "node scripts/venv-run.mjs pytest -q"
+    "test:py": "node scripts/venv-run.mjs pytest -q",
+    "coverage:py": "node scripts/venv-run.mjs pytest -q --cov=energy_model --cov=api --cov-report=term"
   },
   "dependencies": {
     "@mantine/core": "^7.17.8",
@@ -39,6 +41,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "@vitest/coverage-v8": "^3.0.7",
     "eslint": "^9.21.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "globals": "^16.0.0",
