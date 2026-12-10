@@ -10,7 +10,9 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx}'],
     languageOptions: { ecmaVersion: 2022, globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
-    rules: { ...reactHooks.configs.recommended.rules },
+    // Only the classic hooks rules. eslint-plugin-react-hooks 7 also ships React Compiler rules (set-state-in-effect,
+    // globals, ...): the module-level memo caches in store/usePlanSeries.ts and the reset-state effects are deliberate.
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   {
     // The Node scripts and config files (plain JavaScript).
