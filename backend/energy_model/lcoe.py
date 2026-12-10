@@ -9,11 +9,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from .constants import FIRM_CREDIT_MIN
+from .core import lerp_series
 from .data import read_json
 from .units import J_PER_MWH, SECONDS_PER_YEAR
 
-#: Capacity credit from which a source counts as firm (src/model/autofill.ts FIRM_CREDIT_MIN).
-FIRM_CREDIT_MIN = 0.5
 #: Upper end of the break-even search ($/kg; 1 = $1000 per tonne) and the number of bisection steps.
 BREAK_EVEN_MAX = 1.0
 BISECTION_STEPS = 100
@@ -24,19 +24,7 @@ System = dict[str, Any]
 
 def carbon_price_at(path: dict, year: int) -> float:
     """The carbon price ($/kg) in `year`: 0 before the first point, linear between points, the last value after."""
-    pts = path["points"]
-    if not pts or year < pts[0]["year"]:
-        return 0.0
-    last = pts[-1]
-    if year >= last["year"]:
-        return last["price"]
-    for i in range(1, len(pts)):
-        if year <= pts[i]["year"]:
-            a, b = pts[i - 1], pts[i]
-            if b["year"] == a["year"]:
-                return b["price"]
-            return a["price"] + (b["price"] - a["price"]) * (year - a["year"]) / (b["year"] - a["year"])
-    return last["price"]
+    return lerp_series(path["points"], year, "price", "zero")
 
 
 def flat_carbon(price: float, from_year: int) -> dict:
@@ -75,18 +63,23 @@ def _fuel_per_j(source: Source, system: System, year: int) -> float:
     fuel = source.get("inputFuel")
     if not fuel:
         return 0.0
-    return fuel_price_at(system, fuel, year) / (source.get("efficiency") or 1)
+    efficiency = source.get("efficiency")
+    efficiency = 1 if efficiency is None else efficiency
+    return fuel_price_at(system, fuel, year) / efficiency if efficiency > 0 else 0.0
 
 
 def lcoe(source: Source, system: System, base_year: int, build_year: int | None = None) -> dict | None:
     """The LCOE of a plant built in `build_year`: {lcoe, parts, buildYear, cf} ($/MWh), or None for a source with no
-    life or CF or one that runs on Electricity."""
+    life or CF, one that runs on Electricity, or a fuel burner whose efficiency is not positive."""
     if build_year is None:
         build_year = default_build_year(source, base_year)
     life = source.get("operatingLife")
     cf = source["capacityFactor"]
     if not life or not cf > 0 or source.get("inputFuel") == "Electricity":
         return None
+    efficiency = source.get("efficiency")
+    if source.get("inputFuel") and efficiency is not None and not efficiency > 0:
+        return None  # burns fuel, makes nothing
     r = system["discountRate"]
     energy = SECONDS_PER_YEAR * cf
     ef = source.get("emissionFactor") or 0
@@ -153,7 +146,10 @@ def break_even_carbon(
 
 def lcoe_table(supply: dict, system: System, base_year: int, outputs: dict[str, str | None]) -> list[dict]:
     """One row per source of the scenario: LCOE, parts, running cost and break-even carbon price (against the cheapest
-    enabled firm source that emits CO₂), or `unavailable` (`noEnergy` for storage, `electricity` for green hydrogen)."""
+    enabled firm source that emits CO₂), or `unavailable` (`noEnergy` for storage, `electricity` for green hydrogen).
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     sources = supply["sources"]
     rows: list[dict] = []
     for s in sources:

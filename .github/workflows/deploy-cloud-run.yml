@@ -18,13 +18,14 @@ on:
     types: [completed]
   workflow_dispatch:
 
+# Only the deploy job gets the identity token (see the job): a workflow-wide id-token would let every job mint it.
 permissions:
   contents: read
-  id-token: write # Workload Identity Federation: no long-lived key
 
 concurrency:
   group: deploy-cloud-run
-  cancel-in-progress: true
+  # a deploy that is already running is never cancelled mid-flight; a newer one waits for it
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -35,11 +36,15 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_branch == github.event.repository.default_branch))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: no long-lived key
     env:
       SERVICE: energy-dashboard
       REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # the whole history, for the version's build number
@@ -47,12 +52,12 @@ jobs:
       # Cloud Build gets no .git, so the version goes in as a file (read by vite.config.ts in the image's build)
       - name: version
         run: node scripts/version.mjs | tee build-version.txt
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed  # v2.1.13
         with:
           project_id: ${{ vars.GCP_PROJECT }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f  # v2.2.1
       # One instance at most: one state folder and one run queue. RUN_IN_REQUEST keeps the submit request open until
       # the solve ends, because Cloud Run throttles the CPU when no request is in flight.
       - name: deploy
@@ -64,7 +69,7 @@ jobs:
             --memory 2Gi --cpu 1 \
             --min-instances 0 --max-instances 1 \
             --concurrency 20 --timeout 3600 \
-            --set-env-vars "RUN_IN_REQUEST=1,MAX_ACTIVE_RUNS=1,STATE_BUCKET=${{ vars.STATE_BUCKET }}" \
+            --set-env-vars "RUN_IN_REQUEST=1,MAX_ACTIVE_RUNS=1,STATE_BUCKET=${STATE_BUCKET}" \
             --set-secrets "RUN_TOKEN=run-token:latest" \
             --labels "commit=${GITHUB_SHA::7}" \
             --quiet
@@ -72,5 +77,15 @@ jobs:
         run: |
           url=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
-          for i in $(seq 1 10); do curl -fsS "$url/api/health" && exit 0; sleep 6; done
-          exit 1
+          health=""
+          for i in $(seq 1 10); do
+            health=$(curl -fsS "$url/api/health") && break
+            health=""; sleep 6
+          done
+          [ -n "$health" ] || { echo "health check failed"; exit 1; }
+          echo "$health"
+          # with a bucket configured the state mirror must be on and its restore must not have failed
+          if [ -n "$STATE_BUCKET" ]; then
+            echo "$health" | python3 -c 'import json, sys; h = json.load(sys.stdin); sys.exit(0 if h.get("stateMirror") is True and h.get("stateRestore") != "failed" else 1)' \
+              || { echo "STATE_BUCKET is set but the state mirror is not active (or its restore failed)"; exit 1; }
+          fi

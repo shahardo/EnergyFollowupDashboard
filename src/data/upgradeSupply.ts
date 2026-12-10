@@ -16,7 +16,7 @@ const LEGACY_LABELS: Record<string, string[]> = {
   csp: ['תרמו-סולארי עם אגירה (CSP)'],
 };
 
-/** השדות הכלכליים והטכניים של מקור (חדשים ב-v2), שמקור בלי ערך מקבל מהבסיס. */
+/** The economic and technical fields of a source (new in v2), which a source without a value gets from the base. */
 const ECONOMIC_FIELDS = [
   'capitalCost',
   'fixedCost',
@@ -34,7 +34,7 @@ const ECONOMIC_FIELDS = [
   'rule',
 ] as const;
 
-/** משלים למקור את השדות הכלכליים שחסרים לו מהמקור באותו מפתח בבסיס; מקור שלא חסר לו כלום חוזר כמו שהוא. */
+/** Fills in a source's missing economic fields from the source with the same key in the base; a source missing nothing is returned as is. */
 function withEconomics(s: SupplySource, base: SupplySource | undefined): SupplySource {
   if (!base) return s;
   if (LEGACY_LABELS[s.key]?.includes(s.label) && s.label !== base.label) s = { ...s, label: base.label };

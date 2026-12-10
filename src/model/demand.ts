@@ -1,8 +1,9 @@
 import type { DemandScenario, DemandSeriesPoint, SectorDemand, SubSector } from '../schema';
+import { lerpSeries, sumByYear } from './math';
 import { SECONDS_PER_YEAR } from './units';
 import { yearRange } from './years';
 
-/** הביקוש של מגזר אחד בשנה אחת: אנרגיה (J) ושיא (W). */
+/** The demand of one sector in one year: energy (J) and peak (W). */
 export interface DemandPoint {
   year: number;
   sector: string;
@@ -19,27 +20,16 @@ export type SeriesCarrier = 'electricity' | 'fuels' | 'gas';
  * The value of a yearly series in a year (J): linear between its points (sorted by year), flat outside them.
  */
 export function seriesAt(series: DemandSeriesPoint[], year: number, carrier: SeriesCarrier): number {
-  const first = series[0];
-  const last = series[series.length - 1];
-  if (year <= first.year) return first[carrier];
-  if (year >= last.year) return last[carrier];
-  for (let i = 1; i < series.length; i++) {
-    const b = series[i];
-    if (year > b.year) continue;
-    const a = series[i - 1];
-    if (year === b.year || b.year === a.year) return b[carrier];
-    return a[carrier] + ((b[carrier] - a[carrier]) * (year - a.year)) / (b.year - a.year);
-  }
-  return last[carrier];
+  return lerpSeries(series, year, (p) => p[carrier]);
 }
 
 /**
- * הביקוש לחשמל של מגזר אחד בשנה מסוימת (J).
- * - linear: צמיחה קבועה (שבר משנת הבסיס).
- * - exp: ריבית דריבית.
- * - s: עקומה לוגיסטית שמתחילה בערך הבסיס ומגיעה בשנת האופק לאותו ערך כמו exp,
- *   עם נקודת פיתול ב-sMidYear (ברירת מחדל: אמצע התקופה).
- * ההתייעלות מוחלת בסוף, כהפחתה מצטברת של efficiencyRate בכל שנה.
+ * The electricity demand of one sector in a given year (J).
+ * - linear: constant growth (a fraction of the base year).
+ * - exp: compound interest.
+ * - s: a logistic curve that starts at the base value and reaches the same value as exp at the horizon year,
+ *   with its inflection at sMidYear (default: the middle of the period).
+ * Efficiency is applied last, as a cumulative reduction of efficiencyRate per year.
  */
 export function sectorEnergy(sector: SectorDemand, year: number, baseYear: number, horizonYear: number): number {
   if (sector.series) {
@@ -92,15 +82,15 @@ export function subSectorEnergy(
 }
 
 /**
- * חשמל של מגזר בשנה (J): סכום תתי-המגזרים אם יש, אחרת לפי המגזר עצמו. כשתתי-המגזרים מכסים את כל הבסיס
- * (חלקים שסכומם 1) ובלי צמיחה משלהם, התוצאה שווה למגזר בלי פירוק.
+ * A sector's electricity in a year (J): the sum of its sub-sectors if it has any, else by the sector itself. When the sub-sectors cover the whole base
+ * (shares that sum to 1) and have no growth of their own, the result equals the sector without a breakdown.
  */
 export function sectorTotalEnergy(sector: SectorDemand, year: number, baseYear: number, horizonYear: number): number {
   if (!sector.subSectors?.length) return sectorEnergy(sector, year, baseYear, horizonYear);
   return sector.subSectors.reduce((a, sub) => a + subSectorEnergy(sector, sub, year, baseYear, horizonYear), 0);
 }
 
-/** הביקוש של תת-מגזר אחד בשנה אחת. */
+/** The demand of one sub-sector in one year. */
 export interface SubSectorPoint {
   year: number;
   sector: string;
@@ -109,7 +99,7 @@ export interface SubSectorPoint {
   peak: number;
 }
 
-/** החשמל של כל תת-מגזר בכל שנה (לגרף המפורק ולמודל OSeMOSYS). */
+/** The electricity of each sub-sector in each year (for the broken-down chart and the OSeMOSYS model). */
 export function projectSubSectors(scenario: DemandScenario): SubSectorPoint[] {
   const out: SubSectorPoint[] = [];
   for (const year of yearRange(scenario.baseYear, scenario.horizonYear)) {
@@ -123,12 +113,13 @@ export function projectSubSectors(scenario: DemandScenario): SubSectorPoint[] {
   return out;
 }
 
-/** שיא (W) של אנרגיה שנתית (J) במקדם עומס: E / (שנה × load factor). */
+/** Peak (W) of an annual energy (J) at a load factor: E / (year × load factor); 0 for a load factor that is not positive. */
 export function peakFromEnergy(energy: number, loadFactor: number): number {
+  if (!(loadFactor > 0)) return 0;
   return energy / (SECONDS_PER_YEAR * loadFactor);
 }
 
-/** הביקוש של כל מגזר בכל שנה, משנת הבסיס עד שנת האופק (J, ושיא לפי ה-load factor). */
+/** The demand of each sector in each year, from the base year to the horizon year (J, and peak by the load factor). */
 export function projectDemand(scenario: DemandScenario): DemandPoint[] {
   const out: DemandPoint[] = [];
   for (const year of yearRange(scenario.baseYear, scenario.horizonYear)) {
@@ -140,23 +131,24 @@ export function projectDemand(scenario: DemandScenario): DemandPoint[] {
   return out;
 }
 
-/** סך הביקוש של שנה אחת. */
+/** The total demand of one year. */
 export interface DemandTotal {
   year: number;
   /** J */
   energy: number;
-  /** סכום שיאי המגזרים (W): הנחה שמרנית שכל השיאים חופפים. */
+  /** The sum of the sectors' peaks (W): a conservative assumption that all the peaks coincide. */
   peak: number;
 }
 
-/** סוכם את המגזרים לסך שנתי, ממוין לפי שנה. */
+/** Sums the sectors into an annual total, sorted by year. */
 export function demandTotals(points: DemandPoint[]): DemandTotal[] {
-  const byYear = new Map<number, DemandTotal>();
-  for (const p of points) {
-    const t = byYear.get(p.year) ?? { year: p.year, energy: 0, peak: 0 };
-    t.energy += p.energy;
-    t.peak += p.peak;
-    byYear.set(p.year, t);
-  }
+  const byYear = sumByYear(
+    points,
+    (p): DemandTotal => ({ year: p.year, energy: 0, peak: 0 }),
+    (t, p) => {
+      t.energy += p.energy;
+      t.peak += p.peak;
+    },
+  );
   return [...byYear.values()].sort((a, b) => a.year - b.year);
 }

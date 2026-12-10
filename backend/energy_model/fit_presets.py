@@ -12,14 +12,24 @@ import argparse
 import sys
 
 from . import schema
-from .data import DEMAND_PRESETS, SUPPLY_PRESETS, data_dir, demand_preset, history_until, plan_presets, policy_template
+from .data import (
+    DEMAND_PRESETS,
+    SUPPLY_PRESETS,
+    data_dir,
+    demand_preset,
+    history_until,
+    plan_presets,
+    policy_template,
+    read_json,
+)
 from .jsjson import stringify
 from .plan import apply_rules, with_plan_params
 from .supply import compute_demand_series, compute_series
 
-#: התוויות של התרחישים, כמו ב-he.ts (plan.supplyPresets / plan.demandPresets).
-SUPPLY_LABELS = {"reference": "תרחיש ייחוס", "declared": "מדיניות מוצהרת", "tested": "מדיניות נבחנת"}
-DEMAND_LABELS = {"low": "ביקוש נמוך", "medium": "ביקוש בינוני", "high": "ביקוש גבוה"}
+#: The scenarios' names and the saved-at stamp: one file (src/data/presetNames.json) read by both fit scripts and he.ts.
+NAMES = read_json("presetNames.json")
+SUPPLY_LABELS = NAMES["supply"]
+DEMAND_LABELS = NAMES["demand"]
 
 
 def fmt_line(item) -> str:
@@ -35,7 +45,7 @@ def render(s: dict) -> str:
         "{",
         '  "schema": "energy-dashboard/v2",',
         '  "kind": "supply",',
-        '  "savedAt": "2026-11-10T00:00:00.000Z",',
+        f'  "savedAt": "{NAMES["savedAt"]}",',
         '  "data": {',
         *lines,
         '    "sources": [',
@@ -51,10 +61,10 @@ def render(s: dict) -> str:
 def fit(level: str, policy: str) -> dict:
     """התרחיש המותאם לתרחיש ביקוש ולמדיניות."""
     demand = compute_demand_series(demand_preset(level))
-    # כמו SupplyFileSchema.parse בסקריפט ה-TypeScript: סדר השדות הוא סדר הסכמה.
+    # As SupplyFileSchema.parse in the TypeScript script: the field order is the schema order.
     template = schema.dump(schema.SupplyScenario.model_validate(policy_template(policy)))
     adjusted = apply_rules(with_plan_params(template, plan_presets()[policy]), demand["totals"], history_until())
-    name = f"{SUPPLY_LABELS[policy]} · {DEMAND_LABELS[level]} (ערכי דוגמה)"
+    name = f"{SUPPLY_LABELS[policy]} · {DEMAND_LABELS[level]} {NAMES['sampleSuffix']}"
     return {**adjusted, "id": f"preset-supply-{level}-{policy}", "name": name, "preset": policy, "demandPreset": level}
 
 

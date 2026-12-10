@@ -4,17 +4,17 @@ import { api, setApiToken, type Health } from '../api/client';
 import { safeJSONStorage } from './safeStorage';
 
 interface ApiState {
-  /** unknown עד הבדיקה הראשונה; online רק כשהשרת שלנו ענה. */
+  /** unknown until the first check; online only when our server answered. */
   status: 'unknown' | 'online' | 'offline';
   health: Health | null;
-  /** טוקן ההרצה (נשמר בדפדפן הזה בלבד). */
+  /** The run token (kept in this browser only). */
   token: string;
   setToken: (t: string) => void;
-  /** בודק את השרת (פעם אחת בטעינה; אפשר שוב). */
+  /** Checks the server (once on load; can be repeated). */
   check: () => Promise<void>;
 }
 
-/** מצב השרת האופציונלי, והטוקן לכתיבה. */
+/** The state of the optional server, and the write token. */
 export const useApiStore = create<ApiState>()(
   persist(
     (set) => ({

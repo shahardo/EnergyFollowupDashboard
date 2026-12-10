@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** אייקונים קטנים בקו (SVG בתוך הקוד, בלי ספריית אייקונים). */
+/** Small line icons (SVG in the code, with no icon library). */
 function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   return (
     <svg
@@ -19,7 +19,7 @@ function Icon({ children, size = 18 }: { children: ReactNode; size?: number }) {
   );
 }
 
-/** שמירה (דיסקט). */
+/** Save (a floppy disk). */
 export const SaveIcon = ({ size }: { size?: number } = {}) => (
   <Icon size={size}>
     <path d="M6 4h10l4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2" />
@@ -28,7 +28,7 @@ export const SaveIcon = ({ size }: { size?: number } = {}) => (
   </Icon>
 );
 
-/** שרת (שני מדפים). */
+/** Server (two shelves). */
 export const ServerIcon = () => (
   <Icon>
     <rect x="4" y="4" width="16" height="7" rx="1.5" />
@@ -37,14 +37,14 @@ export const ServerIcon = () => (
   </Icon>
 );
 
-/** פתיחה (תיקייה). */
+/** Open (a folder). */
 export const FolderIcon = () => (
   <Icon>
     <path d="M5 19l2.757-7.351A1 1 0 0 1 8.693 11H21a1 1 0 0 1 .986 1.164l-.996 5.211A2 2 0 0 1 19.026 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4l3 3h7a2 2 0 0 1 2 2v2" />
   </Icon>
 );
 
-/** השוואה (קו רציף וקו מקווקו). */
+/** Compare (a solid line and a dashed line). */
 export const CompareIcon = () => (
   <Icon>
     <path d="M3 18l6-6 4 4 8-8" />
@@ -52,7 +52,7 @@ export const CompareIcon = () => (
   </Icon>
 );
 
-/** שכפול (שני דפים). */
+/** Duplicate (two pages). */
 export const CopyIcon = () => (
   <Icon>
     <rect x="8" y="8" width="12" height="12" rx="2" />
@@ -60,7 +60,7 @@ export const CopyIcon = () => (
   </Icon>
 );
 
-/** איפוס (חצים מסתובבים). */
+/** Reset (rotating arrows). */
 export const ResetIcon = () => (
   <Icon>
     <path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4" />
@@ -68,7 +68,7 @@ export const ResetIcon = () => (
   </Icon>
 );
 
-/** "נגן": משולש מלא שפונה שמאלה (קדימה בעברית). */
+/** "Play": a filled triangle pointing left (forward in Hebrew). */
 export const PlayIcon = () => (
   <svg width={14} height={14} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
     <path d="M19 4.5v15a1 1 0 0 1-1.53.85l-12-7.5a1 1 0 0 1 0-1.7l12-7.5A1 1 0 0 1 19 4.5z" />

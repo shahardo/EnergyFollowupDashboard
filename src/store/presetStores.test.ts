@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { demandPresets, supplyPresets } from '../data/baseline';
 import { useDemandStore } from './demandStore';
+import { linkStores } from './linkStores';
 import { useSupplyStore } from './supplyStore';
 import { SupplyFileSchema } from '../schema';
 
 describe('demand store presets', () => {
+  beforeAll(() => void linkStores());
   beforeEach(() => {
     useDemandStore.getState().select('medium');
     for (const p of ['low', 'medium', 'high'] as const) {
@@ -19,9 +21,9 @@ describe('demand store presets', () => {
     st().updateSector('residential', { growthRate: 0.09 });
     st().select('high');
     expect(st().scenario).toBe(st().scenarios.high);
-    expect(st().scenario.sectors[0].growthRate).toBe(demandPresets.high.sectors[0].growthRate);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(demandPresets.high.sectors[0]!.growthRate);
     st().select('medium');
-    expect(st().scenario.sectors[0].growthRate).toBe(0.09);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(0.09);
   });
 
   it('reset restores only the active preset', () => {
@@ -30,8 +32,8 @@ describe('demand store presets', () => {
     st().select('low');
     st().updateSector('residential', { growthRate: 0.08 });
     st().reset();
-    expect(st().scenario.sectors[0].growthRate).toBe(demandPresets.low.sectors[0].growthRate);
-    expect(st().scenarios.medium.sectors[0].growthRate).toBe(0.09);
+    expect(st().scenario.sectors[0]!.growthRate).toBe(demandPresets.low.sectors[0]!.growthRate);
+    expect(st().scenarios.medium.sectors[0]!.growthRate).toBe(0.09);
   });
 
   it('a file with a preset loads into that slot; one without goes to the active slot', () => {
@@ -104,7 +106,7 @@ describe('supply store presets', () => {
 describe('supply store: scenario-planning rules', () => {
   it('rewrites only that source and gas, keeps other edits, and follows the menus', async () => {
     const { computeDemandSeries } = await import('../model/series');
-    const { planPresets, planParamsOf } = await import('../data/scenarioPlan');
+    const { planPresets, withPlanParams } = await import('../data/scenarioPlan');
     const sup = useSupplyStore.getState;
     useDemandStore.getState().select('medium');
     sup().select('declared');
@@ -112,19 +114,20 @@ describe('supply store: scenario-planning rules', () => {
     const totals = computeDemandSeries(useDemandStore.getState().scenario).totals;
     sup().updateSource('wind', { capacity: [{ year: 2025, power: 3e9 }] });
     const gas0 = sup().scenario.sources.find((s) => s.key === 'gas')!.capacity;
-    sup().setPlanParam('solar', { slope: 2e9 }, totals);
+    sup().setRule('solar', { rate: 2e9 }, totals);
     const sc = sup().scenario;
     expect(sc.planParams).toBeUndefined();
-    expect(planParamsOf(sc).solar.slope).toBe(2e9);
+    expect(sc.sources.find((s) => s.key === 'solar')!.rule!.rate).toBe(2e9);
     expect(sc.sources.find((s) => s.key === 'wind')!.capacity).toEqual([{ year: 2025, power: 3e9 }]);
     const solar2050 = sc.sources.find((s) => s.key === 'solar')!.capacity.at(-1)!.power;
     expect(solar2050 / 1e9).toBeCloseTo(planPresets.declared.solar.base / 1e9 + 50, 1);
     expect(sc.sources.find((s) => s.key === 'gas')!.capacity).not.toEqual(gas0);
     sup().select('tested');
-    expect(planParamsOf(sup().scenario)).toEqual(planPresets.tested);
+    const rules = (s: { sources: { key: string; rule?: unknown }[] }) => s.sources.map((x) => [x.key, x.rule]);
+    expect(rules(sup().scenario)).toEqual(rules(withPlanParams(sup().scenario, planPresets.tested)));
     sup().select('declared');
     sup().reset();
-    expect(planParamsOf(sup().scenario)).toEqual(planPresets.declared);
+    expect(rules(sup().scenario)).toEqual(rules(withPlanParams(sup().scenario, planPresets.declared)));
   });
 });
 
@@ -142,7 +145,7 @@ describe('persisted state from before SI (v1 shapes)', () => {
     const s = sOpts.migrate!({ active: 'declared', scenarios: { medium: { declared: supplyV1 } } }, 4) as {
       scenarios: Record<string, Record<string, { sources: { capacity: { power: number }[] }[] }>>;
     };
-    const solar = s.scenarios.medium.declared.sources.find((x) => (x as unknown as { key: string }).key === 'solar')!;
+    const solar = s.scenarios.medium!.declared!.sources.find((x) => (x as unknown as { key: string }).key === 'solar')!;
     expect(solar.capacity.at(-1)!.power).toBeCloseTo(
       SupplyFileSchema.parse((await import('../io/fixtures/v2-sample-supply-medium-declared.json')).default).data.sources.find(
         (x) => x.key === 'solar',

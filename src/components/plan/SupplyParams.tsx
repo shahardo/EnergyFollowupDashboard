@@ -6,8 +6,8 @@ import { he } from '../../i18n/he';
 import { round2 } from '../../model/math';
 import { isFuelRuleKey } from '../../model/rules';
 import { centeredRange } from '../../model/sliderRange';
-import { interpolateCapacity, sourceCapacity, sourceEnergy } from '../../model/supply';
-import { fromGW, toGW, toTWh } from '../../model/units';
+import { interpolateCapacity, sourceCapacity } from '../../model/supply';
+import { energyOf, fromGW, toGW, toTWh } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useModeSupply } from '../../store/usePlanSeries';
@@ -70,7 +70,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
 
   const retired = (s: SupplySource) => s.retireYear !== undefined && horizonYear >= s.retireYear;
   const gwAt = (s: Pick<SupplySource, 'capacity'>) => toGW(interpolateCapacity(s.capacity, horizonYear));
-  const twhAt = (s: SupplySource) => toTWh(sourceEnergy(sourceCapacity(s, horizonYear), s.capacityFactor));
+  const twhAt = (s: SupplySource) => toTWh(energyOf(sourceCapacity(s, horizonYear), s.capacityFactor));
   const live = (xs: SupplySource[]) => xs.filter((s) => s.enabled && !retired(s));
 
   /** One source's row (as before the grouping): enable checkbox, horizon-GW slider, details behind ⚙. */
@@ -180,17 +180,17 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   /** One category: a plain source row when it has one source, else a group row with its sources below. */
   const categoryCell = ({ key, sources }: { key: string; sources: SupplySource[] }) => {
     if (sources.length === 1) {
-      const s = sources[0];
+      const s = sources[0]!;
       return (
-        <HalfRow key={key}>{sourceRow(s, colorFor(sourceColors, s.key, scenario.sources.indexOf(s)), spacer)}</HalfRow>
+        <HalfRow key={key}>{sourceRow(s, colorFor(sourceColors, s!.key, scenario.sources.indexOf(s)), spacer)}</HalfRow>
       );
     }
     const gkey = `cat:${key}`;
-    const color = categoryColors[key] ?? colorFor(sourceColors, sources[0].key, 0);
-    const shades = shadesOf(color, sources.length);
+    const color = categoryColors[key] ?? colorFor(sourceColors, sources[0]!.key, 0);
+    const shades = shadesOf(color!, sources.length);
     return (
-      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color, sources)}>
-        {sources.map((s, i) => sourceRow(s, shades[i]))}
+      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color!, sources)}>
+        {sources.map((s, i) => sourceRow(s, shades[i]!))}
       </GroupCell>
     );
   };
@@ -219,7 +219,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
       <GroupCell
         opened={open.has(ekey)}
         columns={1}
-        head={groupRow(ekey, c.electricity, carrierColors.electricity, scenario.sources)}
+        head={groupRow(ekey, c.electricity, carrierColors.electricity!, scenario.sources)}
       >
         {categories.map(categoryCell)}
       </GroupCell>

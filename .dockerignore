@@ -11,3 +11,6 @@ backend/tests/goldens
 *.tsbuildinfo
 docs
 /data
+.env*
+.claude
+.vscode

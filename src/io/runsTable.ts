@@ -1,8 +1,9 @@
 import { he } from '../i18n/he';
+import { unprotectCell } from './csvExport';
 
 /** The runs list as table rows (header first): id, name, created, mode, status, seconds. `names` are the (staged) names. */
 export function runsTable(
-  runs: { id: string; createdAt: string; seconds?: number }[],
+  runs: { id: string; createdAt: string; seconds?: number | null }[],
   names: Record<string, string>,
   mode: (id: string) => string,
   status: (id: string) => string,
@@ -16,7 +17,7 @@ export function runsTable(
       new Date(r.createdAt).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }),
       mode(r.id),
       status(r.id),
-      r.seconds === undefined ? '' : Math.round(r.seconds),
+      r.seconds == null ? '' : Math.round(r.seconds),
     ]),
   ];
 }
@@ -37,7 +38,7 @@ export function parseRunNames(rows: unknown[][]): Map<string, string> | null {
   const names = new Map<string, string>();
   for (const row of rows.slice(1)) {
     const id = text(row[idCol]);
-    if (id) names.set(id, text(row[nameCol]).replace(/^'(?=[=+\-@\t\r])/, ''));
+    if (id) names.set(id, unprotectCell(text(row[nameCol])));
   }
   return names;
 }

@@ -3,6 +3,8 @@
  * bundle. Shared by the demand workbook (`demandWorkbookFile.ts`) and the runs list (`runsTable.ts` users).
  */
 
+import { assertFileSize } from './fileLimits';
+
 /** The MIME type of an .xlsx file. */
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -21,6 +23,7 @@ function plain(v: unknown): unknown {
 
 /** Every sheet of a workbook as rows of plain cell values (empty rows skipped), in sheet order. */
 export async function readSheets(data: ArrayBuffer): Promise<unknown[][][]> {
+  assertFileSize(data.byteLength); // a last guard for callers that read the bytes first
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(data);

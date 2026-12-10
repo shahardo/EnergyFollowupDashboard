@@ -3,6 +3,9 @@ name = "energy-model"
 version = "0.1.0"
 description = "Python engine, API and OSeMOSYS runs for the Israel energy dashboard"
 requires-python = ">=3.11,<3.13"
+# Ranges here say what the code needs; backend/constraints.txt pins the exact versions that the image and CI install.
+# numpy, pandas and highspy are not imported by our code: tz-osemosys (linopy) needs them at run time. highspy stays pinned
+# on purpose (the solver binding; a new release can change results), and pandas stays below 3 for tz-osemosys.
 dependencies = [
   "pydantic>=2,<2.13",
   "numpy",
@@ -18,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "httpx"]
+dev = ["pytest", "pytest-cov", "ruff", "httpx"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -33,7 +36,6 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
-# the vendored osemosys_israel files are kept byte for byte as upstream
 target-version = "py311"
 
 [tool.ruff.lint]

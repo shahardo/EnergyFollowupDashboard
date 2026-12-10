@@ -15,19 +15,19 @@ describe('measures', () => {
   });
   it('does nothing without measures', () => {
     const m = applyMeasures(totals, undefined, 2025, 2050);
-    expect(m[1].netEnergy).toBe(TWh(200));
+    expect(m[1]!.netEnergy).toBe(TWh(200));
   });
   it('efficiency 0.2 lowers horizon energy and peak by 20%', () => {
     const m = applyMeasures(totals, { efficiency: 0.2, saving: 0 }, 2025, 2050);
-    expect(m[0].netEnergy).toBe(TWh(100));
-    expect(toTWh(m[1].netEnergy)).toBeCloseTo(160);
-    expect(toGW(m[1].netPeak)).toBeCloseTo(32);
-    expect(toTWh(m[1].efficiencyEnergy)).toBeCloseTo(40);
+    expect(m[0]!.netEnergy).toBe(TWh(100));
+    expect(toTWh(m[1]!.netEnergy)).toBeCloseTo(160);
+    expect(toGW(m[1]!.netPeak)).toBeCloseTo(32);
+    expect(toTWh(m[1]!.efficiencyEnergy)).toBeCloseTo(40);
   });
   it('combines multiplicatively: 0.2 then 0.1 is 0.28', () => {
     const m = applyMeasures(totals, { efficiency: 0.2, saving: 0.1 }, 2025, 2050);
-    expect(toTWh(m[1].netEnergy)).toBeCloseTo(144);
-    expect(toTWh(m[1].efficiencyEnergy + m[1].savingEnergy)).toBeCloseTo(56);
-    expect(netTotals(m)[1]).toEqual({ year: 2050, energy: m[1].netEnergy, peak: m[1].netPeak });
+    expect(toTWh(m[1]!.netEnergy)).toBeCloseTo(144);
+    expect(toTWh(m[1]!.efficiencyEnergy + m[1]!.savingEnergy)).toBeCloseTo(56);
+    expect(netTotals(m)[1]).toEqual({ year: 2050, energy: m[1]!.netEnergy, peak: m[1]!.netPeak });
   });
 });

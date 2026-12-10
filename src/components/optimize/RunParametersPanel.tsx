@@ -1,7 +1,7 @@
 import { Box, Button, Group, Loader, SegmentedControl, Table, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type RunParameters } from '../../api/client';
+import { notifyError } from '../../utils/notify';
 import { he } from '../../i18n/he';
 import { toCsv } from '../../io/csvExport';
 import { downloadText } from '../../io/download';
@@ -19,8 +19,8 @@ const twoLines = (h: string) => h.replace(' (', '\n(');
 const isLtr = (c: Cell) => c !== null && (typeof c === 'number' || !/[\u0590-\u05FF]/.test(c));
 
 /**
- * פאנל מתקפל עם הפרמטרים שהמודל קיבל בהרצה (נשמרים בשרת עם ההרצה): מערכת, ביקוש לפי שנה, טכנולוגיות
- * (עלויות, אורך חיים, גבולות...) ודלקים. נטען רק כשנפתח, ושוב כשההרצה המוצגת מתחלפת.
+ * A collapsible panel with the parameters the model received in the run (saved on the server with the run): system, demand by year, technologies
+ * (costs, lifetime, limits...) and fuels. Loaded only when opened, and again when the displayed run changes.
  */
 export function RunParametersPanel({ runId }: { runId: string }) {
   const t = he.optimize.params;
@@ -51,7 +51,7 @@ export function RunParametersPanel({ runId }: { runId: string }) {
     if (!loaded) return;
     const full = paramTable(loaded, section, group);
     downloadText(`osemosys-parameters-${section}.csv`, toCsv([full.head, ...full.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
-      (e) => notifications.show({ color: 'red', message: e instanceof Error ? e.message : String(e) }),
+      (e) => notifyError(e),
     );
   };
 
@@ -133,7 +133,7 @@ export function RunParametersPanel({ runId }: { runId: string }) {
                         }}
                       >
                         {i === 0 && table.rowIcons ? (
-                          <RowLabel icon={table.rowIcons[r]} label={cellText(c)} />
+                          <RowLabel icon={table.rowIcons[r]!} label={cellText(c)} />
                         ) : (
                           cellText(c)
                         )}

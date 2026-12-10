@@ -1,6 +1,6 @@
 /**
- * "נורית" התרחיש: מלבן צבעוני שקוע עם ברק, כמו נורית LED בכפתור פיזי.
- * מופיע בבורר התרחיש ובצד שמאל של כל שורה ברשימה שלו.
+ * The scenario "LED": a recessed coloured rectangle with a glint, like an LED on a physical button.
+ * Appears in the scenario selector and at the left of each row in its list.
  */
 export function ScenarioSwatch({ color }: { color: string }) {
   return (
@@ -13,9 +13,9 @@ export function ScenarioSwatch({ color }: { color: string }) {
         borderRadius: 3,
         flexShrink: 0,
         border: '1px solid rgba(0,0,0,0.35)',
-        // ברק בחצי העליון, מעל צבע הנורית
+        // A glint on the top half, over the LED colour
         background: `linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.12) 45%, rgba(0,0,0,0.12) 100%), ${color}`,
-        // שקוע: צל פנימי למעלה, קו אור מתחת לשקע, והילה עדינה בצבע הנורית
+        // Recessed: an inner shadow at the top, a light line under the recess, and a soft halo in the LED colour
         boxShadow: `inset 0 1px 2px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.75), 0 0 4px ${color}66`,
       }}
     />

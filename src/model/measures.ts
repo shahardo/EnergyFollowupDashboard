@@ -2,29 +2,29 @@ import type { Measures } from '../schema';
 import type { DemandTotal } from './demand';
 import { linearShare } from './math';
 
-/** בלי התייעלות ובלי חיסכון. */
+/** No efficiency and no saving. */
 export const NO_MEASURES: Measures = { efficiency: 0, saving: 0 };
 
-/** 0 בשנת הבסיס, ועולה לינארית עד 1 בשנת האופק. */
+/** 0 in the base year, and rising linearly to 1 at the horizon year. */
 export const rampShare = (year: number, baseYear: number, horizonYear: number): number =>
   linearShare(year, baseYear, horizonYear);
 
-/** הביקוש של שנה אחת לפני ואחרי ההפחתות (J, ושיא ב-W), ופירוק ההפחתה. */
+/** The demand of one year before and after the reductions (J, and peak in W), and the breakdown of the reduction. */
 export interface MeasuredTotal {
   year: number;
   grossEnergy: number;
   netEnergy: number;
   grossPeak: number;
   netPeak: number;
-  /** האנרגיה (J) שההתייעלות חוסכת בשנה הזו. */
+  /** The energy (J) that efficiency saves in this year. */
   efficiencyEnergy: number;
-  /** האנרגיה (J) שהחיסכון חוסך, אחרי ההתייעלות. */
+  /** The energy (J) that saving saves, after efficiency. */
   savingEnergy: number;
 }
 
 /**
- * מפחית מהביקוש את ההתייעלות ואת החיסכון. שניהם מפחיתים אנרגיה ושיא באותו שבר.
- * ההפחתות מצטברות כפל, (1 − e)(1 − s): 0.3 ועוד 0.3 הם 0.51, לא 0.6.
+ * Subtracts efficiency and saving from the demand. Both reduce energy and peak by the same fraction.
+ * The reductions compound multiplicatively, (1 − e)(1 − s): 0.3 and 0.3 give 0.51, not 0.6.
  */
 export function applyMeasures(
   totals: DemandTotal[],
@@ -51,6 +51,6 @@ export function applyMeasures(
   });
 }
 
-/** הביקוש נטו בצורה ש-computeGap ו-autoFill מצפים לה. */
+/** Net demand in the form that computeGap and autoFill expect. */
 export const netTotals = (m: MeasuredTotal[]): DemandTotal[] =>
   m.map((x) => ({ year: x.year, energy: x.netEnergy, peak: x.netPeak }));

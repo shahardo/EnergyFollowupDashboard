@@ -32,8 +32,8 @@ describe('sourceCapacity / computeSupply', () => {
   });
   it('energy = W × CF × seconds per year (TWh = GW × CF × 8.76) and firm = W × credit', () => {
     const [p] = computeSupply({ id: 's', name: 's', sources: [src], fillPriority: [] }, [2025]);
-    expect(toTWh(p.energy)).toBeCloseTo(5 * 0.5 * 8.76);
-    expect(toGW(p.firmPower)).toBeCloseTo(4.5);
+    expect(toTWh(p!.energy)).toBeCloseTo(5 * 0.5 * 8.76);
+    expect(toGW(p!.firmPower)).toBeCloseTo(4.5);
   });
 });
 
@@ -42,7 +42,7 @@ describe('pchip', () => {
 
   it('passes through its points and reproduces a line exactly', () => {
     const ys = [1, 4, 2, 9, 9, 3];
-    xs.forEach((x, i) => expect(pchip(xs, ys, x)).toBeCloseTo(ys[i], 9));
+    xs.forEach((x, i) => expect(pchip(xs, ys, x)).toBeCloseTo(ys[i]!, 9));
     const line = xs.map((x) => 0.2 * (x - 2025));
     expect(pchip(xs, line, 2033)).toBeCloseTo(1.6, 9);
   });
@@ -89,7 +89,7 @@ describe('setAnchorSmooth', () => {
 
   it('leaves a curve unchanged when the edit restates the current value', () => {
     const next = setAnchorSmooth(yearly, visible, 2040, GW(3));
-    next.forEach((p, i) => expect(toGW(p.power)).toBeCloseTo(toGW(yearly[i].power), 2));
+    next.forEach((p, i) => expect(toGW(p.power)).toBeCloseTo(toGW(yearly[i]!.power), 2));
   });
 
   it('adds an anchor when the year has none, and never goes below zero', () => {

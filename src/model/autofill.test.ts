@@ -48,7 +48,7 @@ describe('autoFill', () => {
       id: 'x', name: 'x', sources: [src('a', { maxPower: GW(3 )}), src('b')], fillPriority: ['a', 'b'],
     };
     const { scenario, added } = autoFill(demand, s);
-    expect(toGW(added.a)).toBeCloseTo(3);
+    expect(toGW(added.a!)).toBeCloseTo(3);
     expect(added.b).toBeGreaterThan(0);
     expect(gapAt(scenario, 2030).gapEnergy).toBeLessThan(TWh(1e-6));
   });
@@ -59,15 +59,15 @@ describe('autoFill', () => {
       fillPriority: ['a', 'b'],
     };
     const { scenario } = autoFill(demand, s);
-    const a = scenario.sources[0].capacity;
+    const a = scenario.sources[0]!.capacity;
     for (const p of a) expect(toGW(p.power)).toBeLessThanOrEqual(5 + 1e-9);
     expect(gapAt(scenario, 2030).gapEnergy).toBeLessThan(TWh(1e-6));
   });
   it('never lowers built capacity between anchors', () => {
     const shrinking = demand.map((d, i) => ({ ...d, energy: TWh(100 - i * 10), peak: GW(1) }));
     const s: SupplyScenario = { id: 'x', name: 'x', sources: [src('a')], fillPriority: ['a'] };
-    const a = autoFill(shrinking, s).scenario.sources[0].capacity;
-    for (let i = 1; i < a.length; i++) expect(a[i].power).toBeGreaterThanOrEqual(a[i - 1].power);
+    const a = autoFill(shrinking, s).scenario.sources[0]!.capacity;
+    for (let i = 1; i < a.length; i++) expect(a[i]!.power).toBeGreaterThanOrEqual(a[i - 1]!.power);
   });
   it('skips retired sources and enables disabled ones it uses', () => {
     const s: SupplyScenario = {
@@ -78,9 +78,9 @@ describe('autoFill', () => {
     const { scenario, added } = autoFill(demand, s);
     expect(added.old).toBeUndefined();
     const n = scenario.sources[1];
-    expect(n.enabled).toBe(true);
+    expect(n!.enabled).toBe(true);
     // A disabled source's old anchors are not revived: only the added capacity counts.
-    expect(toGW(n.capacity[0].power)).toBeCloseTo(44 / (0.5 * 8.76), 1);
+    expect(toGW(n!.capacity[0]!.power)).toBeCloseTo(44 / (0.5 * 8.76), 1);
   });
   it('covers the peak from firm sources before low-credit ones', () => {
     const s: SupplyScenario = {
@@ -91,7 +91,7 @@ describe('autoFill', () => {
     const { scenario, added } = autoFill(demand, s);
     // Solar covers the energy; the battery covers the peak that solar's small credit leaves.
     expect(added.battery).toBeGreaterThan(0);
-    expect(toGW(added.solar)).toBeCloseTo((44 + 5 * 4.38) / (0.2 * 8.76), 1);
+    expect(toGW(added.solar!)).toBeCloseTo((44 + 5 * 4.38) / (0.2 * 8.76), 1);
     expect(gapAt(scenario, 2030).peakGap).toBeLessThan(GW(1e-6));
   });
   it('closes the baseline gap at every anchor year', () => {
@@ -131,7 +131,7 @@ describe('autoAdjust', () => {
     }
     const [a, b] = scenario.sources;
     const ratio = (pts: { year: number; power: number }[], y: number) => pts.find((p) => p.year === y)!.power;
-    expect(ratio(a.capacity, 2030) / ratio(b.capacity, 2030)).toBeCloseTo(2, 1);
+    expect(ratio(a!.capacity, 2030) / ratio(b!.capacity, 2030)).toBeCloseTo(2, 1);
     expect(removed.a).toBeGreaterThan(0);
     expect(removed.b).toBeGreaterThan(0);
   });
@@ -157,7 +157,7 @@ describe('autoFill start years', () => {
   it('adds nothing to a source before its start year, and the same as before without options', () => {
     const plain = autoFill(totals, baselineSupply);
     expect(autoFill(totals, baselineSupply, {}).scenario).toEqual(plain.scenario);
-    const first = baselineSupply.fillPriority[0];
+    const first = baselineSupply.fillPriority[0]!;
     const before = baselineSupply.sources.find((s) => s.key === first)!;
     const res = autoFill(totals, baselineSupply, { startYear: { [first]: 2038 } });
     const after = res.scenario.sources.find((s) => s.key === first)!;

@@ -25,26 +25,30 @@ is actually organised.
 | `npm install` | Install dependencies (Node 22) |
 | `npm run dev` | Dev server at http://localhost:5173 |
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`) |
+| `npm run coverage` / `npm run coverage:py` | The same tests with a coverage summary (`@vitest/coverage-v8`, `pytest-cov`; `coverage/` is gitignored and not linted). A report only, no threshold; CI prints both summaries in its log. Baseline (WP-27): TS statements 41%, branches 86%, functions 66% (the components have no DOM tests; `src/model` is far higher) |
 | `npm run lint` | ESLint |
 | `npm run build` | Typecheck (`tsc -b`) and production build to `dist/` |
+| `npm run typecheck` | Typecheck only (`tsc -b --noEmit`; covers `src/`, `scripts/` and `vite.config.ts`) |
 | `npm run preview` | Serve `dist/` locally |
 | `npm run import:demand` | Rebuild the 3 demand presets from the demand-model workbook `data/demand-model-for-bi.xlsx` (then `fit:supply`, `goldens`) |
 | `npm run fit:supply` | Regenerate the 9 supply presets from `src/data/policies/` (run after editing a policy or a demand preset) |
 | `npm run goldens` | Rewrite `backend/tests/goldens/*.json` (TS engine outputs for every preset pair) after changing a calculation |
 | `npm run schema` | Rewrite `backend/tests/zod-schema.json` after changing a Zod schema (then mirror it in `backend/energy_model/schema.py`) |
-| `npm run api` | The Python server at http://localhost:8000 (needs `backend/.venv`: `python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"`; **Python must be 3.11 or 3.12**, `requires-python` is `<3.13` because `highspy==1.14.0` / `pandas<3` / `h5py` have no wheels for newer versions; on Windows `py -3.12 -m venv .venv`, `.venv\Scripts\pip`); `npm run dev` proxies `/api` to it |
+| `npm run api` | The Python server at http://localhost:8000 (needs `backend/.venv`: `python3.12 -m venv .venv && .venv/bin/pip install -c constraints.txt -e ".[dev]"`; **Python must be 3.11 or 3.12**, `requires-python` is `<3.13` because `highspy==1.14.0` / `pandas<3` / `h5py` have no wheels for newer versions; on Windows `py -3.12 -m venv .venv`, `.venv\Scripts\pip`); `npm run dev` proxies `/api` to it |
 | `npm run test:py` | pytest (ruff: `cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .`) |
 | `python -m energy_model.fit_presets [--check]` | (in `backend/`) the Python twin of `fit:supply`; `--check` = byte-identical to the committed presets |
 | `python -m energy_model.osemosys.export --demand medium --policy declared --out <dir>` | (in `backend/`) write the generated OSeMOSYS model in osemosys_israel's layout (`osemosys_data_yaml/israel_energy_model.yaml` + README) |
+| `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.12 -o constraints.txt --no-header` | Regenerate `backend/constraints.txt`, the exact version of every Python package (runtime + dev); the Dockerfile and the CI python job install with `-c constraints.txt`; run `npm run test:py` after it |
+| `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.11 -o constraints-3.11.txt --no-header` | Regenerate `backend/constraints-3.11.txt`, the same for the CI python job's Python 3.11 entry (the 3.11 set differs from the 3.12 one, so each Python version has its own file); regenerate both together |
 | `docker build -t energy-dashboard .` | The server image (listens on `$PORT`, default 7860); deployed with `gcloud run deploy --source .` |
 
 CI (`.github/workflows/ci.yml`) runs lint, test, and build, a **python** job (ruff, `fit_presets --check`, pytest
 including real OSeMOSYS solves) and a **docker** job (builds the image from the repo root and smoke-tests it on
-`PORT=8080`) on every push and PR, and deploys `dist/` to GitHub Pages on push to the repo's **default branch** (built
+`PORT=8080`; fails when the health check never answers) on every push to `main` and every PR (the python job runs on Python 3.11 and 3.12, each with its own constraints file; `.github/dependabot.yml` proposes weekly npm, pip and Actions updates), and deploys `dist/` to GitHub Pages on push to the repo's **default branch** (built
 with `VITE_API_URL = vars.API_URL`, so Pages can use the server). `deploy-cloud-run.yml` deploys to Google Cloud Run after
-CI passes on the default branch (Workload Identity Federation; repo variables `GCP_PROJECT`, `GCP_REGION`,
+CI passes on the default branch (a running deploy is never cancelled; `STATE_BUCKET` reaches the script through `env:`, and the health step fails when a bucket is set but `stateMirror` is not true or `stateRestore` is `failed`; Workload Identity Federation; repo variables `GCP_PROJECT`, `GCP_REGION`,
 `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `STATE_BUCKET`; secret `run-token` in Google Secret Manager;
-skipped without `GCP_PROJECT`; one-time setup in `deploy/cloud-run/SETUP.md`). `main` is the primary branch
+skipped without `GCP_PROJECT`; one-time setup in `deploy/cloud-run/SETUP.md`; only the deploy job gets `id-token: write`, the Workload Identity provider accepts only `refs/heads/main`, and every action in both workflows is pinned by commit SHA with its version in a comment: `test_deploy.py` checks this, so update a pin by SHA, not by tag). `main` is the primary branch
 and should be set as the default in the repo settings.
 
 ## Stack
@@ -69,7 +73,7 @@ src/
                          fuel imports, fuel blends, end-use technologies per kind, discount rate, reserve margin, emission penalty);
                          scenarios/*.json: preset scenarios (sample values) as ScenarioFile JSON: demand-low/medium/high
                          and 9 GENERATED supply-<demand>-<policy>.json; scenarioPlan.ts (planPresets: rule params per policy, the authoring input of
-                         the fit; planParamsOf: the legacy view derived from the sources' rules; withPlanParams, scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
+                         the fit; withPlanParams: write a `ScenarioPlanParams` as per-source rules, for the fit, `upgradeSupply` and the v1 migration only; scenarioYears); history.ts (HISTORY_UNTIL); trilemma.ts (trilemmaScores / defaultMaxPower read from the catalogue, scoreFor falls back to `other`; weightPresets,
                          defaultWeights for the priority tab); policies/supply-<policy>.json: the 3 policy templates they are fitted from (only what a
                          policy varies per source: `key`, `enabled`, `capacity`, `retireYear`, `maxPower`; the rest is merged in from the catalogue); baseline.ts (demandPresets, supplyPresets[demand][policy],
                          baselineDemand = medium, baselineSupply = medium/declared, baselineProjects);
@@ -77,26 +81,29 @@ src/
                          mergeByBaseline.ts: add missing items, stable sort into baseline order)
   model/                 Pure calculation engine — NO React, NO stores
     units.ts             SI constants (SECONDS_PER_YEAR, J_PER_TWH, W_PER_GW, J_PER_TOE, KG_PER_MT, M3_PER_BCM, J_PER_M3_GAS),
-                         energyOf / powerOf, display converters toTWh/fromTWh, toGW/fromGW, toMW, toMtoe, toBCM, toMt, toPct/fromPct
+                         energyOf (W × CF × SECONDS_PER_YEAR), display converters toTWh/fromTWh, toGW/fromGW, toMtoe, toBCM, toMt, toPct/fromPct
     years.ts             yearRange (re-exports SECONDS_PER_YEAR)
-    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower, round2
+    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower (never -0), roundEditedPower (the slider / anchor rows: 0.01 GW, but 1 MW under 0.1 GW so a MW-scale source keeps its size), round2, lerpSeries (the one linear interpolator, explicit before-the-first-point mode; Python `lerp_series`) and sumByYear (the one per-year sum), pchip (ignores non-finite points)
     series.ts            computeDemandSeries (sectors → gross → measures → net) and computeSeries (+ supply, gap):
                          the whole chain, used by useSeries and the fit script
-    demand.ts            sectorTWh, projectDemand, demandTotals, peakFromEnergy
-    supply.ts            interpolateCapacity, sourceEnergy (W × CF × SECONDS_PER_YEAR), sourceCapacity, computeSupply, setCapacityAt, scaleCapacityFrom (slider: scales
+    demand.ts            sectorEnergy, sectorTotalEnergy, subSectorEnergy, seriesAt, projectDemand, demandTotals, peakFromEnergy
+    supply.ts            interpolateCapacity, sourceCapacity, computeSupply, setCapacityAt, scaleCapacityFrom (slider: scales
                          every anchor from SCALE_FROM_YEAR = 2030 to the horizon by new/old horizon value)
     measures.ts          rampShare, applyMeasures, netTotals (energy efficiency + energy saving)
     sliderRange.ts       centeredRange (slider range with the base value exactly in the middle)
+    constants.ts         FIRM_CREDIT_MIN (firm-source threshold), REPORT_EPS (twin: backend/energy_model/constants.py)
     gap.ts               computeGap
-    fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
+    kpis.ts              gasFleet / peakGasFleet (installed GW of the gas-burning sources), cumulativeGasBcm (gas burnt for power + direct gas), kpiYears (the KPI cards' years)
+    fuel.ts              factorOf / factorsOf (a source's efficiency, emission factor and whether it burns gas: its own fields, else the fallback tables for an old file or an unknown key), sourcePrimaryEnergy, sourceGasVolume, sourceCo2, fuelRatios (per year, per J of electricity: primary energy, gas m³, CO₂ kg), fuelGasVolume / fuelCo2 (fuels used directly)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
-                         measureNonElectric (same measures as electricity), fuelShares / fuelSupplyPoints (clean / hydrogen / fossil)
+                         measureNonElectric (same measures as electricity), fuelRulesOf / fuelShares / fuelSupplyPoints (clean / hydrogen / fossil: read straight from the two fuel sources' rules)
     rules.ts             the common build-out rule (`SourceRule` on a supply source): ruleCapacity (initial + rate from the start year, smoothstep
-                         ramp, capped by total), rulesFromPlanParams / planParamsFromRules (the exact mapping from / to the legacy per-group
-                         `ScenarioPlanParams`, which the scenario-planning tab still speaks), POWER / FUEL / RESIDUAL key lists
+                         ramp, capped by total), rulesFromPlanParams (the legacy per-group `ScenarioPlanParams` → rules, for presets, old files and v1 only; there is no mapping back),
+                         fuelBandRule / fuelBandOf / fuelShareAt (a fuel band is a linear ramp from its start year to its share at the horizon: the slider's two
+                         values and the share in a year, read from the rule), POWER / FUEL / RESIDUAL key lists
     scenarioPlan.ts      ruleCurveOf, applyRule / applyRules (write rule curves into a supply scenario, gas fills the rest), fillGas / refillGas
                          (the gas filler: obeys the gas source's `maxBuildRate` after the history years, returns the shortfall years),
-                         ruleMatches (to go in phase 3), planSupply (the limited mode's chart data, curtailed at demand)
+                         planSupply (the limited mode's chart data, curtailed at demand)
     autofill.ts          fillGreedy (the one greedy step: energy by fillPriority, then peak firm-first), autoFill,
                          autoFillYears, autoAdjust (fill + proportional scale-down), topUpEveryYear (fills gaps left between anchors);
                          autoFill / topUpEveryYear take optional { startYear } (no new build in a source before it)
@@ -118,11 +125,12 @@ src/
                          optional cap → yearly points), `anchorYears` / `setAnchorPrice` (the custom-points row), `carbonSummary`, `samePath`
     landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets
-  store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setPlanParam for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
+  store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setFuelBand for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
                          scores and caps; useScoreOf) + useSeries (derived data, memoised at module
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
-                         same module-level memo)
-  utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML)
+                         same module-level memo: each cache holds one entry, so it assumes one caller pair, the active scenarios; `usePlanSupply(false)` / `useLimitedSupply(false)` compute nothing,
+                         so a mode computes only its own supply)
+  utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML); notify.ts (`notifyError`: the one red-notification helper, text from `describeError`); omit.ts (typed `omit(obj, ...keys)`)
   io/                    scenarioFiles.ts (save/open/validate, isAbort, safeFileStem/safeFileName), useScenarioActions.ts (UI wiring),
                          demandWorkbook.ts (the demand-model workbook format: row → sector rules `targetOf`, `applyDemandRows`,
                          `demandRows`, `parseDemandSheet`; pure), demandWorkbookFile.ts (.xlsx read / write through ExcelJS),
@@ -131,7 +139,7 @@ src/
   components/
     charts/GroupToggles.tsx  GroupToggles (legend list under a chart without a panel: priority, optimisation; one line per group, a triangle opens its item names below),
                          useGroupBands (groups → bands under the shared expand state)
-    charts/              StackedAreaChart, GanttChart (energy-sources Gantt with a KPI box per source; both: ref → toPng), ChartCard (title, `controls`
+    charts/              StackedAreaChart, GanttChart (energy-sources Gantt with a KPI box per source; both: ref → toPng; the Gantt's option is composed from `charts/gantt/`: `buildBackgroundSeries`, `buildKpiSeries`, `buildTaskSeries`, `buildTooltip` over one `GanttCtx`, types and constants in `ganttTypes.ts`), ChartCard (title, `controls`
                          slot, CSV/PNG/טבלה, compare chip; the chart goes in as children), palette, echartsCore.ts (ChartHandle,
                          themeColors, BASE_OPTION, textWidth with the page font read once, useChartPng)
     charts/patterns.ts   striped canvas fill (reduction band, Gantt progress)
@@ -148,7 +156,7 @@ src/
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
     plan/                demandSeries.ts (useDemandChart: the demand chart's series for both tabs: sectors / carriers view, fuel scope),
                          demandGroups.ts (demandGroups, topSectors, demandGroupKeys), supplyGroups.ts (sourceCategoryGroups, categoryTotals,
-                         supplyCarrierGroups, supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
+                         supplyCarrierGroups, supplyStack (the supply chart's stack, shared by the free and limited charts), supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
                          SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
                          chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name, the open list is wider; ChartCard's header is a grid (`ChartCard.module.css`, the card is a container): title | controls | טבלה / CSV / PNG on one row, and when the card is too narrow (container query: 31rem, 39rem with `wideControls`, the supply card's switch + select) the controls drop to a row under the title + buttons, so the buttons never wrap alone),
@@ -159,8 +167,10 @@ src/
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
     layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
                          drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
-                         UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
-                         KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete)
+                         UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (+ `actionParts.tsx`: ActionHeader / Card / PairRow, and `ServerCard.tsx`: the server card) (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
+                         KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete), ErrorBoundary (+ errorReset.ts: the fallback for a render error: Hebrew message, reload, and
+                         "reset saved data" with an inline confirm that removes `PERSISTED_KEYS` (every persisted store key and its `/backup`, except the api token; a test checks the list against the
+                         stores' `name:` fields); wraps `<Routes>` in App (reset when the route changes) and the optimisation tab's result charts (reset when the run changes); the only `console.error` in `src/`)
   components/optimize/   RunPanel (the run on display, in the same tinted accent-edge panel as ModelAssumptions: name + status badge, then RunLog and RunParametersPanel), RunLog (live solver output, displayLog; open / closed is controlled by the page), RunParametersPanel + paramTables.ts (the run's model parameters; its table is styled like TechnologyTable: row borders only, small right-aligned headers and values, sticky first column, `width: max-content` so a small table is not stretched, the technologies table's titles on two lines (the unit goes below the name); the per-year tables (demand, carbon price) show every 5th year and the last, `DISPLAY_YEAR_STEP` / `yearIndices` in paramTables.ts, while the CSV keeps all years; the first column of the demand, technologies and fuels tables has a line icon + colour edge per row (`RowLabel.tsx`: `SectorIcon.tsx` for sectors and end-use technologies, `SourceIcon` for supply sources, fuel imports and blends; `ParamTable.rowIcons`), and RunsManager (the manage-runs modal: staged names + Save / Cancel, CSV / Excel export of the list and name import, see below),
                          ModelAssumptions (the "הנחות המודל" section above the run controls: its own tinted panel with an accent edge; the header row summarises carbon price,
                          discount rate and the number of disabled sources, under it a grid of source icons (`SourceGrid`: lit = enabled, dim gray = disabled, a click toggles
@@ -185,22 +195,35 @@ src/
                          src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json), `effectiveLcoeSystem`
                          (the same merge as the server's `effective_system`; a fuel with a horizon price gets a linear `fuelPaths` entry), `sampleSystem`, `FUEL_COMMODITIES`
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
-  pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
+  pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here; in the main bundle) and the tabs loaded on first visit through `React.lazy` + `Suspense` in App.tsx: PriorityPage (/priority; its ideal curve waits 150 ms after a weight changes), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
   i18n/he.ts             Every user-visible string
-  api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin
+  api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin; the read calls
+                         take `{ signal }` (an abort by the caller is an `AbortError`, `isAbortError`; a timeout is an `ApiError`); the status is checked before the body is parsed, so an HTML 502 page is an
+                         `ApiError` with its status (not a SyntaxError) and `health()` answers null at once; `api/errorText.ts` `describeError` turns an `ApiError` into a Hebrew sentence (`he.server.errors`)
+  api/schemas.ts         Zod schemas of every server answer (Health, Run, RunResult, RunLog, RunParameters, ScenarioMeta, AutoAdjustResult); the client parses each response with its
+                         schema (a mismatch is an `ApiError` 502 naming the bad field) and the client's types are `z.infer` of them; `api/fixtures/` has a real run result and parameters
+                         (trimmed, captured from a backend solve) that the schema tests parse; AutoFillPanel falls back to the browser's auto-adjust when the server's answer is invalid
+  pages/optimize/        latestOnly (the "newest request wins" guard: `begin()` aborts the previous request, `cancel()` on unmount), useRunPolling (polls the run on
+                         display: one request at a time, aborted when the run changes or the page unmounts; after a failure it waits longer each time, `backoff.ts` 1 s → 10 s, and gives up after 8 in a row:
+                         `stalled` + `reconnect()`, shown above the run panel; `sameRun` keeps the old object when a poll changed nothing); `logLines.ts` (the solver output as the last 5,000 lines: `appendLog`
+                         splits only the new chunk, `\r`-rewritten lines at their last state; RunLog has its own backoff and reconnect button); OptimizePage's show / open / history Select go through
+                         one `latestOnly`, and the submit watch and request end with the page
+  store/linkStores.ts    linkStores(): the explicit demand → supply preset link (idempotent, returns an unlink function)
   store/apiStore.ts      Server status (checked once on load), the run token (persisted)
+  pages/optimize/useOsemosysSeries.ts the optimisation tab's derived series (per source / carrier, groups, bands, the scenario's comparison lines); runText.ts (statusText, describeRun, runLabel)
   pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
                          priority, landuse, lcoe (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),
-                         jsjson (JSON.stringify-compatible writer), fit_presets
-  energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts), schema_v1 (the old schema)
+                         jsjson (JSON.stringify-compatible writer), fit_presets, constants
+  energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts)
   energy_model/osemosys/ build (the model from scenarios + catalog + energySystem.json), solve (results in SI; stage lines to stdout),
                          params (the model's parameters as tables, saved with each run), export
-  api/                   main (FastAPI app, serves dist/), deps (settings from env, token check), store (JSON files + GCS bucket mirror),
+  api/                   main (FastAPI app, serves dist/; VERSION read from the package metadata), deps (settings from env, token check, the `get_store` / `get_runner` / `not_found` helpers the routes use), store (JSON files + GCS bucket mirror),
                          runner (queued solves in child processes), routes/ (compute, scenarios, osemosys)
   tests/                 test_goldens (parity with TS), test_schema, test_engine, test_lcoe, test_osemosys, test_system_overrides, test_api, test_deploy; goldens/, zod-schema.json
+docs/examples/         a sketch and two sample scenario files (kept out of the docs root; see its README)
 data/demand-model-for-bi.xlsx  the demand-model workbook the demand presets are built from (scripts/import-demand-workbook.ts)
 Dockerfile, .dockerignore, .gcloudignore (keep the two in step), deploy/cloud-run/SETUP.md, scripts/ (version.mjs: the app
                          version, see "Version and build stamp"; export-goldens.ts,
@@ -271,7 +294,7 @@ workbook and keeps its parametric sample. The catalogue's transport shares are t
 The presets are checked against the workbook in `demandWorkbook.test.ts`. **Import / export in the UI:** the ⚙
 modal's "ביקוש מקובץ Excel" card (plan tabs) imports a workbook into the active demand slot (sectors it covers get
 series, others are kept, sub-sectors an older scenario lacks are added; a notification lists what matched / was kept /
-was ignored; dropping an .xlsx on the window does the same) and exports the active scenario in the same format (gross
+was ignored (rows with an empty or invalid Year / Value are left out and counted: `parseDemandSheet` returns `{ rows, skipped }`; a workbook with no demand sheet is a `NoDemandSheetError`, any other read error keeps its reason); dropping an .xlsx on the window does the same) and exports the active scenario in the same format (gross
 demand per sector or sub-sector and carrier, TOE, rows that map back to the same keys; a sector the rules don't know goes
 under Sector "Dashboard" with its key as Domain). Embedded, the export shows CSV text instead. OSeMOSYS: the base year's
 reserve margin is 0 (it is the existing fleet, no new build), the planning reserve applies from the next year.
@@ -285,7 +308,7 @@ main calculation. Loading it doesn't touch the active scenario's save handle.
 `declared` = stated policy / `tested` = net-zero), each fitted so that its demand is fully met (energy and peak) in
 every year: 9 supply presets. A `Select` in each chart card's title row (its chevron replaced by a small recessed glossy
 "LED" rectangle, `ScenarioSwatch`; in the open list it sits at the left of each option; colours `demandPresetColors` / `supplyPresetColors` in `palette.ts`, also shown in the list) picks the demand preset / the policy (it replaced
-the name box). The supply store follows the demand store's `active` (subscription → `setDemandPreset`), so switching
+the name box). The supply store follows the demand store's `active` (`src/store/linkStores.ts`: `linkStores()` subscribes demand → `setDemandPreset`, called once from `main.tsx`; importing a store registers nothing, so a test that needs the link calls it), so switching
 demand keeps the policy and shows its version for the new demand.
 Demand store: `active`, `scenarios: Record<DemandPreset, …>`; supply store: `demandPreset`, `active`,
 `scenarios: Record<DemandPreset, Record<SupplyPreset, …>>`. Every slot keeps its own edits (persisted), and `scenario`
@@ -323,7 +346,7 @@ tab the fuel bands form a `scarrier:fuels` group. Supply, final-energy view: ele
 hydrogen / fossil, direct gas. Panels: a group row keeps an **aggregate slider**: demand shifts every growth rate in the
 group by the same percentage points (mean shift vs. the preset at the centre; `demandStore.updateSectors`); supply scales
 every enabled source's horizon GW by one factor and has an "enable all" checkbox (`supplyStore.updateSources`); the
-scenario tab's solar group scales the three solar slopes (`supplyStore.setPlanParams`). Gas (demand) and fuels / gas
+scenario tab's solar group scaled the three solar slopes (gone with the legacy per-group view). Gas (demand) and fuels / gas
 (supply, plan tab) are summary rows: gas grows with the fuels rate, the fuel mix is set on the scenario tab. Panel layout: every top-level row (a group or a single item) gets its own line, one under the other, held to half the
 width (`HalfRow`) so its slider is as short as the items'; an expanded
 group's items open below it, indented, in two columns (`GroupCell`; `columns={1}` when the items are groups themselves,
@@ -354,16 +377,16 @@ matching chart elsewhere too; there is no separate "תצוגה" control in the t
 light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
 (BCM, teal), **פליטות** (tCO₂eq, grape); captions and button text use the category colour (`--unit-*` in `UnitsControl.module.css`).
 `twh` energy, `gw` installed GW vs. peak, `gweff` effective (firm) GW = installed × capacity credit vs. peak (`isPowerUnits` in `uiStore` covers both), `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
-lifecycle emissions in million tCO₂eq (`EMISSION_FACTOR` in `model/fuel.ts`, Mt per TWh, IPCC AR5 medians as sample values;
-storage and electricity import 0, unknown keys 0).
-`model/fuel.ts`: `Mtoe = TWh / eff × 0.086`, `BCM = TWh / eff / 10.3` for `gas`/`lng` only; `PRIMARY_EFFICIENCY` per
-source key (IEA convention: gas 0.5, coal 0.38, other fuels 0.4–0.5, nuclear/fusion 0.33, geothermal 0.1, solar/wind/
-electricity import/unknown 1). The supply chart converts each source (in BCM only gas sources are stacked); its footer note explains the mode (BCM: gas
+lifecycle emissions in million tCO₂eq (each source's `emissionFactor`, kg per J, IPCC AR5 medians as sample values; `DEFAULT_EMISSION` in
+`model/fuel.ts` is only the fallback for a source without one: storage and electricity import 0, unknown keys 0).
+`model/fuel.ts`: gas volume = `energy / efficiency / J_PER_M3_GAS` for the sources that burn natural gas or LNG only; the source's `efficiency` (IEA
+convention as sample values: gas 0.5, coal 0.38, other fuels 0.4–0.5, nuclear/fusion 0.33, geothermal 0.1, solar/wind/electricity import 1;
+`DEFAULT_EFFICIENCY` is the fallback); a non-positive efficiency gives no primary energy or gas, in both engines. The supply chart converts each source (in BCM only gas sources are stacked); its footer note explains the mode (BCM: gas
 burnt for power; tCO₂eq: lifecycle emissions) since the title itself ("אספקה לפי:", see **View selector** below) no longer names the unit. In BCM and
 tCO₂eq modes the **demand chart shows שעט"ן**. **שעט"ן is final energy in both charts** (TWh × 0.086:
 `useDemandChart`, and `SUPPLY_VALUE.toe` / `ratioOf('toe')` in `unitSeries.ts`), so the supply chart's demand line equals
-the demand chart's net line and never moves with the supply mix; plant losses are not counted (`sourceMtoe` /
-`PRIMARY_EFFICIENCY` remain in `fuel.ts` but the charts don't use them). BCM / tCO₂eq still use `fuelRatios` (the mix).
+the demand chart's net line and never moves with the supply mix; plant losses are not counted
+(`primaryPerJ` of `fuelRatios` is computed but no chart reads it). BCM / tCO₂eq use `fuelRatios` (the mix).
 **Total-energy unit menu** (`uiStore.energyUnit`: `mtoe` default / `pj` / `twh`, persisted, shared by every tab): every
 **total-energy** chart (the plan charts in `toe` mode, the demand chart also in BCM / tCO₂eq mode, and the
 optimisation tab's final-energy chart) shows `EnergyUnitSelect` (`components/charts/`) in place of its Y-axis name:
@@ -468,7 +491,7 @@ electricity + fuels in toe/bcm/co2 mode (the solid total line is tagged "+ גז 
 years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
 `useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
-gas curve (tested). **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
+gas curve (tested). A gas source with a capacity factor or credit of 0 is not divided by a tiny floor (that gave millions of GW): the term it cannot serve (an energy gap at CF 0, a peak gap at credit 0) is left out of its need and the year is reported as a shortfall (`power` = that gap per year-second / as is, a lower bound), also without a `maxBuildRate`; both engines do the same. **KPI cards:** net demand, peak demand, max gas power capacity (`model/kpis.ts` `gasFleet`: installed GW of the
 gas-burning sources at the target year and the horizon, the hint has the peak and its year), cumulative gas use in BCM
 (`cumulativeGasBcm`: gas burnt for power plus direct gas from the base year through the card year), land use (km², see
 **Land use** below) and renewable share.
@@ -482,19 +505,20 @@ rule's shape and is rescaled by `retargetRule`; any other scales its points from
 `setRule`, which rewrites the channel's curve (existing fleet + rule, capped by `maxPower`) and refills gas. **Editing a point
 detaches the channel from its rule** (`updateSource` with a `capacity` sets `mode: 'points'`; shown as "מותאם", and an auto-adjust
 that changes a channel's curve detaches it too); "החל כלל מחדש" (`attachRule`) reattaches it. A detached rule keeps its fields.
-`setRule`, `setHorizonPower`, `detachRule` and the fuel-share sliders (`setPlanParam`) are **undoable** (`previous` keeps the
+`setRule`, `setHorizonPower`, `detachRule` and the fuel-share sliders (`setFuelBand`) are **undoable** (`previous` keeps the
 scenario from before the first such edit since the last other edit, so a slider drag is one step; the header's ביטול button and
-the auto-adjust panel's Undo use it). Fuel shares still go through the per-group `ScenarioPlanParams` view (`planParamsOf` /
-`withPlanParams(…, only)`, which writes only the edited groups' rules); a legacy `SupplyScenario.planParams` in an old file or
-persisted state is converted by `upgradeSupply` and dropped. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md` (phases 1 and 2 done; phase 3 is
-cleanup: `ruleMatches`, the legacy view). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
+the auto-adjust panel's Undo use it). The fuel shares are read and written straight on the two fuel sources' rules (`fuelBandOf` / `fuelBandRule`, `setFuelBand`; a
+source with no rule has no share, and `upgradeSupply` / the server's `fill_missing_rules` give a scenario the policy's rules explicitly, never at read
+time); `ScenarioPlanParams` survives only as the authoring input of the fit (`planPresets.json`, `withPlanParams`) and to read a legacy
+`SupplyScenario.planParams` in an old file or persisted state, which `upgradeSupply` converts and drops. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md`
+(all three phases done). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
 old scenarios, and a legacy `planParams` / v1 file reads them as rooftop / agro-PV): PV fields (`solar`, "PV שדות"), rooftop PV (`solarRooftop`, "PV גגות")
 and agro-PV (`solarAgro`, "אגרו-סולאר", panels raised above crops), all with sample Gantt tasks (`upgradeSupply` renames a saved source
 that still has an earlier default label). The existing thermo-solar fleet (`csp`, Ashalim) is on by default in every policy at a constant 240 MW. Declared defaults: PV fields (base + 1 GW/y), rooftop (from 2030,
 0.5 GW/y), agro-PV (from 2035, 0.5 GW/y), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
 arc to 0.2 GW/y) and fusion (from 2040, 5-year arc to 0.5 GW/y); gas fills the rest. Fuels: clean fuels (from 2030, to 20% of fuel
 demand at the horizon) and hydrogen (from 2040, to 10%), fossil-fuel import fills the rest; direct gas = its demand. Fuel
-units (`fuel.ts`: `fuelMtoe`, `fuelBcm`, `fuelMtCo2` with combustion factors) have no plant efficiency.
+units (`fuel.ts`: `fuelGasVolume`, `fuelCo2` with combustion factors) have no plant efficiency.
 
 **Land use** (`model/landUse.ts`, `backend/energy_model/landuse.py`, in the goldens): every supply source may carry `landUse` (m² per W of
 installed power; the UI shows dunam/MW, ×1000) and `landUseImprovement` (fraction per year); both are catalogue `defaults`, sample values (PV fields
@@ -533,11 +557,11 @@ ideal scenario to the active supply slot through `applyAutoFill`, so Undo works.
 
 **Python backend** (`backend/`): the reference engine for the server, batch runs and notebooks. The engine works on
 plain dicts in the JSON shape (camelCase); request bodies are validated with the Pydantic models in `schema.py`.
-**Parity:** `src/model/goldens.ts` computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
+**Parity:** `src/test-support/goldens.ts` (not in `model/`: it reads the data files) computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
 `npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
 engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.
-Plan presets live in `src/data/planPresets.json` so both engines read them. JS rounding is kept (`js_round`, `round_up2`).
+Plan presets live in `src/data/planPresets.json` and the preset names + the saved-at stamp of the fitted files in `src/data/presetNames.json` (also read by `he.ts`), so both engines read them; `PLAN_BASE_YEAR` / `PLAN_HORIZON_YEAR` (2025 / 2050, in `data/scenarioPlan.ts` and `data.py`) are the planning window the rules were authored for. JS rounding is kept (`js_round`, `round_up2`).
 API: `/api/health`; compute (`/api/series`, `plan-supply`, `auto-adjust`, `apply-plan-rules`, `ideal-supply`);
 `/api/scenarios` (CRUD of `energy-dashboard/v2` envelopes; a v1 upload is converted by `migrate.py` and stored as v2); `/api/osemosys/model`, `/api/osemosys/runs` (submit, list,
 status with queue position and log tail, `GET …/runs/{id}/log?offset=N` (the log from a byte offset, ANSI codes stripped:
@@ -548,10 +572,10 @@ running), `GET …/runs?limit=` (default 20, max 500)). Each run saves `runs/<id
 units PJ / GW / $/kW / $/GJ); an older run without one gets it computed from its stored request. State = atomic JSON files under `STATE_DIR` (not SQLite: the
 mirror uploads files while the app runs), mirrored to a Google Cloud Storage bucket (`STATE_BUCKET`, no token: the
 service authenticates as its own Cloud Run service account): restored on start,
-pushed every `SYNC_EVERY` s when changed, right after a run and on shutdown. Deleted files (runs, scenarios) are queued with
+pushed every `SYNC_EVERY` s when changed, right after a run and on shutdown. `HubSync.flush` holds no lock that `mark_dirty` / `mark_deleted` take while it talks to the bucket (a separate lock only serialises flushers; names marked meanwhile wait for the next push), and the runner's lock covers only its queue bookkeeping: joining the child, storing the result and `on_finish` run after it is released. Deleted files (runs, scenarios) are queued with
 `HubSync.mark_deleted` and deleted from the bucket on the next push (`HubClient.delete`), so a restore doesn't bring them back. Runs are child processes (spawn), at most
-`MAX_ACTIVE_RUNS`, with `RUN_TIME_LIMIT`; runs cut off by a restart are marked failed on start. `RUN_TOKEN` (header
-`X-Run-Token`) guards writes; reads stay open. Settings are env vars (`api/deps.py`). `RUN_IN_REQUEST=1` (set on Cloud
+`MAX_ACTIVE_RUNS`, with `RUN_TIME_LIMIT`; runs cut off by a restart are marked failed on start. A failed run's `error` is one short line (`store.short_error`: first line, at most 200 characters); the traceback goes only to the run's log, and `read_log` / `log_tail` replace the server's absolute paths (app, Python, home, temp, state folder) with markers like `<app>` (`store.redact_paths`; offsets still follow the raw bytes). `RUN_TOKEN` (header
+`X-Run-Token`) guards writes; reads stay open. On Cloud Run (`K_SERVICE`) or with `RUN_IN_REQUEST` an empty or blank token stops the server at start (fail closed). Every year in a request is bounded (2000..2100) and the lists have maximum lengths, so one request cannot pin the instance. **State growth is bounded:** at most `MAX_QUEUED_RUNS` (20) runs wait in the queue (one more is 429 "queue is full", before any file is written); after each finished run `Store.prune_runs` keeps the newest `RUN_KEEP` (200) finished runs and deletes the rest here and in the bucket, except runs that have a name and are younger than 30 days (queued / running runs are never touched); `list_runs` keeps an in-memory summary cache keyed by file mtime and size, so polling does not re-parse every run file; `log_tail` reads only the last 64 KB; a request whose `Content-Length` exceeds `MAX_BODY_BYTES` (5 MB) gets 413 (chunked uploads are not covered); out-of-range settings stop the server at start. Writes are atomic (temp file, fsync, rename, the temp removed on failure, `allow_nan=False`). The bucket mirror restores and pushes only `scenarios/<id>.json` and `runs/<id>` + `.json` / `.result.json` / `.params.json` / `.log` (`store.mirrored_name`: a safe id and a known suffix, so a stray blob can't write outside the state folder), and pushes only files whose (mtime, size) changed since the last push. `PUT /api/scenarios/{id}` is serialised per id and honours `If-Match` with the `ETag` that `GET` returns (412 on a stale one). On Cloud Run `/docs` and `/openapi.json` are off; a malformed or out-of-range setting stops the server at start naming the variable (`Settings.from_env`); `/api/health` has `stateRestore` (`off` / `ok` / `failed`). The request bodies (`schema.Strict`) reject unknown fields, NaN and Infinity; a `growthRate` is bounded to (-1, 1]; an arithmetic overflow is a 422; the 422 body leaves out the echoed input. A run's `warnings` list the demand sectors and supply sources the catalogue does not know (the model builder drops them). A child that ignores `terminate()` is killed after `TERMINATE_GRACE` and joined (`runner.stop_process`; cancel does it outside the lock, removes the child's `.result.tmp.json`, and hands pruning / `on_finish` to the loop thread); `Runner.stop` also fails the queued runs; `submit` saves the run's parameters before it is queued (a request that cannot become a model is 422); with `RUN_IN_REQUEST` at most `MAX_WAITING_REQUESTS` (8) submits wait for their run, the rest answer at once as queued; `read_log` decodes with an incremental decoder (a cut character waits for the next read, invalid bytes become U+FFFD, the offset counts bytes); `GET /api/osemosys/model` is built once per process; `HubSync.stop` logs its duration. A state file that cannot be parsed is renamed `<name>.corrupt` (never listed or uploaded) and the runner loop survives a failing run: that run is marked failed and the queue goes on. Settings are env vars (`api/deps.py`). `RUN_IN_REQUEST=1` (set on Cloud
 Run, which throttles the CPU between requests) makes `POST /api/osemosys/runs` wait until its run ends and return it
 finished; the run is still a child process, so status, log and cancel work, and `OptimizePage` shows the active run from
 the run list while the request is open. The client's health check waits up to 25 s with one retry (cold start).
@@ -640,6 +664,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   `energySystem.json`), never in the backend.
 - **Calculations live in `src/model/` as pure functions** with tests next to them. Anything that
   touches React or a store goes in `src/store/` or a component, never in `model/`.
+- **`noUncheckedIndexedAccess` is on** (`tsconfig.json`): `arr[i]` and `record[key]` are `T | undefined`. Use `!` only where the index is known to be in range (a loop bound, a key from the same list); where it can really be missing, give a default (`?? 0`) or a guard.
 - **Types come from Zod.** Add or change a field in `src/schema/index.ts`; don't hand-write a
   parallel interface. If the saved-file shape changes incompatibly, bump `SCHEMA_VERSION` and add
   a migration in `src/io/scenarioFiles.ts`.
@@ -656,8 +681,11 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
 - In RTL, the left arrow key increases a slider value (min is on the right).
 - Zustand selectors must return stable values (state fields or store actions). A selector that
   builds a new function or object each call causes an infinite render loop (React error #185).
-- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app.
-  Persisted state is re-validated with Zod on load; invalid state falls back to the baseline.
+- `localStorage` access goes through `src/store/safeStorage.ts`, so a failure never breaks the app. Store writes are debounced per key (`debouncedWriter.ts`, 200 ms trailing; `getItem` sees a pending value) and flushed on `visibilitychange` (hidden) and `pagehide`, so a slider drag writes once, not on every tick (about 300 KB of JSON each); `safeSetItem` (the `/backup` copy) writes at once. A failed write (full quota, blocked storage) calls the handler registered with `onStorageFailure` once (`main.tsx` shows one notification that changes are no longer kept).
+  Persisted state is re-validated with Zod on load and **repaired, not replaced**: a source / sector / field / task that fails the schema takes its value from the baseline (`store/persistRecovery.ts`), a copy of the saved blob is kept under `<key>/backup`, and one notification says so. Edits that would not load again (an operating life below 1, an efficiency of 0) are clamped by `sanitizeSourcePatch` and the gear's limits (`ECONOMICS_LIMITS`).
+- **Opening a file over edited data asks first** (`io/slots.ts`, `io/editState.ts`, `io/replaceConfirm.ts`, `layout/ReplaceConfirm.tsx`): a slot (a demand / supply preset slot, or the projects list) counts as edited when it differs from what it was last loaded from or saved to a file, else from its preset; then open, drop and open-from-server show a Mantine confirm. Reset forgets the saved state. A file-picker that fires neither `change` nor `cancel` is settled by `settleOnFocus`.
+- **Files and the token:** a file over 25 MB (`io/fileLimits.ts`) is refused before it is read (scenario, workbook, runs list); `safeFileStem` strips control characters, trailing dots and spaces, cuts to 100 and prefixes Windows device names; an imported workbook is named after its file (cut to 100) and passes `DemandScenarioSchema` (`finishImport`) before it reaches the store; the run token is sent only on writes (`requestHeaders`), `VITE_API_URL` must be HTTPS unless it is localhost (`checkApiBase`: otherwise the app runs without a server), the token field has `autoComplete="off"`; tooltip HTML escapes every text from a file, and an on-screen CSV table shows cells without the formula-protection apostrophe (`unprotectCell`; the CSV file keeps it).
+- **Dates are real days:** `isoDate` in the schema (and `IsoDate` in `schema.py`) refuses `2025-13-45` (a regex alone passed it); `parseDate` gives NaN for such a string instead of rolling over.
 - File handles (Chrome/Edge "Save" to the same file) are kept in memory in `scenarioFiles.ts`,
   never persisted.
 - **The app must also work embedded in a sandboxed iframe** (the claude.ai Artifact). There,
@@ -700,7 +728,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   `upgradeSupply` runs on persisted state and on `setScenario` (open/duplicate): it renames the legacy `import`
   source to `importElectricity` (keeping its values) and adds missing baseline sources, in baseline order.
 - Sector and source colours are fixed in `components/charts/palette.ts`; add new keys there.
-- **Shared helpers before new ones:** number/text formatting in `utils/format.ts`, small math in `model/math.ts`, ECharts
+- **Shared helpers before new ones:** number/text formatting in `utils/format.ts`, small math in `model/math.ts`, unit constants in `model/units.ts` (`W_PER_KW`, `J_PER_MWH`, `G_PER_KWH` too), the KPI cards' years in `model/kpis.ts` `kpiYears`, "is the run active" in `pages/optimize/runText.ts`, colours with a name in `charts/palette.ts` (`NEUTRAL_GRAY`, `FINAL_USE_COLOR`), error notifications in `utils/notify.ts`, dropping a key in `utils/omit.ts` (no `void _x` workarounds), ECharts
   theme and text measurement in `charts/echartsCore.ts`. UI strings that quote a model constant take it as a parameter
   (e.g. `autofill.explain(AUTOFILL_STEP_YEARS, FIRM_CREDIT_MIN)`), so the text follows the code.
 - Code style: single quotes, 2-space indent, lines up to ~120 characters (there is no Prettier config, so don't run
@@ -732,7 +760,7 @@ The version is `<release>.<NNN>` (now `0.2.NNN`; package.json holds the release 
 `RELEASE_BASE`, +1 when HEAD isn't itself a PR merge, so a branch build shows the number its PR gets and main shows the same
 number after the merge; every merged PR raises it by one with no version commit. Order: env `BUILD_VERSION` → file
 `build-version.txt` (gitignored; the Cloud Run deploy writes it, since Cloud Build gets no `.git`; the Dockerfile copies it
-with an optional glob) → git → `<release>.000`. CI and the deploy check out with `fetch-depth: 0` so git can count.
+with an optional glob) → git → `<release>.000` (with a warning on stderr). CI and the deploy check out with `fetch-depth: 0` so git can count, and PRs must be merged with a **merge commit** (not squash or rebase), or the count stops rising.
 `vite.config.ts` puts it in `__APP_VERSION__`, with `__BUILD_DATE__` / `__BUILD_TIME__` (Israel time), and `App.tsx` shows
 `build 0.2.001 dd.mm.yyyy HH:MM` in small gray text at the top left of the page, under ⚙ (`.build` in `TopBar.module.css`;
 a physical `left`, since its own `direction: ltr` would flip a logical inset). To start a new release, raise `RELEASE`
@@ -888,7 +916,7 @@ What was left out of the unification on purpose is listed under **Deferred work*
 
 **Unified supply tab, phases 1 and 2: done.** The two planning tabs became one: a free / demand-limited supply switch, one
 control per channel (rule or points, "מותאם"), new KPI cards (max gas capacity, cumulative gas BCM), a coverage panel, undoable rule
-edits, and a rate-limited gas filler. Left for phase 3: docs cleanup and removing `ruleMatches` and the legacy per-group view.
+edits, and a rate-limited gas filler. Phase 3 (audit WP-16): `ruleMatches`, `planParamsFromRules` / `planParamsOf` and the legacy per-group view are gone; the fuel mix is read from the rules.
 
 **Solar channels and land use: done.** The 30% / 40% panel channels were replaced by three PV channels (fields, rooftop, agro-PV; the
 legacy keys map to rooftop / agro-PV in old plan params and v1 files), and every supply channel got a land-use footprint (m²/W) with a
@@ -909,6 +937,10 @@ price without the "change" link. Phase 3 (post-run "not chosen" list, run-list l
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.
 - Playwright e2e tests (the save → open → same results flow was verified manually).
+- Left over from the audit remediation (5 critical, 15 major, about 90 minor findings, all 28 work packages done, see
+  [`docs/AUDIT-REMEDIATION-PLAN.md`](docs/AUDIT-REMEDIATION-PLAN.md) and its tracker for the exceptions): the dependency advisories that
+  need a major version (vitest 4+, zod 4, echarts 6, react-router 7), and a coverage floor (the baseline is in the commands table).
+  The `audit-project` skill (`.claude/skills/audit-project/`) re-runs the read-only audit.
 
 Known quirk: in this container's headless Chromium, a Hebrew download filename falls back to
 `download`. English names keep their name; not yet checked in a regular browser.
@@ -941,13 +973,10 @@ Not bugs: choices that were deferred on purpose. Decide them before changing the
 
 Left out of the channel / sector unification on purpose (steps above), each with the reason and what it would take. None blocks anything.
 
-1. **Plan rules as a trajectory on the channel, plus the key rename.** Today `SupplyScenario.planParams` holds the rules by group; a rule
-   slider writes the channel's whole curve into `source.capacity`, and `ruleMatches` guesses whether it was edited by hand. The two fuel
-   mix rules are keyed `cleanFuels` / `hydrogen`, while the bands (and sources) they drive are `importClean` / `hydrogenImport`
-   (`fuelShares` in `model/carriers.ts` bridges them). The idea: a `rule` on the source, attached or detached explicitly by an edit, and
-   the fuel shares on the two import sources. *Cost:* a saved-file format change (`planParams` leaves the scenario), about 20 files in both
-   engines, compatibility for saved files and persisted state, new goldens. *Gain:* replaces a heuristic and removes one mapping. Do it only
-   together with another reason to change the scenario format.
+1. **Plan rules as a trajectory on the channel: mostly done** (WP-16). Rules live on the sources, attached or detached explicitly, the fuel
+   shares are read from the two import sources' rules, and `ruleMatches` and the round trip through `ScenarioPlanParams` are gone. What
+   remains: `planParams` is still in the Zod schema (read-only, to open an old file) and `planPresets.json` keeps the fit's authoring input in
+   the legacy per-group shape; dropping them is a file-format change, to do with another reason to change it.
 2. **One key, two meanings.** `importFossil` / `importClean` / `hydrogenImport` are both power technologies and the final-use fuel bands;
    the UI patches it with a "(חשמל)" label suffix (`label` in `SupplyChartLimited`), and `he.scenarioPlan.sources` repeats names that
    the catalogue and the scenario already hold. Fix: an explicit carrier on the channel; do it with item 1.

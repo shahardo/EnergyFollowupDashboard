@@ -1,8 +1,8 @@
 import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
-import { pchip, roundPower } from './math';
+import { lerpSeries, pchip, roundEditedPower } from './math';
 import { energyOf } from './units';
 
-/** הייצור של מקור אחד בשנה אחת: הספק מותקן (W), אנרגיה (J) והספק יציב (W). */
+/** The output of one source in one year: installed power (W), energy (J) and firm power (W). */
 export interface SupplyPoint {
   year: number;
   source: string;
@@ -11,36 +11,21 @@ export interface SupplyPoint {
   firmPower: number;
 }
 
-/** אינטרפולציה לינארית בין נקודות העוגן (W). לפני הנקודה הראשונה ואחרי האחרונה הערך קבוע. */
+/** Linear interpolation between the anchor points (W). Before the first point and after the last the value is flat. */
 export function interpolateCapacity(points: CapacityPoint[], year: number): number {
-  if (points.length === 0) return 0;
-  // הנקודות כמעט תמיד כבר ממוינות (setCapacityAt ממיין); ממיינים עותק רק כשצריך.
-  const isSorted = points.every((p, i) => i === 0 || points[i - 1].year <= p.year);
-  const sorted = isSorted ? points : [...points].sort((a, b) => a.year - b.year);
-  if (year <= sorted[0].year) return sorted[0].power;
-  const last = sorted[sorted.length - 1];
-  if (year >= last.year) return last.power;
-  for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1];
-    const b = sorted[i];
-    if (year <= b.year) {
-      return a.power + ((b.power - a.power) * (year - a.year)) / (b.year - a.year);
-    }
-  }
-  return last.power;
+  // The points are almost always sorted already (setCapacityAt sorts); a copy is sorted only when needed.
+  const isSorted = points.every((p, i) => i === 0 || points[i - 1]!.year <= p.year);
+  return lerpSeries(isSorted ? points : [...points].sort((a, b) => a.year - b.year), year, (p) => p.power);
 }
 
-/** האנרגיה בשנה (J) של הספק מותקן (W) במקדם ניצול cf: W × CF × שניות בשנה. */
-export const sourceEnergy = (power: number, cf: number): number => energyOf(power, cf);
-
-/** ההספק המותקן של מקור בשנה מסוימת (W), אחרי סימון ההשתתפות ושנת ההוצאה משימוש. */
+/** A source's installed power in a given year (W), after the participation flag and the retirement year. */
 export function sourceCapacity(source: SupplySource, year: number): number {
   if (!source.enabled) return 0;
   if (source.retireYear !== undefined && year >= source.retireYear) return 0;
   return interpolateCapacity(source.capacity, year);
 }
 
-/** אנרגיה = W × CF × שנה, והספק יציב = W × capacityCredit. */
+/** Energy = W × CF × year, and firm power = W × capacityCredit. */
 export function computeSupply(scenario: SupplyScenario, years: number[]): SupplyPoint[] {
   const out: SupplyPoint[] = [];
   for (const year of years) {
@@ -50,7 +35,7 @@ export function computeSupply(scenario: SupplyScenario, years: number[]): Supply
         year,
         source: s.key,
         power,
-        energy: sourceEnergy(power, s.capacityFactor),
+        energy: energyOf(power, s.capacityFactor),
         firmPower: power * s.capacityCredit,
       });
     }
@@ -58,7 +43,7 @@ export function computeSupply(scenario: SupplyScenario, years: number[]): Supply
   return out;
 }
 
-/** קובע את ההספק (W) בשנה מסוימת: מעדכן את נקודת העוגן של השנה, או מוסיף אחת. שאר הנקודות לא משתנות. */
+/** Sets the power (W) in a given year: updates the year's anchor point, or adds one. The other points do not change. */
 export function setCapacityAt(points: CapacityPoint[], year: number, power: number): CapacityPoint[] {
   const exists = points.some((p) => p.year === year);
   const next = exists ? points.map((p) => (p.year === year ? { year, power } : p)) : [...points, { year, power }];
@@ -78,26 +63,27 @@ export function setAnchorSmooth(
   year: number,
   power: number,
 ): CapacityPoint[] {
+  if (visibleYears.length === 0) return setCapacityAt(points, year, power);
   const ys = visibleYears.map((y) => (y === year ? power : interpolateCapacity(points, y)));
   const visible = new Set(visibleYears);
   const first = visibleYears[0];
   const last = visibleYears[visibleYears.length - 1];
   const next = points.map((p) => {
     if (p.year === year) return { year, power };
-    if (visible.has(p.year) || p.year < first || p.year > last) return p;
-    return { year: p.year, power: roundPower(pchip(visibleYears, ys, p.year)) };
+    if (visible.has(p.year) || p.year < first! || p.year > last!) return p;
+    return { year: p.year, power: roundEditedPower(pchip(visibleYears, ys, p.year)) };
   });
   if (!points.some((p) => p.year === year)) next.push({ year, power });
   return next.sort((a, b) => a.year - b.year);
 }
 
-/** משנה ערך של סליידר מקור משנה זו ואילך. */
+/** Changes a source slider's value from this year on. */
 export const SCALE_FROM_YEAR = 2030;
 
 /**
- * קובע את ההספק בשנת האופק ל-power (W), ומכפיל את כל נקודות העוגן מ-fromYear ועד שנת האופק באותו יחס
- * (חדש / ישן), כך שצורת העקומה נשמרת. אם אין נקודה ב-fromYear נוספת אחת (בערך המאונטרפל).
- * נקודות לפני fromYear לא משתנות. אם הערך הישן באופק 0 אין יחס, ונקבע רק ערך האופק.
+ * Sets the power in the horizon year to power (W), and multiplies all the anchor points from fromYear to the horizon year by the same ratio
+ * (new / old), so the curve's shape is kept. If there is no point at fromYear, one is added (at the interpolated value).
+ * Points before fromYear do not change. If the old horizon value is 0 there is no ratio, and only the horizon value is set.
  */
 export function scaleCapacityFrom(
   points: CapacityPoint[],
@@ -111,7 +97,7 @@ export function scaleCapacityFrom(
   }
   const factor = power / old;
   let next = setCapacityAt(points, horizonYear, old);
-  const firstYear = next[0].year;
+  const firstYear = next[0]!.year;
   if (fromYear > firstYear && !next.some((p) => p.year === fromYear)) {
     next = setCapacityAt(next, fromYear, interpolateCapacity(points, fromYear));
   }
@@ -119,7 +105,7 @@ export function scaleCapacityFrom(
     p.year === horizonYear
       ? { year: p.year, power }
       : p.year >= fromYear && p.year < horizonYear
-        ? { year: p.year, power: roundPower(p.power * factor) }
+        ? { year: p.year, power: roundEditedPower(p.power * factor) }
         : p,
   );
 }

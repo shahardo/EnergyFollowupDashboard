@@ -46,11 +46,11 @@ describe('priority weights and merit', () => {
   it('ranks by merit, keeps the original order on ties, and marks eligibility and retirement', () => {
     const sc = supplyPresets.medium.declared;
     const r = rankSources(sc.sources, scoreFor, opts(), 2025);
-    for (let i = 1; i < r.length; i++) expect(r[i - 1].merit).toBeGreaterThanOrEqual(r[i].merit);
-    expect(r[0].key).toBe('solar');
+    for (let i = 1; i < r.length; i++) expect(r[i - 1]!.merit).toBeGreaterThanOrEqual(r[i]!.merit);
+    expect(r[0]!.key).toBe('solar');
     expect(r.find((x) => x.key === 'fusion')!.eligible).toBe(false);
     expect(r.find((x) => x.key === 'coal')!.retiring).toBe(true);
-    // ערוץ בלי צי קיים לא "מושבת"
+    // A channel with no existing fleet is not "retired"
     expect(r.find((x) => x.key === 'lng')!.retiring).toBe(false);
     const same = { security: 5, affordability: 5, sustainability: 5, feasibility: 0.5 };
     const tied = rankSources(sc.sources, () => same, opts(), 2025);
@@ -63,7 +63,7 @@ describe('start ranges and caps from the scenario', () => {
   it('reads the start range from earliestYear and realisticYear (realistic defaults to the earliest)', () => {
     const r = startRangesOf(declared);
     expect(r.fusion).toEqual({ earliest: 2040, realistic: 2045 });
-    expect(r.solarAgro.realistic).toBe(r.solarAgro.earliest);
+    expect(r.solarAgro!.realistic).toBe(r.solarAgro!.earliest);
     expect(r.gas).toBeUndefined();
   });
   it('never lets the realistic year come before the earliest', () => {
@@ -82,6 +82,13 @@ describe('start ranges and caps from the scenario', () => {
 });
 
 describe('idealSupply', () => {
+  it('without demand years starts from the scenario\'s first capacity year, never the clock', () => {
+    const scenario = supplyPresets.medium.declared;
+    const res = idealSupply([], scenario, scoreFor, opts());
+    expect(res.scenario.sources.length).toBe(scenario.sources.length);
+    expect(() => idealSupply([], { ...scenario, sources: [] }, scoreFor, opts())).toThrow(/no years/);
+  });
+
   it('meets demand (energy and peak) every year and respects the caps, for every demand and policy', () => {
     for (const d of DEMAND_PRESETS) {
       const demand = net(d);
@@ -93,7 +100,7 @@ describe('idealSupply', () => {
           const cap = defaultMaxPower[s.key];
           if (cap === null || cap === undefined) continue;
           for (const y of years) {
-            const existing = sourceCapacity(supplyPresets[d][p].sources.find((x) => x.key === s.key)!, years[0]);
+            const existing = sourceCapacity(supplyPresets[d][p].sources.find((x) => x.key === s.key)!, years[0]!);
             expect(sourceCapacity(s, y)).toBeLessThanOrEqual(Math.max(cap, existing) + GW(0.011));
           }
         }
@@ -135,8 +142,8 @@ describe('mixMetrics', () => {
       { year: 2030, source: 'gas', power: GW(1), energy: TWh(10), firmPower: GW(1) },
     ];
     const [m] = mixMetrics(pts, scoreFor);
-    expect(m.score.sustainability).toBeCloseTo((9 * 30 + 4 * 10) / 40);
-    expect(toMt(m.co2)).toBeCloseTo(30 * 0.048 + 10 * 0.49);
+    expect(m!.score.sustainability).toBeCloseTo((9 * 30 + 4 * 10) / 40);
+    expect(toMt(m!.co2)).toBeCloseTo(30 * 0.048 + 10 * 0.49);
   });
 });
 
@@ -150,7 +157,7 @@ describe('start years', () => {
     expect(effectiveStartYear({ earliest: 2035, realistic: 2030 }, 0.5)).toBe(2035);
   });
 
-  // היתוך עם ציונים מלאים בראש הדירוג, בלי סף יישימות ובלי תקרה: נבנה ברגע שמותר.
+  // Fusion with full scores at the top of the ranking, with no feasibility threshold and no cap: built as soon as it is allowed.
   const best = { security: 10, affordability: 10, sustainability: 10, feasibility: 1 };
   const scores = (k: string) => (k === 'fusion' ? best : scoreFor(k));
   const fusionFirst = (feasibility: number) =>

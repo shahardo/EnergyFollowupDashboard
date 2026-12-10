@@ -1,6 +1,6 @@
-/** צבעים קבועים, כדי שהגרפים יהיו עקביים. מפתח חדש של מגזר או מקור מקבל צבע כאן. */
+/** Fixed colours, so the charts are consistent. A new sector or source key gets a colour here. */
 
-/** צבע לכל מגזר ביקוש. */
+/** A colour for each demand sector. */
 export const sectorColors: Record<string, string> = {
   residential: '#4c6ef5',
   commercial: '#15aabf',
@@ -20,7 +20,7 @@ export const sectorColors: Record<string, string> = {
   transportHeavy: '#5c940d',
   transportAviation: '#0ca678',
   transportShipping: '#087f5b',
-  /** תחבורה דלקים (כשהתחבורה מפוצלת לחשמל ודלקים). */
+  /** Transport fuels (when transport is split into electricity and fuels). */
   transportFuel: '#2b8a3e',
 };
 
@@ -40,14 +40,14 @@ export const categoryColors: Record<string, string> = {
   other: '#a68a64',
 };
 
-/** צבע לכל מקור אנרגיה סופי (נשא) בגרף הביקוש. */
+/** A colour for each final energy source (carrier) in the demand chart. */
 export const carrierColors: Record<string, string> = {
   electricity: '#1c7ed6',
   fuels: '#e8590c',
   gas: '#868e96',
 };
 
-/** צבע לכל מקור אספקה (גם בגאנט ובטרילמה). */
+/** A colour for each supply source (also in the Gantt and the trilemma). */
 export const sourceColors: Record<string, string> = {
   gas: '#868e96',
   coal: '#495057',
@@ -75,39 +75,39 @@ export const sourceColors: Record<string, string> = {
   gasDirect: '#ced4da',
 };
 
-/** נורית הצבע של כל תרחיש ביקוש בבורר התרחיש. */
+/** The colour LED of each demand scenario in the scenario selector. */
 export const demandPresetColors: Record<string, string> = { low: '#40c057', medium: '#fab005', high: '#fa5252' };
-/** נורית הצבע של כל מדיניות היצע בבורר התרחיש. */
+/** The colour LED of each supply policy in the scenario selector. */
 export const supplyPresetColors: Record<string, string> = {
   reference: '#868e96',
   declared: '#228be6',
   tested: '#12b886',
 };
 
-// הפחתות הביקוש: שני צבעים רחוקים זה מזה (כחול כהה / ענבר), ושונים מהמגזרים שבראש הערימה.
-/** צבע ההתייעלות האנרגטית בפס ההפחתות. */
+// The demand reductions: two colours far from each other (dark blue / amber), and different from the sectors at the top of the stack.
+/** The colour of energy efficiency in the reductions band. */
 export const EFFICIENCY_COLOR = '#1864ab';
-/** צבע החיסכון באנרגיה בפס ההפחתות. */
+/** The colour of energy saving in the reductions band. */
 export const SAVING_COLOR = '#e67700';
 
 const fallback = ['#e64980', '#20c997', '#fd7e14', '#5c7cfa'];
-/** הצבע של מפתח, או צבע חלופי לפי המיקום כשהמפתח לא מוכר. */
+/** The colour of a key, or a fallback colour by position when the key is unknown. */
 export const colorFor = (map: Record<string, string>, key: string, i: number) =>
-  map[key] ?? fallback[i % fallback.length];
+  map[key] ?? fallback[i % fallback.length]!;
 
 /** `#rrggbb` (or `#rgb`) → [h 0..360, s 0..1, l 0..1]; anything else → null. */
 function hexToHsl(hex: string): [number, number, number] | null {
   const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
-  const h6 = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h6.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
+  const h6 = m[1]!.length === 3 ? [...m[1]!].map((c) => c + c).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h6!.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r!, g!, b!);
+  const min = Math.min(r!, g!, b!);
   const l = (max + min) / 2;
   if (max === min) return [0, 0, l];
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h = max === r ? (g! - b!) / d + (g! < b! ? 6 : 0) : max === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
   return [h * 60, s, l];
 }
 
@@ -131,3 +131,9 @@ export function shadesOf(color: string, n: number): string[] {
   const lo = Math.max(0.18, Math.min(l - span * 0.45, 0.85 - span));
   return Array.from({ length: n }, (_, i) => hslToHex(h, s, lo + (span * i) / (n - 1)));
 }
+
+/** The neutral gray of anything with no colour of its own (an unknown source, a total, the scenario's comparison line). */
+export const NEUTRAL_GRAY = '#868e96';
+
+/** The emissions band of the fuels burnt in final use in the optimisation charts (brown: no source uses it). */
+export const FINAL_USE_COLOR = '#8d5524';

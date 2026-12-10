@@ -9,8 +9,8 @@ import projectsV1 from './fixtures/v1-projects.json';
 import supplyV1 from './fixtures/v1-supply-medium-declared.json';
 import { parseScenarioText } from './scenarioFiles';
 
-// קבצים מפורמט v1 (TWh / GW / אחוזים, כפי שנשמרו לפני המעבר ל-SI) נפתחים ומומרים לאותם נתונים כמו התרחישים
-// המוכנים (the v2 sample presets from before the demand-model workbook, kept as fixtures).
+// Files in the v1 format (TWh / GW / percentages, as saved before the move to SI) open and are converted to the same data as the ready-made scenarios
+// (the v2 sample presets from before the demand-model workbook, kept as fixtures).
 describe('v1 files', () => {
   it('a v1 demand file becomes the v2 preset', () => {
     const r = parseScenarioText(JSON.stringify(demandV1));
@@ -23,13 +23,13 @@ describe('v1 files', () => {
     const raw = SupplyFileSchema.parse(sampleSupply).data;
     // The fixture still carries a legacy `planParams`; upgrading turns it into per-source rules.
     const preset = upgradeSupply(raw, raw);
-    expect(r.data.sources[0].capitalCost).toBeUndefined();
+    expect(r.data.sources[0]!.capitalCost).toBeUndefined();
     const up = upgradeSupply(r.data, preset);
     expect(up.sources.map((s) => s.key)).toEqual(preset.sources.map((s) => s.key));
     up.sources.forEach((s, i) => {
       const p = preset.sources[i];
-      expect(s.capacity.length).toBe(p.capacity.length);
-      s.capacity.forEach((c, j) => expect(c.power).toBeCloseTo(p.capacity[j].power, 0));
+      expect(s.capacity.length).toBe(p!.capacity.length);
+      s.capacity.forEach((c, j) => expect(c.power).toBeCloseTo(p!.capacity[j]!.power, 0));
       expect({ ...s, capacity: [] }).toEqual({ ...p, capacity: [] });
     });
   });

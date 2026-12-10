@@ -92,13 +92,13 @@ function FuelPrices() {
               return (
                 <Table.Tr key={f.commodity}>
                   <Table.Td>{name}</Table.Td>
-                  <Table.Td style={{ direction: 'ltr', textAlign: 'right' }}>{u.unit}</Table.Td>
+                  <Table.Td style={{ direction: 'ltr', textAlign: 'right' }}>{u!.unit}</Table.Td>
                   <Table.Td>
                     <Overridable differs={overrides.fuelPrices?.[f.commodity] !== undefined} onReset={() => setFuelPrice(f.commodity, undefined)}>
                       <DraftNumber
                         ariaLabel={`${name} ${t.fuelPriceIn(baseYear)}`}
-                        value={Number((start * u.factor).toPrecision(6))}
-                        onValue={(v) => v !== undefined && setFuelPrice(f.commodity, v / u.factor)}
+                        value={Number((start * u!.factor).toPrecision(6))}
+                        onValue={(v) => v !== undefined && setFuelPrice(f.commodity, v / u!.factor)}
                         min={0}
                         max={1000}
                         step={0.5}
@@ -111,8 +111,8 @@ function FuelPrices() {
                     <Overridable differs={overrides.fuelPricesEnd?.[f.commodity] !== undefined} onReset={() => setFuelPriceEnd(f.commodity, undefined)}>
                       <DraftNumber
                         ariaLabel={`${name} ${t.fuelPriceIn(horizon)}`}
-                        value={Number((end * u.factor).toPrecision(6))}
-                        onValue={(v) => v !== undefined && setFuelPriceEnd(f.commodity, v / u.factor)}
+                        value={Number((end * u!.factor).toPrecision(6))}
+                        onValue={(v) => v !== undefined && setFuelPriceEnd(f.commodity, v / u!.factor)}
                         min={0}
                         max={1000}
                         step={0.5}

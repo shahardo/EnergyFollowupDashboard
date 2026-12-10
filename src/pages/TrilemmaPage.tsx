@@ -10,9 +10,9 @@ import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore, type TrilemmaView } from '../store/uiStore';
 
 /**
- * טאב טרילמת האנרגיה: תיבה לכל ערוץ אספקה (כל מקורות תרחיש ההיצע, גם כבויים), לפי סדר לוח ההיצע.
- * התצוגה (uiStore.trilemmaView, בורר 2D/3D בצד שמאל של שורת הכותרת): 2D = משולש הטרילמה, והיישימות בדהיית הצבע;
- * 3D = פירמידה שהיישימות היא הגובה שלה.
+ * The energy trilemma tab: a box for each supply channel (all the sources of the supply scenario, also disabled ones), in the supply board's order.
+ * The view (uiStore.trilemmaView, a 2D/3D selector at the left of the title row): 2D = the trilemma triangle, with feasibility as a colour fade;
+ * 3D = a pyramid whose height is the feasibility.
  */
 export function TrilemmaPage() {
   const sources = useSupplyStore((s) => s.scenario.sources);
@@ -21,7 +21,7 @@ export function TrilemmaPage() {
   const pyramid = trilemmaView === '3d';
   const scoreFor = useScoreOf();
   const t = he.trilemma;
-  // כיוון המבט על הפירמידות (סיבוב והטיה): משותף לכל התיבות (גרירה באחת מסובבת את כולן), לא נשמר
+  // The view direction on the pyramids (rotation and tilt): shared by all the boxes (dragging one turns all of them), not saved
   const [view, setView] = useState(DEFAULT_VIEW);
   return (
     <Stack gap="sm">

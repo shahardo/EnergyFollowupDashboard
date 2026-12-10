@@ -7,15 +7,17 @@ import { migrateScoreV1 } from '../io/migrateV1';
 import { PRIORITY_AXES, type PriorityAxis, type PriorityWeights } from '../model/priority';
 import { fromPct } from '../model/units';
 import { TrilemmaScoreSchema, type TrilemmaScore } from '../schema';
+import type { TrilemmaScoreV1 } from '../schema/v1';
+import { backupRaw, markRepaired } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
-/** שנות ההשבתה המוקדמת שאפשר לבחור. */
+/** The early-retirement years that can be chosen. */
 export const RETIRE_YEARS = [2030, 2035, 2040, 2045, 2050] as const;
 
-/** ברירות המחדל של הפרמטרים (מלבד המשקלות). */
-export const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
+/** The default parameters (except the weights). */
+const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
 
-/** הפרמטרים של כלי התעדוף. */
+/** The priority tool's parameters. */
 type PriorityOptions = typeof PRIORITY_DEFAULTS;
 
 /**
@@ -24,7 +26,7 @@ type PriorityOptions = typeof PRIORITY_DEFAULTS;
  */
 interface PriorityState extends PriorityOptions {
   weights: PriorityWeights;
-  /** ציונים שנערכו, לפי מפתח ערוץ. ערוץ שלא נערך מקבל את ערכי הדוגמה (scoreFor). */
+  /** Edited scores, by channel key. A channel that was not edited gets the sample values (scoreFor). */
   scores: Record<string, TrilemmaScore>;
   setWeight: (axis: PriorityAxis, v: number) => void;
   setWeights: (w: PriorityWeights) => void;
@@ -51,6 +53,10 @@ const PersistedSchema = z
  * State saved in version 1 (percent, GW) → version 2 (fractions, W). An invalid field stays as it is and is rejected in
  * merge. Caps (`maxGW`) are dropped: they live on the supply scenario's sources now.
  */
+/** Whether a persisted value looks like a v1 trilemma score (it has `feasibilityPct`). */
+const isScoreV1 = (v: unknown): v is TrilemmaScoreV1 =>
+  typeof v === 'object' && v !== null && typeof (v as { feasibilityPct?: unknown }).feasibilityPct === 'number';
+
 function migratePriorityV1(persisted: unknown): unknown {
   const p = (persisted ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = { ...p };
@@ -59,16 +65,58 @@ function migratePriorityV1(persisted: unknown): unknown {
   if (typeof p.minFeasibilityPct === 'number') out.minFeasibility = fromPct(p.minFeasibilityPct);
   if (p.scores && typeof p.scores === 'object') {
     out.scores = Object.fromEntries(
-      Object.entries(p.scores as Record<string, { feasibilityPct?: number }>).map(([k, v]) => [
+      Object.entries(p.scores as Record<string, unknown>).map(([k, v]) => [
         k,
-        v && typeof v.feasibilityPct === 'number' ? migrateScoreV1(v as never) : v,
+        // A v1 score has `feasibilityPct`; the rest is left for the schema to repair.
+        isScoreV1(v) ? migrateScoreV1(v) : v,
       ]),
     );
   }
   return out;
 }
 
-/** חנות כלי התעדוף (נשמרת ב-localStorage; מצב לא תקין מוחלף בברירות המחדל, שדה אחר שדה). */
+/**
+ * Merges saved priority state into the defaults, field by field: weights, each edited score, and each option are checked
+ * on their own, so one bad value costs only itself. A repair keeps a backup of the saved blob and is reported once.
+ */
+export function mergePriority<T extends PriorityOptions & { weights: PriorityWeights; scores: Record<string, TrilemmaScore> }>(
+  persisted: unknown,
+  current: T,
+): T {
+  const p = (typeof persisted === 'object' && persisted !== null ? persisted : {}) as Record<string, unknown>;
+  let bad = persisted !== undefined && persisted !== null && typeof persisted !== 'object';
+  const out: Record<string, unknown> = {};
+  for (const [k, field] of Object.entries(PersistedSchema.shape)) {
+    if (k === 'scores') continue;
+    const r = field.safeParse(p[k]);
+    if (r.success) {
+      if (r.data !== undefined) out[k] = r.data;
+    } else bad = true;
+  }
+  if (p.scores !== undefined) {
+    if (typeof p.scores !== 'object' || p.scores === null) bad = true;
+    else {
+      const scores: Record<string, TrilemmaScore> = {};
+      for (const [key, v] of Object.entries(p.scores)) {
+        const r = TrilemmaScoreSchema.safeParse(v);
+        if (r.success) scores[key] = r.data;
+        else bad = true;
+      }
+      out.scores = scores;
+    }
+  }
+  if (typeof out.retireByYear === 'number' && !(RETIRE_YEARS as readonly number[]).includes(out.retireByYear)) {
+    delete out.retireByYear;
+    bad = true;
+  }
+  if (bad) {
+    backupRaw('energy-dashboard/priority', persisted);
+    markRepaired('priority');
+  }
+  return { ...current, ...out };
+}
+
+/** The priority tool's store (kept in localStorage; an invalid state is replaced by the defaults, field by field). */
 export const usePriorityStore = create<PriorityState>()(
   persist(
     (set) => ({
@@ -85,7 +133,7 @@ export const usePriorityStore = create<PriorityState>()(
     {
       name: 'energy-dashboard/priority',
       storage: safeJSONStorage,
-      // גרסה 2: יחידות SI (יישימות כשבר, תקרות ב-W). מצב מגרסה 1 מומר.
+      // Version 2: SI units (feasibility as a fraction, caps in W). A state from version 1 is converted.
       version: 2,
       migrate: (persisted, version) => (version >= 2 ? persisted : migratePriorityV1(persisted)),
       partialize: (st) => ({
@@ -95,29 +143,18 @@ export const usePriorityStore = create<PriorityState>()(
         retireBelow: st.retireBelow,
         retireByYear: st.retireByYear,
       }),
-      merge: (persisted, current) => {
-        const parsed = PersistedSchema.safeParse(persisted ?? {});
-        if (!parsed.success) return current;
-        const p = parsed.data;
-        return {
-          ...current,
-          ...p,
-          ...(p.retireByYear !== undefined && !(RETIRE_YEARS as readonly number[]).includes(p.retireByYear)
-            ? { retireByYear: current.retireByYear }
-            : {}),
-        };
-      },
+      merge: (persisted, current) => mergePriority(persisted, current),
     },
   ),
 );
 
-/** פונקציית הציון של ערוץ: הציון שנערך, או ערכי הדוגמה. */
-export const scoreFrom =
+/** A channel's score function: the edited score, or the sample values. */
+const scoreFrom =
   (scores: Record<string, TrilemmaScore>) =>
   (key: string): TrilemmaScore =>
     scores[key] ?? scoreFor(key);
 
-/** פונקציית הציון לפי הציונים שבחנות (יציבה כל עוד הציונים לא השתנו). */
+/** The score function over the scores in the store (stable as long as the scores do not change). */
 export function useScoreOf(): (key: string) => TrilemmaScore {
   const scores = usePriorityStore((s) => s.scores);
   return useMemo(() => scoreFrom(scores), [scores]);

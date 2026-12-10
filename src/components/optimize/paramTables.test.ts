@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunParameters } from '../../api/client';
 import { cellText, formatNumber, paramTable, yearIndices } from './paramTables';
-import { displayLog } from './RunLog';
 
 const params: RunParameters = {
   system: {
@@ -57,7 +56,7 @@ describe('paramTables', () => {
     expect(d.rows[0]).toEqual(['א', 1, 6, 7]);
     expect(d.rows.at(-1)?.slice(1)).toEqual([1, 6, 7]);
     expect(d.rowIcons).toEqual([{ kind: 'sector', key: 'transportAviation' }, { kind: 'total', key: null }]);
-    expect(paramTable(wide, 'carbon', 'all', 5).rows[0].slice(1)).toEqual([0, 5, 6]);
+    expect(paramTable(wide, 'carbon', 'all', 5).rows[0]!.slice(1)).toEqual([0, 5, 6]);
     expect(paramTable(wide, 'demand').rows[0]).toHaveLength(8);
   });
 
@@ -65,10 +64,10 @@ describe('paramTables', () => {
     expect(paramTable(params, 'technologies', 'supply').rows).toHaveLength(1);
     const all = paramTable(params, 'technologies');
     expect(all.rows).toHaveLength(2);
-    expect(all.rows[1][0]).toBe('חימום · חשמל');
-    expect(all.rows[0][3]).toBe('NaturalGas ×2');
-    expect(all.rows[0][12]).toBe('0–70');
-    expect(all.head).toHaveLength(all.rows[0].length);
+    expect(all.rows[1]![0]).toBe('חימום · חשמל');
+    expect(all.rows[0]![3]).toBe('NaturalGas ×2');
+    expect(all.rows[0]![12]).toBe('0–70');
+    expect(all.head).toHaveLength(all.rows[0]!.length);
     expect(all.rowIcons).toEqual([{ kind: 'source', key: 'gas' }, { kind: 'sector', key: null }]);
     expect(paramTable(params, 'fuels').rowIcons).toEqual([{ kind: 'source', key: 'lng' }]);
   });
@@ -89,12 +88,5 @@ describe('paramTables', () => {
     expect(formatNumber(1.234)).toBe('1.23');
     expect(formatNumber(0.0012345)).toBe('0.00123');
     expect(cellText(null)).toBe('—');
-  });
-});
-
-describe('displayLog', () => {
-  it('keeps only the last rewrite of a carriage-return line', () => {
-    expect(displayLog('a\nbar 0%\rbar 50%\rbar 100%\nc')).toBe('a\nbar 100%\nc');
-    expect(displayLog('x\r\n')).toBe('x\n');
   });
 });

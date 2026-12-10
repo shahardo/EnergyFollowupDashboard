@@ -7,7 +7,8 @@
  * $/kg); the results are $/MWh. Python twin: backend/energy_model/lcoe.py (same names in snake_case, same goldens).
  */
 import type { SupplyScenario, SupplySource } from '../schema';
-import { FIRM_CREDIT_MIN } from './autofill';
+import { FIRM_CREDIT_MIN } from './constants';
+import { lerpSeries } from './math';
 import { J_PER_MWH, SECONDS_PER_YEAR } from './units';
 
 /** A carbon price path: $ per kg CO₂eq at anchor years, linear between them, flat after the last, 0 before the first. */
@@ -75,18 +76,7 @@ export interface LcoeRow {
 
 /** The carbon price ($/kg) in `year`: 0 before the first point, linear between points, the last value after them. */
 export function carbonPriceAt(path: CarbonPath, year: number): number {
-  const pts = path.points;
-  if (pts.length === 0 || year < pts[0].year) return 0;
-  const last = pts[pts.length - 1];
-  if (year >= last.year) return last.price;
-  for (let i = 1; i < pts.length; i++) {
-    if (year <= pts[i].year) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      return b.year === a.year ? b.price : a.price + ((b.price - a.price) * (year - a.year)) / (b.year - a.year);
-    }
-  }
-  return last.price;
+  return lerpSeries(path.points, year, (p) => p.price, 'zero');
 }
 
 /** A flat carbon price ($/kg) from `fromYear` on. */
@@ -100,20 +90,22 @@ export const defaultBuildYear = (source: SupplySource, baseYear: number): number
 export function fuelPriceAt(system: LcoeSystem, commodity: string, year: number): number {
   const path = system.fuelPaths?.[commodity];
   if (!path || path.points.length === 0) return system.fuelPrices[commodity] ?? 0;
-  return year < path.points[0].year ? path.points[0].price : carbonPriceAt(path, year);
+  return year < path.points[0]!.year ? path.points[0]!.price : carbonPriceAt(path, year);
 }
 
 /** The fuel cost of one J of output ($/J) in `year`: price of the input fuel over the efficiency; 0 without an input fuel. */
 function fuelPerJ(source: SupplySource, system: LcoeSystem, year: number): number {
   if (!source.inputFuel) return 0;
-  return fuelPriceAt(system, source.inputFuel, year) / (source.efficiency ?? 1);
+  const efficiency = source.efficiency ?? 1;
+  return efficiency > 0 ? fuelPriceAt(system, source.inputFuel, year) / efficiency : 0;
 }
 
 /**
  * The LCOE of a plant built in `buildYear` (default: the first possible year), per W of installed power:
  * capex at t = 0, then for t = 1..life fixed cost plus energy × (variable + fuel + CO₂), all discounted, over the
  * discounted energy. A source with no input fuel pays no fuel; one that runs on Electricity has no LCOE (the system's
- * electricity cost is unknown before a run). Returns null for those and for a source with no life or no output.
+ * electricity cost is unknown before a run). Returns null for those, for a source with no life or no output, and for
+ * a fuel-burning source whose efficiency is not positive.
  */
 export function lcoe(
   source: SupplySource,
@@ -124,6 +116,7 @@ export function lcoe(
   const life = source.operatingLife;
   const cf = source.capacityFactor;
   if (!life || !(cf > 0) || source.inputFuel === 'Electricity') return null;
+  if (source.inputFuel && source.efficiency !== undefined && !(source.efficiency > 0)) return null; // burns fuel, makes nothing
   const r = system.discountRate;
   const energy = SECONDS_PER_YEAR * cf; // J per W per year
   const ef = source.emissionFactor ?? 0;
@@ -222,23 +215,22 @@ export function lcoeTable(
     row.running = runningCost(s, system, buildYear) ?? undefined;
     return row;
   });
-  let competitor: { source: SupplySource; lcoe: number } | null = null;
-  supply.sources.forEach((s, i) => {
-    const v = rows[i].lcoe;
-    if (v === undefined || !s.enabled || s.capacityCredit < FIRM_CREDIT_MIN || !((s.emissionFactor ?? 0) > 0)) return;
-    if (!competitor || v < competitor.lcoe) competitor = { source: s, lcoe: v };
-  });
-  const comp = competitor as { source: SupplySource; lcoe: number } | null;
+  // The cheapest enabled firm source that emits CO₂ (the first one on a tie).
+  const comp = supply.sources.reduce<{ source: SupplySource; lcoe: number } | null>((best, s, i) => {
+    const v = rows[i]!.lcoe;
+    if (v === undefined || !s.enabled || s.capacityCredit < FIRM_CREDIT_MIN || !((s.emissionFactor ?? 0) > 0)) return best;
+    return !best || v < best.lcoe ? { source: s, lcoe: v } : best;
+  }, null);
   if (comp) {
     supply.sources.forEach((s, i) => {
-      const v = rows[i].lcoe;
+      const v = rows[i]!.lcoe;
       if (v === undefined) return;
       if (s.key === comp.source.key || v <= comp.lcoe) {
-        rows[i].breakEven = 0;
+        rows[i]!.breakEven = 0;
         return;
       }
-      const be = breakEvenCarbon(s, comp.source, system, baseYear, rows[i].buildYear);
-      if (be !== null) rows[i].breakEven = be;
+      const be = breakEvenCarbon(s, comp.source, system, baseYear, rows[i]!.buildYear);
+      if (be !== null) rows[i]!.breakEven = be;
     });
   }
   return rows;

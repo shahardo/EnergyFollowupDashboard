@@ -1,0 +1,1013 @@
+{
+ "status": "optimal",
+ "seconds": 19.98647262299994,
+ "years": [
+  2025,
+  2026,
+  2050
+ ],
+ "capacity": [
+  {
+   "year": 2025,
+   "source": "gas",
+   "power": 11450000000.0
+  },
+  {
+   "year": 2026,
+   "source": "gas",
+   "power": 11450000000.0
+  },
+  {
+   "year": 2050,
+   "source": "gas",
+   "power": 15644476070.976448
+  },
+  {
+   "year": 2025,
+   "source": "lng",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "lng",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "lng",
+   "power": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "gasCcs",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "gasCcs",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "gasCcs",
+   "power": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "coal",
+   "power": 4800000000.0
+  },
+  {
+   "year": 2026,
+   "source": "coal",
+   "power": 4800000000.0
+  },
+  {
+   "year": 2050,
+   "source": "coal",
+   "power": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "solar",
+   "power": 6000000000.0
+  },
+  {
+   "year": 2026,
+   "source": "solar",
+   "power": 7000000000.0
+  },
+  {
+   "year": 2050,
+   "source": "solar",
+   "power": 31000000000.000008
+  },
+  {
+   "year": 2025,
+   "source": "solarRooftop",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarRooftop",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarRooftop",
+   "power": 10500000000.0
+  },
+  {
+   "year": 2025,
+   "source": "solarAgro",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarAgro",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarAgro",
+   "power": 8000000000.0
+  },
+  {
+   "year": 2025,
+   "source": "csp",
+   "power": 240000000.0
+  },
+  {
+   "year": 2026,
+   "source": "csp",
+   "power": 240000000.0
+  },
+  {
+   "year": 2050,
+   "source": "csp",
+   "power": 240000000.0
+  },
+  {
+   "year": 2025,
+   "source": "wind",
+   "power": 200000000.0
+  },
+  {
+   "year": 2026,
+   "source": "wind",
+   "power": 360000000.0
+  },
+  {
+   "year": 2050,
+   "source": "wind",
+   "power": 2999999999.9999995
+  },
+  {
+   "year": 2025,
+   "source": "geothermal",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "geothermal",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "geothermal",
+   "power": 2300000000.0000005
+  },
+  {
+   "year": 2025,
+   "source": "storage",
+   "power": 500000000.0
+  },
+  {
+   "year": 2026,
+   "source": "storage",
+   "power": 1200000000.0
+  },
+  {
+   "year": 2050,
+   "source": "storage",
+   "power": 15000000000.0
+  },
+  {
+   "year": 2025,
+   "source": "pumpedHydro",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "pumpedHydro",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "pumpedHydro",
+   "power": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "nuclear",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "nuclear",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "nuclear",
+   "power": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "fusion",
+   "power": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "fusion",
+   "power": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "fusion",
+   "power": 4500000000.0
+  }
+ ],
+ "production": [
+  {
+   "year": 2025,
+   "source": "gas",
+   "electricity": 2.4110009835321488e+17,
+   "hydrogen": 0.0,
+   "fuelImport": 5.874179830776243e+17
+  },
+  {
+   "year": 2026,
+   "source": "gas",
+   "electricity": 2.3583712148653296e+17,
+   "hydrogen": 0.0,
+   "fuelImport": 5.783105041193676e+17
+  },
+  {
+   "year": 2050,
+   "source": "gas",
+   "electricity": 1.3145580233976102e+17,
+   "hydrogen": 0.0,
+   "fuelImport": 4.675393455746084e+17
+  },
+  {
+   "year": 2025,
+   "source": "lng",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "lng",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "lng",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "gasCcs",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "gasCcs",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "gasCcs",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "coal",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "coal",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "coal",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "solar",
+   "electricity": 3.595104e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solar",
+   "electricity": 4.194287999999999e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solar",
+   "electricity": 1.8574704000000006e+17,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "solarRooftop",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarRooftop",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarRooftop",
+   "electricity": 5.629176e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "solarAgro",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarAgro",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarAgro",
+   "electricity": 4.541184e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "csp",
+   "electricity": 2649024000000000.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "csp",
+   "electricity": 2649024000000000.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "csp",
+   "electricity": 2649024000000000.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "wind",
+   "electricity": 1766016000000000.2,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "wind",
+   "electricity": 3178828800000000.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "wind",
+   "electricity": 2.649024e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "geothermal",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "geothermal",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "geothermal",
+   "electricity": 5.546551295444269e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "storage",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "storage",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "storage",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "pumpedHydro",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "pumpedHydro",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "pumpedHydro",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "nuclear",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "nuclear",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "nuclear",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "fusion",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "fusion",
+   "electricity": 0.0,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "fusion",
+   "electricity": 8.25525261677462e+16,
+   "hydrogen": 0.0,
+   "fuelImport": 0.0
+  }
+ ],
+ "endUse": [
+  {
+   "year": 2025,
+   "commodity": "ElecResidential",
+   "carrier": "electricity",
+   "energy": 6.01766351514971e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "ElecResidential",
+   "carrier": "electricity",
+   "energy": 5.929167513797978e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "ElecResidential",
+   "carrier": "electricity",
+   "energy": 9.44869155670578e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "ElecCommercial",
+   "carrier": "electricity",
+   "energy": 6.1934415575648824e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "ElecCommercial",
+   "carrier": "electricity",
+   "energy": 6.10236055726131e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "ElecCommercial",
+   "carrier": "electricity",
+   "energy": 9.724691120496805e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "ElecIndustrial",
+   "carrier": "electricity",
+   "energy": 4.985027156527327e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "ElecIndustrial",
+   "carrier": "electricity",
+   "energy": 4.921589945226382e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "ElecIndustrial",
+   "carrier": "electricity",
+   "energy": 8.230254024314021e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "HeatCoolResidential",
+   "carrier": "electricity",
+   "energy": 2.616378447529501e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "HeatCoolResidential",
+   "carrier": "electricity",
+   "energy": 2.6654551852931732e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "HeatCoolResidential",
+   "carrier": "electricity",
+   "energy": 3.851884327578359e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "HeatCoolResidential",
+   "carrier": "fuels",
+   "energy": 8333907712086912.0
+  },
+  {
+   "year": 2026,
+   "commodity": "HeatCoolResidential",
+   "carrier": "fuels",
+   "energy": 8532895524246745.0
+  },
+  {
+   "year": 2050,
+   "commodity": "HeatCoolResidential",
+   "carrier": "fuels",
+   "energy": 0.0
+  },
+  {
+   "year": 2025,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "electricity",
+   "energy": 2.1443572661927812e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "electricity",
+   "energy": 2.1693757539973236e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "electricity",
+   "energy": 2.7921851997526616e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "fuels",
+   "energy": 5845776872070380.0
+  },
+  {
+   "year": 2026,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "fuels",
+   "energy": 5943698785121963.0
+  },
+  {
+   "year": 2050,
+   "commodity": "HeatCoolCommercial",
+   "carrier": "fuels",
+   "energy": 0.0
+  },
+  {
+   "year": 2025,
+   "commodity": "IndustrialHeat",
+   "carrier": "electricity",
+   "energy": 5658357422265544.0
+  },
+  {
+   "year": 2026,
+   "commodity": "IndustrialHeat",
+   "carrier": "electricity",
+   "energy": 5724609931421679.0
+  },
+  {
+   "year": 2050,
+   "commodity": "IndustrialHeat",
+   "carrier": "electricity",
+   "energy": 1.0292761735711216e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "IndustrialHeat",
+   "carrier": "fuels",
+   "energy": 6.98359461334497e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "IndustrialHeat",
+   "carrier": "fuels",
+   "energy": 7.086623915960318e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "IndustrialHeat",
+   "carrier": "fuels",
+   "energy": 1.520304775294222e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "IndustrialHeat",
+   "carrier": "gas",
+   "energy": 1.0411347077795357e+17
+  },
+  {
+   "year": 2026,
+   "commodity": "IndustrialHeat",
+   "carrier": "gas",
+   "energy": 1.0564946175122947e+17
+  },
+  {
+   "year": 2050,
+   "commodity": "IndustrialHeat",
+   "carrier": "gas",
+   "energy": 2.0415946039751248e+17
+  },
+  {
+   "year": 2025,
+   "commodity": "TransportPrivate",
+   "carrier": "electricity",
+   "energy": 2981627145991854.5
+  },
+  {
+   "year": 2026,
+   "commodity": "TransportPrivate",
+   "carrier": "electricity",
+   "energy": 4351851616655016.5
+  },
+  {
+   "year": 2050,
+   "commodity": "TransportPrivate",
+   "carrier": "electricity",
+   "energy": 4.284538139056494e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "TransportPrivate",
+   "carrier": "fuels",
+   "energy": 1.643428393154947e+17
+  },
+  {
+   "year": 2026,
+   "commodity": "TransportPrivate",
+   "carrier": "fuels",
+   "energy": 1.6160542001361626e+17
+  },
+  {
+   "year": 2050,
+   "commodity": "TransportPrivate",
+   "carrier": "fuels",
+   "energy": 1.2581324608776132e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "TransportPublic",
+   "carrier": "electricity",
+   "energy": 2491847738536030.0
+  },
+  {
+   "year": 2026,
+   "commodity": "TransportPublic",
+   "carrier": "electricity",
+   "energy": 3304268227709996.0
+  },
+  {
+   "year": 2050,
+   "commodity": "TransportPublic",
+   "carrier": "electricity",
+   "energy": 3.2098658819664976e+16
+  },
+  {
+   "year": 2025,
+   "commodity": "TransportPublic",
+   "carrier": "fuels",
+   "energy": 2.6926167475688104e+16
+  },
+  {
+   "year": 2026,
+   "commodity": "TransportPublic",
+   "carrier": "fuels",
+   "energy": 2.6888166546087268e+16
+  },
+  {
+   "year": 2050,
+   "commodity": "TransportPublic",
+   "carrier": "fuels",
+   "energy": 2355533397351401.0
+  }
+ ],
+ "emissions": [
+  {
+   "year": 2025,
+   "co2": 71854766211.33313
+  },
+  {
+   "year": 2026,
+   "co2": 71374738176.49512
+  },
+  {
+   "year": 2050,
+   "co2": 49323994113.7737
+  }
+ ],
+ "emissionsBySource": [
+  {
+   "year": 2025,
+   "source": "gas",
+   "co2": 32816402275.854244
+  },
+  {
+   "year": 2026,
+   "source": "gas",
+   "co2": 32100052646.778095
+  },
+  {
+   "year": 2050,
+   "source": "gas",
+   "co2": 17892595318.467472
+  },
+  {
+   "year": 2025,
+   "source": "lng",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "lng",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "lng",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "gasCcs",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "gasCcs",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "gasCcs",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "coal",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "coal",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "coal",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "solar",
+   "co2": 479347200.0
+  },
+  {
+   "year": 2026,
+   "source": "solar",
+   "co2": 559238400.0
+  },
+  {
+   "year": 2050,
+   "source": "solar",
+   "co2": 2476627200.0000005
+  },
+  {
+   "year": 2025,
+   "source": "solarRooftop",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarRooftop",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarRooftop",
+   "co2": 641100600.0
+  },
+  {
+   "year": 2025,
+   "source": "solarAgro",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "solarAgro",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "solarAgro",
+   "co2": 605491200.0
+  },
+  {
+   "year": 2025,
+   "source": "csp",
+   "co2": 19867680.0
+  },
+  {
+   "year": 2026,
+   "source": "csp",
+   "co2": 19867680.0
+  },
+  {
+   "year": 2050,
+   "source": "csp",
+   "co2": 19867680.0
+  },
+  {
+   "year": 2025,
+   "source": "wind",
+   "co2": 5396160.000000001
+  },
+  {
+   "year": 2026,
+   "source": "wind",
+   "co2": 9713088.0
+  },
+  {
+   "year": 2050,
+   "source": "wind",
+   "co2": 80942400.0
+  },
+  {
+   "year": 2025,
+   "source": "geothermal",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "geothermal",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "geothermal",
+   "co2": 585469303.4080062
+  },
+  {
+   "year": 2025,
+   "source": "storage",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "storage",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "storage",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "pumpedHydro",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "pumpedHydro",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "pumpedHydro",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "nuclear",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "nuclear",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "nuclear",
+   "co2": 0.0
+  },
+  {
+   "year": 2025,
+   "source": "fusion",
+   "co2": 0.0
+  },
+  {
+   "year": 2026,
+   "source": "fusion",
+   "co2": 0.0
+  },
+  {
+   "year": 2050,
+   "source": "fusion",
+   "co2": 275175087.2258208
+  }
+ ],
+ "cost": [
+  {
+   "year": 2025,
+   "discountedCost": 26793488002.8797
+  },
+  {
+   "year": 2026,
+   "discountedCost": 61562134045.79036
+  },
+  {
+   "year": 2050,
+   "discountedCost": 7415398815.379881
+  }
+ ],
+ "objective": 771360082341.4637,
+ "carbonCharge": 0.0
+}

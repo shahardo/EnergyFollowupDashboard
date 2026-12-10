@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fromGW as GW } from '../model/units';
 import type { SupplyScenario } from '../schema';
 import { baselineSupply } from './baseline';
-import { planParamsOf, planPresets } from './scenarioPlan';
+import { planPresets, withPlanParams } from './scenarioPlan';
 import { upgradeSupply } from './upgradeSupply';
 
 const old: SupplyScenario = {
@@ -56,8 +56,8 @@ describe('upgradeSupply', () => {
     const up = upgradeSupply(old);
     const known = up.sources.filter((s) => s.key !== 'mine').map((s) => s.key);
     expect(known).toEqual(baselineSupply.sources.map((s) => s.key));
-    expect(up.sources.find((s) => s.key === 'solar')!.capacity[0].power).toBe(GW(9));
-    expect(up.sources[up.sources.length - 1].key).toBe('mine');
+    expect(up.sources.find((s) => s.key === 'solar')!.capacity[0]!.power).toBe(GW(9));
+    expect(up.sources[up.sources.length - 1]!.key).toBe('mine');
     expect(upgradeSupply(up)).toBe(up);
   });
 });
@@ -70,7 +70,7 @@ describe('upgradeSupply: scenario-planning fields', () => {
     const up = upgradeSupply(old);
     expect(up.sources.map((s) => s.key)).toEqual(baselineSupply.sources.map((s) => s.key));
     expect(up.planParams).toBeUndefined();
-    expect(planParamsOf(up)).toEqual(planParamsOf(baselineSupply));
+    expect(up.sources.map((s) => s.rule)).toEqual(baselineSupply.sources.map((s) => s.rule));
   });
   it('drops the removed 30% / 40% panel sources, with their fill-priority entries', () => {
     const panel = { ...baselineSupply.sources.find((s) => s.key === 'solarAgro')! };
@@ -83,6 +83,22 @@ describe('upgradeSupply: scenario-planning fields', () => {
     expect(up.sources.map((s) => s.key)).toEqual(baselineSupply.sources.map((s) => s.key));
     expect(up.fillPriority).toEqual(baselineSupply.fillPriority);
   });
+  it('gives a scenario with only some rules the missing ones from the preset, explicitly', () => {
+    const partial = {
+      ...baselineSupply,
+      sources: baselineSupply.sources.map((s) => {
+        if (s.key === 'importClean' || s.key === 'fusion') return { ...s, rule: undefined };
+        // an edited rule is kept as it is
+        return s.key === 'solar' ? { ...s, rule: { ...s.rule!, rate: s.rule!.rate * 2 } } : s;
+      }),
+    };
+    const up = upgradeSupply(partial);
+    const rule = (k: string) => up.sources.find((s) => s.key === k)!.rule;
+    expect(rule('importClean')).toEqual(baselineSupply.sources.find((s) => s.key === 'importClean')!.rule);
+    expect(rule('fusion')).toEqual(baselineSupply.sources.find((s) => s.key === 'fusion')!.rule);
+    expect(rule('solar')!.rate).toBe(baselineSupply.sources.find((s) => s.key === 'solar')!.rule!.rate * 2);
+    expect(upgradeSupply(up)).toBe(up);
+  });
   it('converts a legacy planParams into per-source rules and drops it', () => {
     const legacy = { ...baselineSupply, planParams: planPresets.tested };
     const up = upgradeSupply({
@@ -93,7 +109,9 @@ describe('upgradeSupply: scenario-planning fields', () => {
       }),
     });
     expect(up.planParams).toBeUndefined();
-    expect(planParamsOf(up)).toEqual(planPresets.tested);
+    expect(up.sources.map((s) => [s.key, s.rule])).toEqual(
+      withPlanParams(baselineSupply, planPresets.tested).sources.map((s) => [s.key, s.rule]),
+    );
     expect(up.sources.find((s) => s.key === 'gas')!.rule!.mode).toBe('residual');
     expect(upgradeSupply(up)).toBe(up);
   });
@@ -102,7 +120,7 @@ describe('upgradeSupply: scenario-planning fields', () => {
 describe('upgradeSupply: economics', () => {
   it('fills the missing economic fields of a source (a file from v1) from the baseline, keeping its own values', () => {
     const solar = baselineSupply.sources.find((s) => s.key === 'solar')!;
-    const bare = { ...old.sources[0], capitalCost: 9 };
+    const bare = { ...old.sources[0]!, capitalCost: 9 };
     const up = upgradeSupply({ ...old, sources: [bare] }).sources.find((s) => s.key === 'solar')!;
     expect(up.capitalCost).toBe(9);
     expect(up.operatingLife).toBe(solar.operatingLife);

@@ -21,7 +21,7 @@ const base = {
   factor: 1,
   labels: { ...he.groups, carriers: he.plan.carriers, transportFuels: he.plan.transportFuels },
 };
-const sum = (xs: number[][]) => xs.reduce((a, x) => a.map((v, i) => v + x[i]));
+const sum = (xs: number[][]) => xs.reduce((a, x) => a.map((v, i) => v + x[i]!));
 
 describe('demandGroups', () => {
   it('sectors view: one group per main sector, the heat sectors folded into their parents', () => {
@@ -35,8 +35,8 @@ describe('demandGroups', () => {
       const ne = nePoints.filter((p) => p.sector === key).map((p) => p.fuels + p.gas);
       return e.map((v, i) => v + (ne[i] ?? 0));
     };
-    groupTotal(res).forEach((v, i) =>
-      expect(v / (own('residential')[i] + own('heatCoolResidential')[i])).toBeCloseTo(1, 9),
+    groupTotal(res!).forEach((v, i) =>
+      expect(v / (own('residential')[i]! + own('heatCoolResidential')[i]!)).toBeCloseTo(1, 9),
     );
   });
   it('both views add up to the same total', () => {
@@ -44,9 +44,9 @@ describe('demandGroups', () => {
     const b = sum(demandGroups({ ...base, view: 'carriers' }).map((g) => groupTotal(g)));
     const m = measureNonElectric(scenario, nePoints, years);
     a.forEach((v, i) => {
-      expect(v / b[i]).toBeCloseTo(1, 9);
+      expect(v / b[i]!).toBeCloseTo(1, 9);
       const gross = demandPoints.filter((p) => p.year === years[i]).reduce((s, p) => s + p.energy, 0);
-      expect(v / (gross + m.fuels[i].grossEnergy + m.gas[i].grossEnergy)).toBeCloseTo(1, 9);
+      expect(v / (gross + m.fuels[i]!.grossEnergy + m.gas[i]!.grossEnergy)).toBeCloseTo(1, 9);
     });
   });
   it('electricity only: no fuels or gas items', () => {

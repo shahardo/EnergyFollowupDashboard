@@ -11,15 +11,15 @@ export const COLLAPSE_MS = 250;
  * cursor of a stationary mouse on a timer a few tens of ms after the style change, so without this lead the cursor would
  * never be shown before the freeze.
  */
-export const BUSY_LEAD_MS = 70;
+const BUSY_LEAD_MS = 70;
 
 /** The least time the cursor stays on (ms), so that even a fast change shows it. */
-export const BUSY_MIN_MS = 250;
+const BUSY_MIN_MS = 250;
 
 /** Counts the busy tasks in flight and keeps the wait-cursor class on `<body>` while there is at least one. */
 function setBusy(on: boolean) {
   active = Math.max(0, active + (on ? 1 : -1));
-  document.body.classList.toggle(classes.busy, active > 0);
+  document.body.classList.toggle(classes.busy!, active > 0);
 }
 
 /**

@@ -7,6 +7,9 @@ import { expectedProgress, formatDate, projectedEnd, projectStatus } from '../mo
 import { toGW, toPct, toTWh } from '../model/units';
 import type { Project, SectorDemand, SupplySource } from '../schema';
 
+// The column headers below are Hebrew literals on purpose: they are the file's format (what a person sees in Excel),
+// not UI text, so they stay here beside the rows they head instead of in `i18n/he.ts`.
+
 /** UTF-8 BOM, so Excel displays the Hebrew correctly. */
 export const BOM = '\uFEFF';
 
@@ -19,6 +22,12 @@ const cell = (v: string | number) => {
   const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
+
+/**
+ * The cell as a person should read it: undoes the leading ' that `toCsv` adds so Excel won't run text as a formula
+ * (only before the characters it is added for). For on-screen tables; the CSV file itself keeps the apostrophe.
+ */
+export const unprotectCell = (v: string): string => v.replace(/^'(?=[=+\-@\t\r])/, '');
 
 /** Table → CSV text with a BOM and CRLF rows (so Excel opens it correctly). */
 export function toCsv(rows: (string | number)[][]): string {

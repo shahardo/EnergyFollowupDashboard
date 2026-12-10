@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .core import SECONDS_PER_YEAR, linear_share, year_range
+from .core import SECONDS_PER_YEAR, lerp_series, linear_share, year_range
 
 Scenario = dict[str, Any]
 Sector = dict[str, Any]
@@ -23,20 +23,7 @@ def _logistic(t: float, k: float, mid: float) -> float:
 
 def series_at(series: list[dict], year: int, carrier: str) -> float:
     """The value of a yearly series in a year (J): linear between its points, flat outside them (seriesAt)."""
-    first, last = series[0], series[-1]
-    if year <= first["year"]:
-        return first[carrier]
-    if year >= last["year"]:
-        return last[carrier]
-    for i in range(1, len(series)):
-        b = series[i]
-        if year > b["year"]:
-            continue
-        a = series[i - 1]
-        if year == b["year"] or b["year"] == a["year"]:
-            return b[carrier]
-        return a[carrier] + (b[carrier] - a[carrier]) * (year - a["year"]) / (b["year"] - a["year"])
-    return last[carrier]
+    return lerp_series(series, year, carrier)
 
 
 def sector_energy(sector: Sector, year: int, base_year: int, horizon_year: int) -> float:
@@ -107,7 +94,9 @@ def sub_fuel_share(sector: Sector, sub: dict, year: int, carrier: str) -> float:
 
 
 def peak_from_energy(energy: float, load_factor: float) -> float:
-    """שיא (W) של אנרגיה שנתית (J): E / (שנה × load factor)."""
+    """Peak (W) of an annual energy (J): E / (year x load factor); 0 for a load factor that is not positive."""
+    if not load_factor > 0:
+        return 0.0
     return energy / (SECONDS_PER_YEAR * load_factor)
 
 

@@ -13,28 +13,28 @@ import { ColorSquare } from '../controls/inputs';
 import { AXIS_COLORS } from './PriorityControls';
 
 interface Props {
-  /** תרחיש ההיצע הפעיל: השמות, הצבעים והצי הקיים. */
+  /** The active supply scenario: the names, colours and the existing fleet. */
   scenario: SupplyScenario;
   result: IdealResult;
   scoreOf: (key: string) => TrilemmaScore;
-  /** התקרות (W). */
+  /** The caps (W). */
   maxPower: Record<string, number | null>;
-  /** טווחי שנות ההתחלה בפועל (אחרי עריכה). */
+  /** The effective start-year ranges (after editing). */
   startYears: Record<string, StartYearRange>;
   baseYear: number;
   horizonYear: number;
 }
 
-/** צירי הטרילמה בסדר העמודות (כמו בפאנל המשקלות). */
+/** The trilemma axes in column order (as in the weights panel). */
 const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 
-/** הערך של NumberInput כמספר, או null כשהשדה ריק. */
+/** The value of a NumberInput as a number, or null when the field is empty. */
 const numOrNull = (v: string | number): number | null => (v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
  * The ranking table: one row per channel, by merit. The scores and feasibility are editable (saved in the priority
  * store); the cap and the start years are written to the source in the active supply scenario;
- * בצד: הצי הקיים, ההספק בשנת האופק בעקומה האידאלית, ומצב הערוץ (נבנה / מושבת מוקדם / מתחת לסף).
+ * At the side: the existing fleet, the power in the horizon year on the ideal curve, and the channel's state (built / retired early / below the threshold).
  */
 export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, baseYear, horizonYear }: Props) {
   const setScore = usePriorityStore((s) => s.setScore);
@@ -76,7 +76,7 @@ export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, 
             const { s, i } = entry;
             const score = scoreOf(r.key);
             const ideal = idealByKey.get(r.key);
-            // בטבלה ב-GW (יחידת התצוגה); הנתונים ב-W.
+            // In the table in GW (the display unit); the data is in W.
             const existing = toGW(sourceCapacity(s, baseYear));
             const atHorizon = ideal ? toGW(sourceCapacity(ideal, horizonYear)) : 0;
             const added = toGW(result.added[r.key] ?? 0);
@@ -185,8 +185,8 @@ export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, 
 }
 
 /**
- * שדה שנה: שומר את הטקסט המוקלד מקומית, ומעדכן (onCommit) רק כשהערך ריק או שנה שלמה בטווח, כך שאפשר
- * להקליד ספרה אחר ספרה. כשהערך מבחוץ משתנה, השדה מתעדכן.
+ * A year field: keeps the typed text locally, and updates (onCommit) only when the value is empty or a whole year in range, so
+ * one can type digit by digit. When the outside value changes, the field updates.
  */
 function YearInput(props: {
   value: number | undefined;
@@ -226,8 +226,8 @@ function YearInput(props: {
 }
 
 /**
- * תא שנת ההתחלה: שנה מוקדמת ושנה ריאלית לעריכה, ומתחתן השנה בפועל.
- * מחיקת השנה המוקדמת מסירה את המגבלה; שנה ריאלית ריקה שווה למוקדמת.
+ * The start-year cell: an earliest year and a realistic year to edit, and below them the effective year.
+ * Clearing the earliest year removes the limit; an empty realistic year equals the earliest.
  */
 function StartCell(props: {
   label: string;

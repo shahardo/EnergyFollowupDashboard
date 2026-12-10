@@ -3,12 +3,16 @@ import { computeDemandSeries, computeSeries, type DemandSeries, type Series } fr
 import { useDemandStore } from './demandStore';
 import { useSupplyStore } from './supplyStore';
 
-// מטמון ברמת המודול, לפי זהות האובייקטים בחנויות: כל הרכיבים שקוראים ל-useSeries משתפים חישוב אחד,
-// ושינוי בהיצע לא מחשב מחדש את הביקוש.
+// Module-level memo keyed on the identity of the store's objects: every component that calls useSeries shares one
+// computation, and a supply change does not recompute the demand. Each cache holds ONE entry, so it assumes one
+// caller pair (the active demand and supply scenarios); a caller with other scenarios would evict it on every call.
 let demandCache: { demand: DemandScenario; value: DemandSeries } | null = null;
 let seriesCache: { d: DemandSeries; supply: SupplyScenario; value: Series } | null = null;
 
-/** הסדרות המחושבות לזוג תרחישים, מהמטמון כשהתרחישים לא השתנו. */
+/**
+ * The series computed for a pair of scenarios, from the cache while the scenarios have not changed. Exported for
+ * tests; the hook below is the caller.
+ */
 export function seriesFor(demand: DemandScenario, supply: SupplyScenario): Series {
   if (demandCache?.demand !== demand) demandCache = { demand, value: computeDemandSeries(demand) };
   const d = demandCache.value;
@@ -19,9 +23,9 @@ export function seriesFor(demand: DemandScenario, supply: SupplyScenario): Serie
 }
 
 /**
- * הסדרות המחושבות מהתרחישים הפעילים (ראו model/series.ts). מחושב מחדש רק כשתרחיש משתנה.
- * totals הוא הביקוש **נטו**, אחרי התייעלות וחיסכון; ממנו מחושבים הפער וההשלמה האוטומטית.
- * grossTotals הוא הביקוש לפני ההפחתות (סכום המגזרים).
+ * The series computed from the active scenarios (see model/series.ts), recomputed only when a scenario changes.
+ * `totals` is the NET demand, after efficiency and saving; the gap and the auto-fill are computed from it.
+ * `grossTotals` is the demand before the reductions (the sum of the sectors).
  */
 export function useSeries(): Series {
   const demand = useDemandStore((s) => s.scenario);

@@ -70,7 +70,7 @@ function detectKind(path: CarbonPath): EditorKind {
 }
 
 /** A small line chart of the path through the model years (an inline SVG, drawn left to right like a year axis). */
-export function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number; to: number }) {
+function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number; to: number }) {
   const t = he.assumptions.system;
   const years = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const prices = years.map((y) => toUsdPerTonne(carbonPriceAt(path, y)));
@@ -80,7 +80,7 @@ export function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from:
   const pad = { l: 6, r: 6, t: 8, b: 16 };
   const x = (y: number) => pad.l + ((y - from) / Math.max(1, to - from)) * (W - pad.l - pad.r);
   const yv = (v: number) => H - pad.b - (v / top) * (H - pad.t - pad.b);
-  const d = years.map((y, i) => `${i === 0 ? 'M' : 'L'}${x(y).toFixed(1)} ${yv(prices[i]).toFixed(1)}`).join(' ');
+  const d = years.map((y, i) => `${i === 0 ? 'M' : 'L'}${x(y).toFixed(1)} ${yv(prices[i]!).toFixed(1)}`).join(' ');
   const last = path.points[path.points.length - 1];
   return (
     <Box w={W} maw="100%" style={{ flexShrink: 0 }}>

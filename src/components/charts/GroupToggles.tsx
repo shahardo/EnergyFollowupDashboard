@@ -51,7 +51,7 @@ export function GroupToggles({ groups }: { groups: SeriesGroup[] }) {
           >
             {expandable &&
               g.children.map((c, i) =>
-                liveChildren(g).includes(c) ? <SummaryRow key={c.key} color={colors[i]} label={c.name} /> : null,
+                liveChildren(g).includes(c) ? <SummaryRow key={c.key} color={colors[i]!} label={c.name} /> : null,
               )}
           </GroupCell>
         );

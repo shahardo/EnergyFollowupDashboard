@@ -12,8 +12,8 @@ export const trilemmaScores: Record<string, TrilemmaScore> = Object.fromEntries(
   catalog.sources.map((s) => [s.key, s.trilemma]),
 );
 
-/** הציונים של ערוץ לפי מפתח המקור; ערוץ לא מוכר מקבל את ערכי "אחר". */
-export const scoreFor = (key: string): TrilemmaScore => trilemmaScores[key] ?? trilemmaScores.other;
+/** A channel's scores by source key; an unknown channel gets the values of "other". */
+export const scoreFor = (key: string): TrilemmaScore => trilemmaScores[key] ?? trilemmaScores.other!;
 
 /**
  * The sample potential (max total power, W) of each channel in Israel by 2050, from the catalogue's `potentialGW`. The
@@ -24,14 +24,14 @@ export const defaultMaxPower: Record<string, number | null> = Object.fromEntries
   catalog.sources.map((s) => [s.key, s.potentialGW === null ? null : fromGW(s.potentialGW)]),
 );
 
-/** ערכות משקלות מוכנות לכלי התעדוף (באחוזים). */
+/** Ready-made weight sets for the priority tool (in percent). */
 export const weightPresets: Record<'climate' | 'balanced' | 'security', PriorityWeights> = {
   climate: { sustainability: 80, affordability: 10, security: 10, feasibility: 0 },
   balanced: { sustainability: 25, affordability: 25, security: 25, feasibility: 25 },
   security: { sustainability: 10, affordability: 20, security: 60, feasibility: 10 },
 };
 
-/** ברירת המחדל של המשקלות. */
+/** The default weights. */
 export const defaultWeights: PriorityWeights = {
   sustainability: 70,
   affordability: 10,

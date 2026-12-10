@@ -4,17 +4,13 @@ import {
   Divider,
   Group,
   Modal,
-  Paper,
-  PasswordInput,
   Select,
   SimpleGrid,
   Stack,
   Text,
   ThemeIcon,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type ScenarioMeta } from '../../api/client';
+import { useMemo } from 'react';
 import { he } from '../../i18n/he';
 import type { useScenarioActions } from '../../io/useScenarioActions';
 import { clamp } from '../../model/math';
@@ -26,7 +22,9 @@ import { useDemandStore } from '../../store/demandStore';
 import { useProjectsStore } from '../../store/projectsStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore } from '../../store/uiStore';
-import { CompareIcon, CopyIcon, FolderIcon, ResetIcon, SaveIcon, ServerIcon, TableIcon } from './icons';
+import { ActionHeader, Card, PairRow } from './actionParts';
+import { CompareIcon, CopyIcon, FolderIcon, ResetIcon, SaveIcon, TableIcon } from './icons';
+import { ServerCard } from './ServerCard';
 
 interface Props {
   opened: boolean;
@@ -36,166 +34,7 @@ interface Props {
   onReset: (kind: ScenarioKind) => void;
 }
 
-interface HeaderProps {
-  icon: ReactNode;
-  color: string;
-  title: string;
-  description: string;
-}
-
-/** אייקון צבעוני, כותרת ותיאור: הראש של כרטיס פעולה ושל שורת האיפוס. */
-function ActionHeader({ icon, color, title, description, size = 36 }: HeaderProps & { size?: number }) {
-  return (
-    <Group gap="sm" wrap="nowrap" align="flex-start">
-      <ThemeIcon variant="light" color={color} size={size} radius="md">
-        {icon}
-      </ThemeIcon>
-      <div style={{ minWidth: 0 }}>
-        <Text fw={600} size="sm">
-          {title}
-        </Text>
-        <Text size="xs" c="dimmed">
-          {description}
-        </Text>
-      </div>
-    </Group>
-  );
-}
-
-/** כרטיס פעולה: ראש (אייקון, כותרת, תיאור) ומתחתיו הכפתורים. */
-function Card({ children, ...header }: HeaderProps & { children: ReactNode }) {
-  return (
-    <Paper withBorder radius="md" p="sm">
-      <ActionHeader {...header} />
-      <Stack gap={6} mt="sm">
-        {children}
-      </Stack>
-    </Paper>
-  );
-}
-
-/** שורה עם כותרת קצרה ושני כפתורים: ביקוש | היצע. */
-function PairRow({
-  label,
-  color,
-  variant = 'light',
-  onDemand,
-  onSupply,
-}: {
-  label?: string;
-  color: string;
-  variant?: string;
-  onDemand: () => void;
-  onSupply: () => void;
-}) {
-  const t = he.topBar;
-  return (
-    <Group gap={6} wrap="nowrap">
-      {label && (
-        <Text size="xs" c="dimmed" w={72} style={{ flexShrink: 0 }}>
-          {label}
-        </Text>
-      )}
-      <Button size="xs" variant={variant} color={color} flex={1} onClick={onDemand}>
-        {t.demandShort}
-      </Button>
-      <Button size="xs" variant={variant} color={color} flex={1} onClick={onSupply}>
-        {t.supplyShort}
-      </Button>
-    </Group>
-  );
-}
-
-/**
- * כרטיס השרת (רק כשהשרת זמין): שמירה לשרת, ובחירה ופתיחה (או מחיקה) של תרחיש שמור. בטאב המעקב: המשימות.
- * כשהשרת דורש טוקן, שדה הטוקן כאן (הוא נשמר רק בדפדפן).
- */
-function ServerCard({
-  opened,
-  tab,
-  actions,
-  run,
-}: {
-  opened: boolean;
-  tab: Props['tab'];
-  actions: Props['actions'];
-  run: (fn: () => void) => () => void;
-}) {
-  const t = he.server;
-  const health = useApiStore((s) => s.health);
-  const token = useApiStore((s) => s.token);
-  const setToken = useApiStore((s) => s.setToken);
-  const [list, setList] = useState<ScenarioMeta[]>([]);
-  const [picked, setPicked] = useState<string | null>(null);
-  const kinds = tab === 'plan' ? ['demand', 'supply'] : ['projects'];
-  useEffect(() => {
-    if (opened) api.listScenarios().then(setList).catch(() => setList([]));
-  }, [opened]);
-  const shown = list.filter((m) => kinds.includes(m.kind));
-  const remove = async () => {
-    if (!picked) return;
-    try {
-      await api.deleteScenario(picked);
-      setList((l) => l.filter((m) => m.id !== picked));
-      setPicked(null);
-      notifications.show({ color: 'gray', message: t.deleted });
-    } catch {
-      notifications.show({ color: 'red', message: t.error });
-    }
-  };
-  return (
-    <Card icon={<ServerIcon />} color="cyan" title={t.sectionTitle} description={t.sectionDesc}>
-      {health?.tokenRequired && (
-        <PasswordInput
-          size="xs"
-          placeholder={t.token}
-          aria-label={t.token}
-          title={t.tokenHint}
-          value={token}
-          onChange={(e) => setToken(e.currentTarget.value)}
-        />
-      )}
-      {tab === 'plan' ? (
-        <PairRow
-          label={t.save}
-          color="cyan"
-          onDemand={run(() => actions.saveToServer('demand'))}
-          onSupply={run(() => actions.saveToServer('supply'))}
-        />
-      ) : (
-        <Button size="xs" variant="light" color="cyan" onClick={run(() => actions.saveToServer('projects'))}>
-          {t.save}
-        </Button>
-      )}
-      {shown.length ? (
-        <Group gap={6} wrap="nowrap">
-          <Select
-            size="xs"
-            flex={1}
-            placeholder={t.pick}
-            aria-label={t.pick}
-            data={shown.map((m) => ({ value: m.id, label: `${t.kinds[m.kind]} · ${m.name}` }))}
-            value={picked}
-            onChange={setPicked}
-            comboboxProps={{ withinPortal: true }}
-          />
-          <Button size="xs" color="cyan" disabled={!picked} onClick={run(() => picked && actions.openFromServer(picked))}>
-            {t.open}
-          </Button>
-          <Button size="xs" variant="subtle" color="red" disabled={!picked} onClick={remove}>
-            {t.delete}
-          </Button>
-        </Group>
-      ) : (
-        <Text size="xs" c="dimmed">
-          {t.none}
-        </Text>
-      )}
-    </Card>
-  );
-}
-
-/** חלון השמירה, הפתיחה והפעולות, שנפתח מגלגל השיניים בפינת הסרגל העליון. */
+/** The save, open and actions window, opened from the gear in the corner of the top bar. */
 export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) {
   const t = he.topBar;
   const demandName = useDemandStore((s) => s.scenario.name);
@@ -204,7 +43,7 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const targetYear = useUiStore((s) => s.targetYear);
   const setTargetYear = useUiStore((s) => s.setTargetYear);
   const years = useMemo(() => yearRange(baseYear, horizonYear).map(String), [baseYear, horizonYear]);
-  // שנת יעד שנשמרה מחוץ לטווח של התרחיש (למשל אחרי פתיחת קובץ אחר) מוצגת כשנה הקרובה בטווח.
+  // A target year that was saved outside the scenario's range (for example after opening another file) is shown as the nearest year in the range.
   const shownTarget = clamp(targetYear, baseYear, horizonYear);
   const supplyName = useSupplyStore((s) => s.scenario.name);
   const projectsName = useProjectsStore((s) => s.data.name);
@@ -214,7 +53,7 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const compareNames = [compareDemand?.name, compareSupply?.name].filter(Boolean).join(' · ');
   const apiOnline = useApiStore((s) => s.status === 'online');
 
-  /** סוגר את החלון ומריץ את הפעולה באותה לחיצה, כדי שבחירת קובץ תעבוד. */
+  /** Closes the window and runs the action in the same click, so the file picker works. */
   const run = (fn: () => void) => () => {
     onClose();
     fn();

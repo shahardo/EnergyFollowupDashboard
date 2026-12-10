@@ -1,7 +1,7 @@
 /**
- * המרה מפורמט v1 (TWh / GW / MW / אחוזים) לפורמט v2 (SI: J / W / שברים), לקבצים שמורים ולמצב שנשמר
- * בדפדפן. הנתונים הכלכליים החדשים של המקורות לא קיימים ב-v1; upgradeSupply משלים אותם מהתרחיש המוכן.
- * אותה המרה ב-Python: backend/energy_model/migrate.py.
+ * Conversion from the v1 format (TWh / GW / MW / percentages) to the v2 format (SI: J / W / fractions), for saved files and for state saved
+ * in the browser. The sources' new economic data does not exist in v1; upgradeSupply fills it in from the ready-made scenario.
+ * The same conversion in Python: backend/energy_model/migrate.py.
  */
 import type { DemandScenario, ProjectsData, ScenarioPlanParams, SupplyScenario, TrilemmaScore } from '../schema';
 import type {
@@ -13,11 +13,11 @@ import type {
 } from '../schema/v1';
 import { fromGW, fromMW, fromPct, fromTWh } from '../model/units';
 
-/** מוחק שדות undefined, כדי שהתוצאה תהיה כמו JSON שנקרא מקובץ. */
+/** Deletes undefined fields, so the result is like JSON read from a file. */
 const clean = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-/** תרחיש ביקוש v1 → v2. */
+/** Demand scenario v1 → v2. */
 export function migrateDemandV1(d: DemandScenarioV1): DemandScenario {
   return clean({
     id: d.id,
@@ -58,8 +58,8 @@ export function migrateDemandV1(d: DemandScenarioV1): DemandScenario {
   });
 }
 
-/** כללי תכנון התרחישים v1 → v2. */
-export function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams {
+/** Scenario plan rules v1 → v2. */
+function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams {
   return {
     solar: { base: fromGW(p.solar.baseGW), slope: fromGW(p.solar.slopeGW) },
     // The v1 "30% / 40% panels" groups are the rooftop / agro-PV groups now.
@@ -78,7 +78,7 @@ export function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams
   };
 }
 
-/** תרחיש היצע v1 → v2 (בלי הנתונים הכלכליים: upgradeSupply משלים אותם). */
+/** Supply scenario v1 → v2 (without the economic data: upgradeSupply fills it in). */
 export function migrateSupplyV1(s: SupplyScenarioV1): SupplyScenario {
   return clean({
     id: s.id,
@@ -104,7 +104,7 @@ export function migrateSupplyV1(s: SupplyScenarioV1): SupplyScenario {
   });
 }
 
-/** רשימת משימות v1 → v2. */
+/** Task list v1 → v2. */
 export function migrateProjectsV1(p: ProjectsDataV1): ProjectsData {
   return {
     ...p,
@@ -114,7 +114,7 @@ export function migrateProjectsV1(p: ProjectsDataV1): ProjectsData {
   };
 }
 
-/** ציוני טרילמה v1 → v2. */
+/** Trilemma scores v1 → v2. */
 export function migrateScoreV1({ feasibilityPct, ...rest }: TrilemmaScoreV1): TrilemmaScore {
   return { ...rest, feasibility: fromPct(feasibilityPct) };
 }

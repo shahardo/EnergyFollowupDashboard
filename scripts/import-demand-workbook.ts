@@ -48,7 +48,7 @@ function roundShares(values: number[]): number[] {
   const sum = values.reduce((a, b) => a + b, 0);
   if (sum === 0) return r;
   const i = r.indexOf(Math.max(...r));
-  r[i] = Math.round((r[i] + 1 - r.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
+  r[i] = Math.round((r[i]! + 1 - r.reduce((a, b) => a + b, 0)) * 1e6) / 1e6;
   return r;
 }
 
@@ -86,8 +86,8 @@ function tidy(s: DemandScenario): DemandScenario {
               subSectors: x.subSectors.map((y, i) => ({
                 ...y,
                 label: RELABEL[y.key] ?? y.label,
-                elecShare: elec[i],
-                fuelShare: fuel[i],
+                elecShare: elec[i]!,
+                fuelShare: fuel[i]!,
                 ...(y.series ? { series: series(y.series) } : {}),
               })),
             };
@@ -99,7 +99,11 @@ function tidy(s: DemandScenario): DemandScenario {
 
 async function main() {
   const path = process.argv[2] ?? 'data/demand-model-for-bi.xlsx';
-  const rows = await readDemandWorkbook(readFileSync(path).buffer as ArrayBuffer);
+  const workbook = readFileSync(path);
+  // A Buffer can be a view into a larger pooled ArrayBuffer: copy exactly its own bytes.
+  const bytes = workbook.buffer.slice(workbook.byteOffset, workbook.byteOffset + workbook.byteLength) as ArrayBuffer;
+  const { rows, skipped } = await readDemandWorkbook(bytes);
+  if (skipped) console.warn(`${skipped} rows without a usable year or value were left out`);
   const catalog = read('src/data/catalog.json');
   const subKeys = Object.fromEntries(
     catalog.sectors.filter((s: { subSectors?: unknown }) => s.subSectors).map((s: { key: string; subSectors: { key: string }[] }) => [s.key, s.subSectors.map((x) => x.key)]),
@@ -143,7 +147,9 @@ async function main() {
   const text = readFileSync('src/data/catalog.json', 'utf8');
   const transport = catalog.sectors.find((s: { key: string }) => s.key === 'transport');
   const line = (x: unknown) => JSON.stringify(x).replace(/,"/g, ', "').replace(/":/g, '": ').replace(/\},\{/g, '}, {');
-  writeFileSync('src/data/catalog.json', text.replace(/^ {4}\{"key": "transport",.*$/m, `    ${line(transport)},`));
+  const transportLine = /^ {4}\{"key": "transport",.*$/m;
+  if (!transportLine.test(text)) throw new Error('catalog.json: the transport sector line was not found, so it was not updated');
+  writeFileSync('src/data/catalog.json', text.replace(transportLine, `    ${line(transport)},`));
 }
 
 main().catch((e) => {

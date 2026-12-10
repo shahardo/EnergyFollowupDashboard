@@ -33,9 +33,9 @@ describe('fuel', () => {
 
   it('ratios follow the yearly mix, 0 without supply', () => {
     const r = fuelRatios([pt(2030, 'gas', 10), pt(2030, 'solar', 10)], [2030, 2031], factorsOf([]));
-    expect(r[0].primaryPerJ).toBeCloseTo(30 / 20);
-    expect(r[0].gasVolumePerJ * J_PER_M3_GAS).toBeCloseTo(20 / 20);
-    expect((r[0].co2PerJ * TWh(1)) / KG_PER_MT).toBeCloseTo((4.9 + 0.48) / 20);
+    expect(r[0]!.primaryPerJ).toBeCloseTo(30 / 20);
+    expect(r[0]!.gasVolumePerJ * J_PER_M3_GAS).toBeCloseTo(20 / 20);
+    expect((r[0]!.co2PerJ * TWh(1)) / KG_PER_MT).toBeCloseTo((4.9 + 0.48) / 20);
     expect(r[1]).toEqual({ year: 2031, primaryPerJ: 0, gasVolumePerJ: 0, co2PerJ: 0 });
   });
 });

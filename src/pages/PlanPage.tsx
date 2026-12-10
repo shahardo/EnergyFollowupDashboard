@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { cumulativeGasBcm, gasFleet, peakGasFleet } from '../model/kpis';
+import { cumulativeGasBcm, gasFleet, kpiYears, peakGasFleet } from '../model/kpis';
 import { computeLandUse, landTotalAt } from '../model/landUse';
 import { GAS_DIRECT_KEY } from '../model/scenarioPlan';
 import { toGW, toKm2, toPct, toTWh } from '../model/units';
@@ -26,9 +26,8 @@ export function PlanPage() {
   const targetYear = useUiStore((s) => s.targetYear);
   const { gap, measured } = useSeries();
   const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
-  // כל כרטיס מציג את שנת היעד ואת שנת האופק (ברירת מחדל: 2035 ו-2050).
-  const kpiYears = [...new Set([targetYear, horizonYear])].sort((a, b) => a - b);
-  const rows = kpiYears
+  // Each card shows the target year and the horizon year (default: 2035 and 2050).
+  const rows = kpiYears(targetYear, horizonYear)
     .map((year) => ({ g: gap.find((x) => x.year === year), m: measured.find((x) => x.year === year) }))
     .filter((r): r is { g: (typeof gap)[number]; m: (typeof measured)[number] | undefined } => !!r.g);
   const s = he.supply;
@@ -66,20 +65,20 @@ export function PlanPage() {
           label={he.plan.netDemand}
           values={rows.map(({ g, m }) => ({
             year: g.year,
-            value: `${fmt(toTWh(g.demandEnergy), 0)} TWh`,
+            value: `${fmt(toTWh(g.demandEnergy), 0)} ${t.units.twh}`,
             hint:
               m && toTWh(m.grossEnergy - m.netEnergy) > 0.05 ? he.plan.grossHint(fmt(toTWh(m.grossEnergy), 0)) : undefined,
           }))}
         />
         <KpiCard
           label={he.demand.peak}
-          values={rows.map(({ g }) => ({ year: g.year, value: `${fmt(toGW(g.peakDemand))} GW` }))}
+          values={rows.map(({ g }) => ({ year: g.year, value: `${fmt(toGW(g.peakDemand))} ${t.units.gw}` }))}
         />
         <KpiCard
           label={t.gasCapacity}
           values={rows.map(({ g }, i) => ({
             year: g.year,
-            value: `${fmt(toGW(gas.at(g.year)))} GW`,
+            value: `${fmt(toGW(gas.at(g.year)))} ${t.units.gw}`,
             hint:
               i === rows.length - 1 && gas.peak
                 ? t.gasCapacityPeak(fmt(toGW(gas.peak.power)), gas.peak.year)
@@ -90,8 +89,8 @@ export function PlanPage() {
           label={t.gasCumulative}
           values={rows.map(({ g }, i) => ({
             year: g.year,
-            value: `${fmt(gas.bcm(g.year), 0)} BCM`,
-            hint: i === 0 ? t.gasCumulativeFrom(years[0]) : undefined,
+            value: `${fmt(gas.bcm(g.year), 0)} ${t.units.bcm}`,
+            hint: i === 0 ? t.gasCumulativeFrom(years[0]!) : undefined,
           }))}
         />
         <KpiCard
@@ -100,7 +99,7 @@ export function PlanPage() {
             const { total, pv } = land(g.year);
             return {
               year: g.year,
-              value: `${fmt(toKm2(total), 0)} km²`,
+              value: `${fmt(toKm2(total), 0)} ${t.units.km2}`,
               hint: total > 0 ? t.landUseHint(fmtPct((pv / total) * 100)) : undefined,
             };
           })}

@@ -1,9 +1,9 @@
 import { Badge, Button, Group, Modal, Paper, Table, Text, Title } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { notifyError } from '../../utils/notify';
 import { he } from '../../i18n/he';
 import { downloadImage, downloadText } from '../../io/download';
-import { parseCsv } from '../../io/csvExport';
+import { parseCsv, unprotectCell } from '../../io/csvExport';
 import { safeFileStem } from '../../io/scenarioFiles';
 import classes from './ChartCard.module.css';
 
@@ -67,7 +67,7 @@ export function ChartCard({
   // Runs an export and shows an error, even one thrown before the promise (e.g. while building the CSV).
   const run = (task: () => Promise<unknown> | undefined) => {
     const fail = (e: unknown) =>
-      notifications.show({ color: 'red', title: t.error, message: e instanceof Error ? e.message : String(e) });
+      notifyError(e, { title: t.error });
     try {
       task()?.catch(fail);
     } catch (e) {
@@ -96,7 +96,7 @@ export function ChartCard({
             variant="default"
             onClick={() =>
               run(() => {
-                setTableRows(parseCsv(csv()));
+                setTableRows(parseCsv(csv()).map((row) => row.map(unprotectCell)));
                 return undefined;
               })
             }
@@ -137,7 +137,7 @@ export function ChartCard({
             {tableRows && tableRows.length > 0 && (
               <Table.Thead>
                 <Table.Tr>
-                  {tableRows[0].map((c, i) => (
+                  {tableRows[0]!.map((c, i) => (
                     <Table.Th key={i} style={i === 0 ? { ...STICKY_COL_STYLE, zIndex: 3 } : undefined}>
                       {c}
                     </Table.Th>

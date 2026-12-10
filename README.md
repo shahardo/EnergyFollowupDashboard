@@ -38,9 +38,12 @@ npm run dev      # http://localhost:5173
 npm install   # אם עדיין לא הותקנו תלויות ה-Node (יוצר את node_modules)
 cd backend
 python3.12 -m venv .venv            # ב-Windows: py -3.12 -m venv .venv
-.venv/bin/pip install -e ".[dev]"   # ב-Windows: .venv\Scripts\pip install -e ".[dev]"
+.venv/bin/pip install -c constraints.txt -e ".[dev]"   # ב-Windows: .venv\Scripts\pip install -c constraints.txt -e ".[dev]"
 cd ..
 ```
+
+`backend/constraints.txt` נועל כל חבילת Python לגרסה מדויקת (התמונה ו-CI מתקינים איתו). כדי לעדכן אותו, אחרי שינוי
+`backend/pyproject.toml` או כדי לקבל גרסאות חדשות: `cd backend && uv pip compile pyproject.toml --extra dev --python-version 3.12 -o constraints.txt --no-header`, ואז `npm run test:py`.
 
 <div dir="rtl">
 

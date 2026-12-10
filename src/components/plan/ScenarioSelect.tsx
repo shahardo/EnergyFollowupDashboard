@@ -8,11 +8,11 @@ interface Props<P extends string> {
   id: string;
   ariaLabel: string;
   value: P;
-  /** התרחישים, בסדר התפריט. */
+  /** The scenarios, in menu order. */
   presets: readonly P[];
-  /** שם ותיאור לכל תרחיש. */
+  /** A name and description for each scenario. */
   labels: Record<P, { label: string; desc: string }>;
-  /** צבע הנורית של כל תרחיש. */
+  /** The LED colour of each scenario. */
   colors: Record<string, string>;
   onChange: (p: P) => void;
 }
@@ -24,8 +24,8 @@ const SELECT_CHROME = 40;
 const DROPDOWN_WIDTH = 260;
 
 /**
- * בורר התרחיש המוכן בשורת הכותרת של כרטיס הגרף: במקום החץ, נורית בצבע התרחיש;
- * בכל שורה ברשימה השם, התיאור והנורית.
+ * The ready-made scenario selector in the chart card's title row: instead of the arrow, an LED in the scenario's colour;
+ * each row in the list has the name, the description and the LED.
  */
 export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets, labels, colors, onChange }: Props<P>) {
   // As narrow as its longest name needs, so the chart card's buttons stay on the title row.
@@ -42,7 +42,7 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
       aria-label={ariaLabel}
       allowDeselect={false}
       checkIconPosition="right"
-      rightSection={<ScenarioSwatch color={colors[value]} />}
+      rightSection={<ScenarioSwatch color={colors[value]!} />}
       rightSectionWidth={26}
       rightSectionPointerEvents="none"
       value={value}
@@ -57,7 +57,7 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
             </Text>
           </div>
           <span style={{ marginTop: 6 }}>
-            <ScenarioSwatch color={colors[option.value]} />
+            <ScenarioSwatch color={colors[option.value]!} />
           </span>
         </Group>
       )}

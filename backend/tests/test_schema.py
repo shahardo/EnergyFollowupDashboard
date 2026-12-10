@@ -57,7 +57,7 @@ def norm(node: dict, defs: dict):
     if "enum" in out:
         out["enum"] = sorted(out["enum"])
         out["type"] = "string"
-    # Zod מתאר תאריך ISO כ-pattern משלו; כאן רק בודקים שגם Pydantic בודק תבנית.
+    # Zod describes an ISO date as its own pattern; here we only check that Pydantic also checks a pattern.
     if "pattern" in out:
         out["pattern"] = "date"
     return out
@@ -78,3 +78,32 @@ def test_presets_validate():
         schema.DemandScenario.model_validate(demand_preset(d))
         for p in SUPPLY_PRESETS:
             schema.SupplyScenario.model_validate(supply_preset(d, p))
+
+
+def _project(**patch):
+    return {
+        "id": "p",
+        "name": "p",
+        "channel": "solar",
+        "owner": "x",
+        "plannedStart": "2026-01-01",
+        "plannedEnd": "2028-01-01",
+        "progress": 0.5,
+        "milestones": [],
+        **patch,
+    }
+
+
+@pytest.mark.parametrize("bad", ["2025-13-45", "2027-02-29", "2025-00-10", "2025-1-1"])
+def test_a_date_that_does_not_exist_is_refused_like_the_zod_schema(bad):
+    from pydantic import ValidationError
+
+    schema.Project(**_project())  # the good one passes
+    with pytest.raises(ValidationError):
+        schema.Project(**_project(plannedStart=bad))
+    with pytest.raises(ValidationError):
+        schema.ProjectsData(id="a", name="a", asOf=bad, projects=[])
+
+
+def test_a_leap_day_is_a_real_date():
+    schema.Project(**_project(plannedEnd="2028-02-29"))

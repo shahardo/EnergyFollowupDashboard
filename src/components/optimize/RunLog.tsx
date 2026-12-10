@@ -1,29 +1,22 @@
-import { Code, Text } from '@mantine/core';
+import { Button, Code, Group, Text } from '@mantine/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, type RunStatus } from '../../api/client';
+import { api, isAbortError, LOG_CHUNK_NEARLY_FULL_CHARS, type RunStatus } from '../../api/client';
+import { describeError } from '../../api/errorText';
 import { he } from '../../i18n/he';
+import { isActiveStatus } from '../../pages/optimize/runText';
+import { retryDelay, shouldGiveUp } from '../../pages/optimize/backoff';
+import { appendLog, logText } from '../../pages/optimize/logLines';
 import { Disclosure } from '../controls/Disclosure';
 
-/** כל כמה זמן נקרא הפלט של הרצה פעילה (מילישניות). */
+/** How often the output of an active run is read (ms). */
 const LOG_POLL_MS = 1000;
-/** מרחק מהתחתית (פיקסלים) שבו הפלט עוד "נצמד" לסוף וגולל עם השורות החדשות. */
+/** Distance from the bottom (px) within which the output stays "stuck" to the end and follows new lines. */
 const STICK_PX = 24;
 
-/** הפלט לתצוגה: מכל שורה רק מה שאחרי ה-\r האחרון (פס התקדמות שנכתב מחדש באותה שורה). */
-export function displayLog(raw: string): string {
-  return raw
-    .split('\n')
-    .map((line) => {
-      const parts = line.split('\r').filter((p) => p !== '');
-      return parts.length ? parts[parts.length - 1] : '';
-    })
-    .join('\n');
-}
-
 /**
- * פלט הפותר של הרצה, בזמן אמת: בזמן שההרצה פעילה נקרא כל שנייה רק מה שנוסף (offset), ואחרי שהסתיימה פעם
- * אחת עד הסוף. מתקפל בידית עם משולש; הפתיחה והסגירה בידי הדף (נפתח כשהרצה מתחילה, נסגר כשהיא מסתיימת בהצלחה).
- * גולל לסוף כל עוד המשתמש לא גלל למעלה.
+ * The solver output of a run, live: while the run is active only what was added (offset) is read every second, and after it ended it is read once
+ * to the end. Collapses with a triangle handle; opening and closing are up to the page (opens when a run starts, closes when it ends successfully).
+ * Scrolls to the end as long as the user has not scrolled up.
  */
 export function RunLog({
   runId,
@@ -36,8 +29,11 @@ export function RunLog({
   opened: boolean;
   onToggle: () => void;
 }) {
-  const active = status === 'queued' || status === 'running';
-  const [log, setLog] = useState({ id: runId, text: '' });
+  const active = isActiveStatus(status);
+  const [log, setLog] = useState<{ id: string; lines: string[] }>({ id: runId, lines: [] });
+  /** Why reading stopped (after repeated failures), or null; `attempt` restarts the reading (the reconnect button). */
+  const [stalled, setStalled] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const offset = useRef(0);
   const box = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
@@ -46,36 +42,45 @@ export function RunLog({
   useEffect(() => {
     offset.current = 0;
     stick.current = true;
-    setLog({ id: runId, text: '' });
+    setLog({ id: runId, lines: [] });
+    setStalled(null);
   }, [runId]);
 
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
     const read = async () => {
       try {
-        // קוראים עד שאין עוד (לוג ארוך מגיע בכמה חלקים)
+        // Read until there is nothing more (a long log comes in several chunks).
         for (;;) {
           const r = await api.getLog(runId, offset.current);
           if (!live) return;
-          if (r.text) setLog((prev) => (prev.id === runId ? { id: runId, text: prev.text + r.text } : prev));
+          if (r.text) setLog((prev) => (prev.id === runId ? { id: runId, lines: appendLog(prev.lines, r.text) } : prev));
           const more = r.offset > offset.current && r.text.length > 0;
           offset.current = r.offset;
-          if (!more || r.text.length < 200_000) break;
+          if (!more || r.text.length < LOG_CHUNK_NEARLY_FULL_CHARS) break;
         }
-      } catch {
-        /* ננסה שוב בפעם הבאה */
+        failures = 0;
+        setStalled(null);
+      } catch (e) {
+        if (!live || isAbortError(e)) return;
+        failures += 1;
+        if (shouldGiveUp(failures)) {
+          setStalled(describeError(e));
+          return; // the reconnect button starts it again
+        }
       }
-      if (live && active) timer = setTimeout(read, LOG_POLL_MS);
+      if (live && (active || failures > 0)) timer = setTimeout(read, retryDelay(failures, LOG_POLL_MS));
     };
     read();
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [runId, active]);
+  }, [runId, active, attempt]);
 
-  const text = useMemo(() => (log.id === runId ? displayLog(log.text) : ''), [log, runId]);
+  const text = useMemo(() => (log.id === runId ? logText(log.lines) : ''), [log, runId]);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -84,6 +89,16 @@ export function RunLog({
 
   return (
     <Disclosure label={he.optimize.log} opened={opened} onToggle={onToggle}>
+      {stalled !== null && (
+        <Group gap="xs" mt={4}>
+          <Text size="xs" c="red">
+            {he.optimize.logStalled(stalled)}
+          </Text>
+          <Button size="compact-xs" variant="light" onClick={() => setAttempt((n) => n + 1)}>
+            {he.optimize.reconnect}
+          </Button>
+        </Group>
+      )}
       {text ? (
         <Code
           block

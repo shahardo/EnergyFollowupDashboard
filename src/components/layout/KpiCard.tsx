@@ -1,6 +1,6 @@
 import { Group, Paper, Text } from '@mantine/core';
 
-/** ערך של שנה אחת בכרטיס. */
+/** The value of one year in the card. */
 interface KpiValue {
   year: number;
   value: string;
@@ -10,11 +10,11 @@ interface KpiValue {
 
 interface Props {
   label: string;
-  /** ערך לכל שנה (למשל שנת היעד ושנת האופק), זה לצד זה. */
+  /** A value for each year (for example the target year and the horizon year), side by side. */
   values: KpiValue[];
 }
 
-/** כרטיס מדד בראש דף התכנון: תווית, וערך (עם צבע ורמז) לכל שנה. */
+/** A metric card at the top of the plan page: a label, and a value (with a colour and a hint) for each year. */
 export function KpiCard({ label, values }: Props) {
   return (
     <Paper withBorder p="sm" radius="md">

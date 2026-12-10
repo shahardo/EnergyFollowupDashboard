@@ -2,7 +2,7 @@ import { fileSave } from 'browser-fs-access';
 import { useExportDialog } from './exportDialog';
 import { isAbort, isEmbedded } from './scenarioFiles';
 
-/** מוריד טקסט כקובץ. בתוך iframe מציג אותו להעתקה. מחזיר false אם המשתמש ביטל. */
+/** Downloads text as a file. Inside an iframe it shows it for copying. Returns false if the user cancelled. */
 export async function downloadText(fileName: string, text: string, mimeType: string): Promise<boolean> {
   if (isEmbedded) {
     useExportDialog.getState().showText(fileName, text.replace(/^\uFEFF/, ''));
@@ -11,7 +11,7 @@ export async function downloadText(fileName: string, text: string, mimeType: str
   return save(new Blob([text], { type: mimeType }), fileName);
 }
 
-/** מוריד תמונה (data URL) כקובץ. בתוך iframe מציג אותה לשמירה ידנית. */
+/** Downloads an image (data URL) as a file. Inside an iframe it shows it for manual saving. */
 export async function downloadImage(fileName: string, dataUrl: string): Promise<boolean> {
   if (isEmbedded) {
     useExportDialog.getState().showImage(fileName, dataUrl);
@@ -23,7 +23,7 @@ export async function downloadImage(fileName: string, dataUrl: string): Promise<
 /** Saves a blob through the file picker (or a plain download). Returns false when the user cancelled. */
 export const downloadBlob = (blob: Blob, fileName: string): Promise<boolean> => save(blob, fileName);
 
-/** שומר blob דרך בוחר הקבצים (או הורדה רגילה). מחזיר false אם המשתמש ביטל. */
+/** Saves a blob through the file picker (or a plain download). Returns false if the user cancelled. */
 async function save(blob: Blob, fileName: string): Promise<boolean> {
   const dot = fileName.lastIndexOf('.');
   try {

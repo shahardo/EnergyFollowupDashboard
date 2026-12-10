@@ -1,7 +1,8 @@
 import { catalog, categoryOf, sourceCategories } from '../../data/catalog';
 import { he } from '../../i18n/he';
-import { groupBy, type GroupLeaf, type SeriesGroup } from '../../model/groups';
-import { carrierColors, categoryColors, colorFor, sourceColors } from '../charts/palette';
+import { flattenGroups, groupBy, type GroupBand, type GroupLeaf, type SeriesGroup } from '../../model/groups';
+import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
+import { carrierColors, categoryColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
 
 /** The number of catalogue sources in each category. */
 const categorySize = new Map(sourceCategories.map((c) => [c.key, c.sources.length]));
@@ -10,8 +11,8 @@ const categorySize = new Map(sourceCategories.map((c) => [c.key, c.sources.lengt
 function categoryMeta(id: string, items: GroupLeaf[]) {
   const single = (categorySize.get(id) ?? 1) === 1 || items.length === 1;
   return {
-    name: single && items.length === 1 ? items[0].name : (he.groups.categories[id] ?? items[0].name),
-    color: single && items.length === 1 ? (items[0].color ?? colorFor(sourceColors, items[0].key, 0)) : (categoryColors[id] ?? colorFor(sourceColors, items[0].key, 0)),
+    name: single && items.length === 1 ? items[0]!.name : (he.groups.categories[id] ?? items[0]!.name),
+    color: single && items.length === 1 ? (items[0]!.color ?? colorFor(sourceColors, items[0]!.key, 0)) : (categoryColors[id] ?? colorFor(sourceColors, items[0]!.key, 0)),
   };
 }
 
@@ -31,7 +32,7 @@ export function sourceCategoryGroups(bands: GroupLeaf[]): SeriesGroup[] {
 }
 
 /** Per-year totals of the bands in each category, as items (the electricity group's items in the carriers view). */
-export function categoryTotals(bands: GroupLeaf[]): GroupLeaf[] {
+function categoryTotals(bands: GroupLeaf[]): GroupLeaf[] {
   return sourceCategoryGroups(bands).map((g) => ({
     key: g.key,
     name: g.name,
@@ -50,10 +51,34 @@ export function supplyCarrierGroups(electric: GroupLeaf[], fuels: GroupLeaf[], g
   const c = he.groups.supplyCarriers;
   const strip = (xs: GroupLeaf[]) => xs.map(({ key, name, values }) => ({ key, name, values }));
   return [
-    { key: 'scarrier:electricity', name: c.electricity, color: carrierColors.electricity, children: categoryTotals(electric) },
-    { key: 'scarrier:fuels', name: c.fuels, color: carrierColors.fuels, children: strip(fuels) },
-    { key: 'scarrier:gas', name: c.gas, color: carrierColors.gas, children: strip(gas) },
+    { key: 'scarrier:electricity', name: c.electricity, color: carrierColors.electricity!, children: categoryTotals(electric) },
+    { key: 'scarrier:fuels', name: c.fuels, color: carrierColors.fuels!, children: strip(fuels) },
+    { key: 'scarrier:gas', name: c.gas, color: carrierColors.gas!, children: strip(gas) },
   ];
+}
+
+/**
+ * The supply chart's stack, shared by the free and the demand-limited charts: the electricity bands plus the fuel bands and
+ * the direct-gas band. In the carriers view they form the three carrier groups, in the sources view the supply categories,
+ * then one group for the fuels and one for the direct gas (named `gasName`); an expanded group opens into its items.
+ */
+export function supplyStack(
+  view: 'sources' | 'carriers',
+  electric: GroupLeaf[],
+  fuels: GroupLeaf[],
+  gas: GroupLeaf[],
+  gasName: string,
+  expanded: ReadonlySet<string>,
+): GroupBand[] {
+  const groups =
+    view === 'carriers'
+      ? supplyCarrierGroups(electric, fuels, gas)
+      : [
+          ...sourceCategoryGroups(electric),
+          { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels!, children: fuels },
+          { key: `src:${GAS_DIRECT_KEY}`, name: gasName, color: sourceColors.gasDirect!, children: gas },
+        ];
+  return flattenGroups(groups, expanded, shadesOf);
 }
 
 /**

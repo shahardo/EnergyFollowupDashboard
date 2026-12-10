@@ -19,8 +19,10 @@ from energy_model.demand import (
 from energy_model.jsjson import js_number, stringify
 from energy_model.plan import (
     fill_gas,
+    fill_missing_rules,
+    fuel_rules_of,
     fuel_shares,
-    plan_params_from_rules,
+    plan_supply,
     refill_gas,
     rule_capacity,
     rules_from_plan_params,
@@ -161,10 +163,53 @@ def test_common_rule_matches_the_old_formulas(policy):
             old = 0 if y < q["start"] else q["share"] * linear_share(y, q["start"], 2050)
             assert rule_capacity(rules[rule_key], y) == pytest.approx(old, abs=1e-12)
     s = with_plan_params(supply_preset("medium", "declared"), p)
-    assert plan_params_from_rules(s["sources"]) == p
-    s = fuel_shares(2050, p, 2050)
-    assert s["importClean"] == pytest.approx(p["cleanFuels"]["share"])
-    assert math.isclose(sum(s.values()), 1)
+    shares = fuel_shares(2050, fuel_rules_of(s["sources"]))
+    assert shares["importClean"] == pytest.approx(p["cleanFuels"]["share"])
+    assert shares["hydrogenImport"] == pytest.approx(p["hydrogen"]["share"])
+    assert math.isclose(sum(shares.values()), 1)
+
+
+def test_fuel_shares_from_rules():
+    sources = supply_preset("medium", "declared")["sources"]
+    rules = fuel_rules_of(sources)
+    assert fuel_shares(2029, rules) == {"importClean": 0, "hydrogenImport": 0, "importFossil": 1}
+    assert fuel_shares(2039, rules)["hydrogenImport"] == 0
+    # a detached (points mode) fuel rule still stands for its band
+    detached = {k: {**r, "mode": "points"} for k, r in rules.items()}
+    assert fuel_shares(2050, detached) == fuel_shares(2050, rules)
+    # clean + hydrogen above 1 scale down together; a source without a rule has no share
+    big = {k: {**r, "total": 0.8, "rate": 1, "start": 2025} for k, r in rules.items()}
+    s = fuel_shares(2050, big)
+    assert s["importClean"] + s["hydrogenImport"] == pytest.approx(1) and s["importFossil"] == 0
+    assert fuel_shares(2050, {}) == {"importClean": 0, "hydrogenImport": 0, "importFossil": 1}
+    assert fuel_rules_of([s for s in sources if s["key"] != "importClean"]).get("importClean") is None
+
+
+def test_a_fuel_source_without_a_rule_is_all_fossil_in_the_plan():
+    scenario = supply_preset("medium", "declared")
+    bare = {**scenario, "sources": [{k: v for k, v in s.items() if k != "rule"} for s in scenario["sources"]]}
+    plan = plan_supply(
+        bare, [2050], [{"year": 2050, "energy": 0.0, "peak": 0.0}], [{"year": 2050, "fuels": 5.0, "gas": 1.0}]
+    )
+    by = {p["source"]: p["energy"] for p in plan["fuels"]}
+    assert by["importFossil"] == 5.0 and by["importClean"] == 0 and by["hydrogenImport"] == 0
+
+
+def test_fill_missing_rules_gives_a_scenario_the_presets_rules_explicitly():
+    declared = supply_preset("medium", "declared")
+    partial = {
+        **declared,
+        "sources": [
+            {k: v for k, v in s.items() if k != "rule"} if s["key"] in ("importClean", "fusion") else s
+            for s in declared["sources"]
+        ],
+    }
+    filled = fill_missing_rules(partial)
+    rule = lambda sc, k: next(s for s in sc["sources"] if s["key"] == k).get("rule")  # noqa: E731
+    assert rule(filled, "importClean") == rule(declared, "importClean")
+    assert rule(filled, "fusion") == rule(declared, "fusion")
+    # a scenario that has all its rules comes back as it is
+    assert fill_missing_rules(declared) is declared
 
 
 def test_rule_semantics():
@@ -209,6 +254,52 @@ def test_gas_filler_with_a_build_rate():
         refill_gas(_gas_only(GW(1)), _need([10, 10, 14, 14]), 2026)
         == fill_gas(_gas_only(GW(1)), _need([10, 10, 14, 14]), 2026)[0]
     )
+
+
+def _gas_with(rate=None, **over) -> dict:
+    s = _gas_only(rate)
+    s["sources"][0] = {**s["sources"][0], "capacityFactor": 0.55, "capacityCredit": 0.9, **over}
+    return s
+
+
+def _demand_of(rows: list[dict]) -> list[dict]:
+    return [
+        {"year": 2025 + i, "energy": GW(r.get("gw", 0)) * 0.55 * SECONDS_PER_YEAR, "peak": GW(r.get("peak", 0))}
+        for i, r in enumerate(rows)
+    ]
+
+
+def _short(short: list[dict]) -> list[tuple[int, float]]:
+    return [(x["year"], round(x["power"] / 1e9, 6)) for x in short]
+
+
+def test_gas_filler_with_zero_credit_or_capacity_factor():
+    # credit 0 with a peak gap: the energy is covered, the peak is a shortfall (not millions of GW)
+    s, short = fill_gas(_gas_with(capacityCredit=0), _demand_of([{"gw": 3, "peak": 5}]), 2026)
+    assert _curve(s) == [3] and _short(short) == [(2025, 5)]
+    # capacity factor 0 with an energy gap: the peak is covered (2 GW at credit 0.9), the energy is a shortfall
+    s, short = fill_gas(_gas_with(capacityFactor=0), _demand_of([{"gw": 4, "peak": 2}]), 2026)
+    assert _curve(s) == [2.23] and _short(short) == [(2025, 2.2)]
+    # both zero: the gas stays at 0 and every year with a need is a shortfall
+    s, short = fill_gas(
+        _gas_with(capacityFactor=0, capacityCredit=0), _demand_of([{"gw": 2, "peak": 1}, {}, {"gw": 3}]), 2026
+    )
+    assert _curve(s) == [0, 0, 0] and [y for y, _ in _short(short)] == [2025, 2027]
+    # credit 0 but no peak gap: no shortfall
+    s, short = fill_gas(_gas_with(capacityCredit=0), _demand_of([{"gw": 6}, {"gw": 7}]), 2026)
+    assert _curve(s) == [6, 7] and short == []
+    # with a build rate a year short for both reasons is listed once, with the larger gap
+    _, short = fill_gas(
+        _gas_with(GW(1), capacityCredit=0),
+        _demand_of([{"gw": 10}, {"gw": 10}, {"gw": 14, "peak": 0.5}, {"gw": 14}]),
+        2026,
+    )
+    years = [y for y, _ in _short(short)]
+    assert years == sorted(set(years)) and 2027 in years
+    assert dict(_short(short))[2027] == 3
+    # normal values: as before
+    s, short = fill_gas(_gas_with(), _demand_of([{"gw": 10}, {"gw": 14}, {"gw": 20}]), 2026)
+    assert _curve(s) == [10, 14, 20] and short == []
 
 
 @pytest.mark.parametrize(

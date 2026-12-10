@@ -38,7 +38,7 @@ export function unitInfo(units: Units, eu: EnergyUnit = 'mtoe'): { unit: string;
 export const energyDisplayFactor = (units: Units, eu: EnergyUnit = 'mtoe'): number =>
   units === 'twh' ? toTWh(1) : energyFactor(eu);
 
-/** מקדם ההמרה מ-J חשמל ליחידת התצוגה (TWh / שעט"ן / BCM / Mt CO₂eq) לפי תמהיל השנה. */
+/** The conversion factor from J of electricity to the display unit (TWh / toe / BCM / Mt CO₂eq) by the year's mix. */
 export function ratioOf(units: Units, r: FuelRatio | undefined, eu: EnergyUnit = 'mtoe'): number {
   // Total energy: final energy in both charts, so the supply chart's demand line equals the demand chart's net line.
   if (units === 'toe') return energyFactor(eu);
@@ -48,8 +48,8 @@ export function ratioOf(units: Units, r: FuelRatio | undefined, eu: EnergyUnit =
 }
 
 /**
- * מקדם ההמרה של כל שנה (ratioOf) לפי תמהיל ההיצע: ממיר ערכי ביקוש (J) ליחידת התצוגה.
- * מחזיר פונקציה יציבה כל עוד ההיצע, המקדמים והיחידות לא משתנים.
+ * The conversion factor of each year (ratioOf) by the supply mix: converts demand values (J) to the display unit.
+ * Returns a function that is stable as long as the supply, the factors and the units do not change.
  */
 export function useUnitFactor(
   units: Units,
@@ -67,7 +67,7 @@ export function useUnitFactor(
 /** The unit note in the chart footer ('' when none is needed). In the power modes only the supply chart explains. */
 export function modeNote(units: Units, side: 'demand' | 'supply'): string {
   const s = he.supply;
-  // גרף הביקוש תמיד באנרגיה סופית (גם במצבי BCM ו-tCO₂eq הוא מוצג בשעט"ן).
+  // The demand chart is always in final energy (also in BCM and tCO₂eq modes it is shown in toe).
   if (side === 'demand') return units === 'twh' || isPowerUnits(units) ? '' : s.toeDemandNote;
   const notes: Record<Units, string> = {
     twh: '',

@@ -6,43 +6,75 @@ dict-ים בצורת ה-JSON (model_dump(exclude_none=True)). tests/test_schema.
 
 from __future__ import annotations
 
+from datetime import date as _date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 SCHEMA_VERSION = "energy-dashboard/v2"
 
 Year = Annotated[int, Field(ge=2000, le=2100)]
+#: A rule's start year: 0 is allowed (a `residual` rule has no start year of its own).
+RuleYear = Annotated[int, Field(ge=0, le=2100)]
 NonNeg = Annotated[float, Field(ge=0)]
 Unit = Annotated[float, Field(ge=0, le=1)]
 AxisScore = Annotated[float, Field(ge=0, le=10)]
 DemandPreset = Literal["low", "medium", "high"]
 SupplyPreset = Literal["reference", "declared", "tested"]
-IsoDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+def _real_date(value: str) -> str:
+    """A `YYYY-MM-DD` that is a day that exists (``2025-13-45`` and ``2025-02-30`` are not)."""
+    try:
+        _date.fromisoformat(value)
+    except ValueError as e:
+        raise ValueError("not a real calendar date") from e
+    return value
+
+
+IsoDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$"), AfterValidator(_real_date)]
 
 
 class Model(BaseModel):
-    """בסיס: שדות לא מוכרים נדחים (כמו strict ב-Zod? לא: Zod מתעלם מהם, ולכן גם כאן מתעלמים)."""
+    """Base of the file models: unknown fields are ignored, like Zod's default `z.object` (a saved file may carry
+    fields from a newer version; they are dropped on load). NaN / Infinity are refused in every float. The request
+    bodies of the API (`Pair`, `RunRequest`, ...) are `Strict` instead: an unknown field there is a mistake."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
 
 
-# ---------- ביקוש ----------
+class Strict(BaseModel):
+    """Base of the API's request bodies: an unknown field is a 422, and NaN / Infinity are refused."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+#: A yearly growth rate as a fraction: more than -100% and at most +100% per year (a larger one overflows `(1+g)^t`).
+GrowthRate = Annotated[float, Field(gt=-1, le=1)]
+
+
+# ---------- demand ----------
 class NonElectric(Model):
     fuels: NonNeg
     gas: NonNeg
-    growthRate: float
+    growthRate: GrowthRate
     electrifyOffset: NonNeg | None = None
 
 
 class DemandSeriesPoint(Model):
-    year: int
+    year: Year
     electricity: NonNeg
     fuels: NonNeg
     gas: NonNeg
 
 
-DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1)]
+def _sorted_by_year(points: list[DemandSeriesPoint]) -> list[DemandSeriesPoint]:
+    if any(b.year < a.year for a, b in zip(points, points[1:])):
+        raise ValueError("series must be sorted by year")
+    return points
+
+
+DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1, max_length=200), AfterValidator(_sorted_by_year)]
 
 
 class SubSector(Model):
@@ -50,7 +82,7 @@ class SubSector(Model):
     label: str
     elecShare: Unit
     fuelShare: Unit
-    growthRate: float | None = None
+    growthRate: GrowthRate | None = None
     series: DemandSeries | None = None
 
 
@@ -72,13 +104,13 @@ class SectorDemand(Model):
     key: Annotated[str, Field(min_length=1)]
     label: str
     baseEnergy: NonNeg
-    growthRate: float
+    growthRate: GrowthRate
     curve: Literal["linear", "exp", "s"]
-    sMidYear: int | None = None
+    sMidYear: Year | None = None
     efficiencyRate: Unit
     loadFactor: Annotated[float, Field(gt=0, le=1)]
     nonElectric: NonElectric | None = None
-    subSectors: list[SubSector] | None = None
+    subSectors: Annotated[list[SubSector], Field(max_length=100)] | None = None
     series: DemandSeries | None = None
     endUse: EndUse | None = None
 
@@ -92,9 +124,9 @@ class DemandScenario(Model):
     id: str
     name: str
     preset: DemandPreset | None = None
-    baseYear: int
-    horizonYear: int
-    sectors: list[SectorDemand]
+    baseYear: Year
+    horizonYear: Year
+    sectors: Annotated[list[SectorDemand], Field(max_length=100)]
     measures: Measures | None = None
 
     @model_validator(mode="after")
@@ -104,7 +136,7 @@ class DemandScenario(Model):
         return self
 
 
-# ---------- היצע ----------
+# ---------- supply ----------
 class Slope(Model):
     start: Year
     slope: NonNeg
@@ -158,7 +190,7 @@ class SourceRule(Model):
     over `rampYears`, plus `initial` once, capped by `total`. W and W/yr (fractions for the fuel bands)."""
 
     mode: Literal["rule", "points", "residual"]
-    start: int
+    start: RuleYear
     initial: NonNeg
     rate: NonNeg
     rampYears: NonNeg
@@ -166,7 +198,7 @@ class SourceRule(Model):
 
 
 class CapacityPoint(Model):
-    year: int
+    year: Year
     power: NonNeg
 
 
@@ -175,10 +207,10 @@ class SupplySource(Model):
     label: str
     enabled: bool
     renewable: bool
-    capacity: Annotated[list[CapacityPoint], Field(min_length=1)]
+    capacity: Annotated[list[CapacityPoint], Field(min_length=1, max_length=200)]
     capacityFactor: Unit
     capacityCredit: Unit
-    retireYear: int | None = None
+    retireYear: Year | None = None
     maxPower: NonNeg | None = None
     capitalCost: NonNeg | None = None
     fixedCost: NonNeg | None = None
@@ -187,8 +219,8 @@ class SupplySource(Model):
     efficiency: Annotated[float, Field(gt=0)] | None = None
     inputFuel: str | None = None
     emissionFactor: float | None = None
-    earliestYear: int | None = None
-    realisticYear: int | None = None
+    earliestYear: Year | None = None
+    realisticYear: Year | None = None
     profile: str | None = None
     maxBuildRate: NonNeg | None = None
     landUse: NonNeg | None = None
@@ -202,8 +234,8 @@ class SupplyScenario(Model):
     preset: SupplyPreset | None = None
     demandPreset: DemandPreset | None = None
     demandScenarioRef: str | None = None
-    sources: list[SupplySource]
-    fillPriority: list[str]
+    sources: Annotated[list[SupplySource], Field(max_length=100)]
+    fillPriority: Annotated[list[str], Field(max_length=100)]
     planParams: ScenarioPlanParams | None = None
 
 
@@ -239,7 +271,7 @@ class SystemOverrides(Model):
     fuelPricesEnd: dict[str, FiniteNonNeg] | None = None
 
 
-# ---------- מעקב ----------
+# ---------- tracking ----------
 class Milestone(Model):
     name: str
     date: IsoDate
@@ -256,7 +288,7 @@ class Project(Model):
     plannedEnd: IsoDate
     progress: Unit
     status: Literal["on-track", "at-risk", "delayed"] | None = None
-    milestones: list[Milestone]
+    milestones: Annotated[list[Milestone], Field(max_length=50)]
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -270,7 +302,7 @@ class ProjectsData(Model):
     id: str
     name: str
     asOf: IsoDate
-    projects: list[Project]
+    projects: Annotated[list[Project], Field(max_length=500)]
 
 
 class TrilemmaScore(Model):
@@ -280,7 +312,7 @@ class TrilemmaScore(Model):
     feasibility: Unit
 
 
-# ---------- קבצים שמורים ----------
+# ---------- saved files ----------
 class DemandFile(Model):
     schema_: Literal["energy-dashboard/v2"] = Field(alias="schema")
     kind: Literal["demand"]

@@ -3,18 +3,18 @@ import { he } from '../../i18n/he';
 import type { RowIcon } from './RowLabel';
 
 /** The carbon price of a run in a few words: none, flat, or from one price to another ($/t). Old runs: their single price. */
-export function carbonText(s: RunParameters['system']): string {
+function carbonText(s: RunParameters['system']): string {
   const prices = s.carbonPrice ?? [s.emissionPenalty ?? 0];
   const paid = prices.filter((v) => v > 0);
   if (paid.length === 0) return '0';
   const first = paid[0];
   const last = prices[prices.length - 1];
-  return prices.every((v) => v === first) || first === last ? `${formatNumber(first)}` : `${formatNumber(first)} → ${formatNumber(last)}`;
+  return prices.every((v) => v === first) || first === last ? `${formatNumber(first!)}` : `${formatNumber(first!)} → ${formatNumber(last!)}`;
 }
 
-/** תא בטבלה: מספר (מעוצב בתצוגה, גולמי ב-CSV), טקסט, או חסר. */
+/** A table cell: a number (formatted for display, raw in the CSV), text, or missing. */
 export type Cell = string | number | null;
-/** טבלה: כותרות ושורות. */
+/** A table: headers and rows. */
 export interface ParamTable {
   head: string[];
   rows: Cell[][];
@@ -26,17 +26,17 @@ export const DISPLAY_YEAR_STEP = 5;
 
 /** The indices of the years to show: every `step`-th year counted from the first, and always the last. */
 export function yearIndices(years: number[], step: number): number[] {
-  return years.map((_, i) => i).filter((i) => step <= 1 || (years[i] - years[0]) % step === 0 || i === years.length - 1);
+  return years.map((_, i) => i).filter((i) => step <= 1 || (years[i]! - years[0]!) % step === 0 || i === years.length - 1);
 }
-/** הטבלאות של פאנל הפרמטרים. */
+/** The tables of the parameters panel. */
 export type ParamSection = 'system' | 'carbon' | 'demand' | 'technologies' | 'fuels';
-/** קבוצת טכנולוגיות לסינון (all = כולן). */
+/** A technology group for filtering (all = all of them). */
 export type TechGroup = 'all' | RunTechnology['group'];
 
 const span = (s: Span | null): Cell =>
   s === null ? null : s.min === s.max ? s.min : `${formatNumber(s.min)}–${formatNumber(s.max)}`;
 
-/** מספר לתצוגה: שלם או גדול בלי ספרות עשרוניות, בינוני עם שתיים, קטן עם שלוש ספרות משמעותיות. */
+/** A number for display: a whole or large one with no decimals, a medium one with two, a small one with three significant digits. */
 export function formatNumber(v: number): string {
   const a = Math.abs(v);
   if (Number.isInteger(v) || a >= 100) return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
@@ -44,16 +44,16 @@ export function formatNumber(v: number): string {
   return a === 0 ? '0' : Number(v.toPrecision(3)).toString();
 }
 
-/** טקסט של תא לתצוגה. */
+/** A cell's text for display. */
 export const cellText = (c: Cell): string => (c === null || c === '' ? '—' : typeof c === 'number' ? formatNumber(c) : c);
 
-/** שם טכנולוגיה לתצוגה: מקור, או מגזר · נשא. */
-export function techLabel(t: RunTechnology): string {
+/** A technology name for display: a source, or a sector · carrier. */
+function techLabel(t: RunTechnology): string {
   if (t.group === 'endUse' && t.carrier) return `${t.label} · ${he.plan.carriers[t.carrier]}`;
   return t.label;
 }
 
-/** בונה את הטבלה של קטע (טכנולוגיות: מסוננות לפי קבוצה; טבלאות לפי שנה: כל `yearStep` שנים). */
+/** Builds the table of a section (technologies: filtered by group; per-year tables: every `yearStep` years). */
 export function paramTable(p: RunParameters, section: ParamSection, group: TechGroup = 'all', yearStep = 1): ParamTable {
   const t = he.optimize.params;
   switch (section) {
@@ -83,15 +83,15 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       if (!p.system.carbonPrice) return { head: [t.key, t.value], rows: [[t.carbonRow, p.system.emissionPenalty ?? 0]] };
       const keep = yearIndices(ys, yearStep);
       const prices = p.system.carbonPrice;
-      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i])]] };
+      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i] ?? null)]] };
     }
     case 'demand': {
       const ys = p.system.years;
       const keep = yearIndices(ys, yearStep);
-      const total = keep.map((i) => p.demand.reduce((a, d) => a + d.values[i], 0));
+      const total = keep.map((i) => p.demand.reduce((a, d) => a + d.values[i]!, 0));
       return {
         head: [t.demandHead, ...keep.map((i) => String(ys[i]))],
-        rows: [...p.demand.map((d) => [d.label, ...keep.map((i) => d.values[i])]), [t.total, ...total]],
+        rows: [...p.demand.map((d) => [d.label, ...keep.map((i) => d.values[i] ?? null)]), [t.total, ...total]],
         rowIcons: [...p.demand.map((d): RowIcon => ({ kind: 'sector', key: d.sector ?? null })), { kind: 'total', key: null }],
       };
     }

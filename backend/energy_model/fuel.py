@@ -79,12 +79,12 @@ def factors_of(sources: list[dict]) -> Callable[[str], dict]:
 
 def source_primary_energy(f: dict, energy: float) -> float:
     """אנרגיה ראשונית (J) של מקור שמייצר energy (J) חשמל."""
-    return energy / f["efficiency"]
+    return energy / f["efficiency"] if f["efficiency"] > 0 else 0.0
 
 
 def source_gas_volume(f: dict, energy: float) -> float:
     """צריכת הגז (m³) של מקור; 0 למקור שאינו גז."""
-    return energy / f["efficiency"] / J_PER_M3_GAS if f["burnsGas"] else 0.0
+    return energy / f["efficiency"] / J_PER_M3_GAS if f["burnsGas"] and f["efficiency"] > 0 else 0.0
 
 
 def source_co2(f: dict, energy: float) -> float:
@@ -93,7 +93,10 @@ def source_co2(f: dict, energy: float) -> float:
 
 
 def fuel_ratios(points: list[dict], years: list[int], factor: Callable[[str], dict] = factor_of) -> list[dict]:
-    """יחסי ההמרה של תמהיל ההיצע בכל שנה (0 בשנה בלי היצע)."""
+    """Conversion ratios of the supply mix in every year (0 in a year with no supply).
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     sums: dict[int, dict] = {}
     for p in points:
         t = sums.setdefault(p["year"], {"energy": 0.0, "primary": 0.0, "gas": 0.0, "co2": 0.0})
@@ -113,13 +116,3 @@ def fuel_ratios(points: list[dict], years: list[int], factor: Callable[[str], di
         else:
             out.append({"year": year, "primaryPerJ": 0.0, "gasVolumePerJ": 0.0, "co2PerJ": 0.0})
     return out
-
-
-def fuel_gas_volume(key: str, energy: float) -> float:
-    """צריכת הגז (m³) של דלק בשימוש ישיר: רק gasDirect."""
-    return energy / J_PER_M3_GAS if key == "gasDirect" else 0.0
-
-
-def fuel_co2(key: str, energy: float) -> float:
-    """פליטות (kg CO₂eq) של דלק בשימוש ישיר."""
-    return energy * FINAL_EMISSION_FACTOR.get(key, 0)

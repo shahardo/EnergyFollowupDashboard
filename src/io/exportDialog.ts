@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 /**
- * מצב החלון שמציג תוכן לשמירה ידנית, כשאי אפשר להוריד קובץ (בתוך iframe, למשל Artifact).
- * טקסט (JSON, CSV) מוצג להעתקה; תמונה (PNG) מוצגת לשמירה בקליק ימני.
+ * The state of the window that shows content for manual saving, when a file cannot be downloaded (inside an iframe, for example the Artifact).
+ * Text (JSON, CSV) is shown for copying; an image (PNG) is shown for saving with a right click.
  */
 interface ExportDialogState {
   open: boolean;
@@ -14,7 +14,7 @@ interface ExportDialogState {
   close: () => void;
 }
 
-/** חנות חלון הייצוא הידני (לא נשמרת). */
+/** The manual export window's store (not persisted). */
 export const useExportDialog = create<ExportDialogState>()((set) => ({
   open: false,
   fileName: '',

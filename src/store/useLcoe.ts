@@ -9,7 +9,8 @@ import { useSupplyStore } from './supplyStore';
 
 const OUTPUTS = sourceOutputs(catalog.sources);
 
-// Module-level memo on the scenario and the overrides, like useSeries: every caller shares one computation.
+// Module-level memo on the scenario and the overrides, like useSeries: every caller shares one computation. It holds
+// ONE entry, so it assumes one caller pair (the active supply scenario and the user's overrides).
 let cache: {
   supply: SupplyScenario;
   overrides: SystemOverrides;
@@ -18,7 +19,10 @@ let cache: {
   value: { system: LcoeSystem; rows: LcoeRow[] };
 } | null = null;
 
-/** The LCOE system and table of a supply scenario, from the cache while the scenario and the overrides are unchanged. */
+/**
+ * The LCOE system and table of a supply scenario, from the cache while the scenario and the overrides are unchanged.
+ * Exported for tests; the hook below is the caller.
+ */
 export function lcoeFor(
   supply: SupplyScenario,
   baseYear: number,

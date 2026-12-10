@@ -1,9 +1,8 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { he } from '../../i18n/he';
 import { planSupplyCsv } from '../../io/csvExport';
-import { FUEL_KEYS } from '../../model/carriers';
+import { FUEL_KEYS, isFuelBand } from '../../model/carriers';
 import { factorsOf } from '../../model/fuel';
-import { flattenGroups } from '../../model/groups';
 import { GAS_DIRECT_KEY } from '../../model/scenarioPlan';
 import { computeSupply } from '../../model/supply';
 import { toGW } from '../../model/units';
@@ -14,14 +13,14 @@ import { useSeries } from '../../store/useSeries';
 import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
-import { carrierColors, colorFor, shadesOf, sourceColors } from '../charts/palette';
+import { carrierColors, colorFor, sourceColors } from '../charts/palette';
 import { EnergyUnitSelect } from '../charts/EnergyUnitSelect';
 import { StackedAreaChart } from '../charts/StackedAreaChart';
-import { sourceCategoryGroups, supplyCarrierGroups } from './supplyGroups';
+import { supplyStack } from './supplyGroups';
 import { fuelValue, modeNote, supplyValue, unitInfo, useUnitFactor } from './unitSeries';
 
 /** The fuel (non-electricity) bands of the supply chart. */
-const isFuelKey = (key: string) => (FUEL_KEYS as readonly string[]).includes(key) || key === GAS_DIRECT_KEY;
+const isNonElectricKey = (key: string) => isFuelBand(key) || key === GAS_DIRECT_KEY;
 
 interface Props {
   title: string;
@@ -43,7 +42,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   const expanded = useUiStore((s) => s.expanded);
   const compareScenario = useCompareStore((s) => s.supply);
   const { years, totals } = useSeries();
-  const plan = useLimitedSupply(true)!.plan;
+  const plan = useLimitedSupply(true).plan;
   const chartRef = useRef<ChartHandle>(null);
   const t = he.scenarioPlan;
   const gw = isPowerUnits(units);
@@ -60,9 +59,9 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
     const fuelLabel = (key: string) => t.sources[key] ?? key;
     const sourceLabel = (key: string) => {
       const src = scenario.sources.find((x) => x.key === key)?.label ?? t.sources[key] ?? key;
-      return (FUEL_KEYS as readonly string[]).includes(key) ? t.powerLabel(src) : src;
+      return isFuelBand(key) ? t.powerLabel(src) : src;
     };
-    return (key: string) => (isFuelKey(key) ? fuelLabel(key) : sourceLabel(key));
+    return (key: string) => (isNonElectricKey(key) ? fuelLabel(key) : sourceLabel(key));
   }, [scenario.sources, t]);
 
   const stacked = useMemo(() => {
@@ -81,15 +80,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
     });
     const fuels = FUEL_KEYS.map(fuelBand);
     const gas = [fuelBand(GAS_DIRECT_KEY)];
-    const groups =
-      supplyView === 'carriers'
-        ? supplyCarrierGroups(electric, fuels, gas)
-        : [
-            ...sourceCategoryGroups(electric),
-            { key: 'scarrier:fuels', name: he.groups.supplyCarriers.fuels, color: carrierColors.fuels, children: fuels },
-            { key: `src:${GAS_DIRECT_KEY}`, name: label(GAS_DIRECT_KEY), color: sourceColors.gasDirect, children: gas },
-          ];
-    return flattenGroups(groups, expandedSet, shadesOf);
+    return supplyStack(supplyView, electric, fuels, gas, label(GAS_DIRECT_KEY), expandedSet);
   }, [plan, units, energyUnit, label, valueOf, supplyView, years, noFuels, expandedSet]);
 
   // Demand per carrier, cumulative: electricity, electricity + fuels, and total. Fuels are fully supplied, so their demand = their supply.
@@ -99,14 +90,14 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
     const sum = (keys: string[]) => {
       const out = years.map(() => 0);
       for (const p of plan.fuels) {
-        if (keys.includes(p.source)) out[years.indexOf(p.year)] += fuelValue(units, p.source, p.energy, energyUnit);
+        if (keys.includes(p.source)) out[years.indexOf(p.year)]! += fuelValue(units, p.source, p.energy, energyUnit);
       }
       return out;
     };
     const fuels = sum([...FUEL_KEYS]);
     const gas = sum([GAS_DIRECT_KEY]);
-    const withFuels = elec.map((v, i) => v + fuels[i]);
-    return { elec, withFuels, total: withFuels.map((v, i) => v + gas[i]) };
+    const withFuels = elec.map((v, i) => v + fuels[i]!);
+    return { elec, withFuels, total: withFuels.map((v, i) => v + gas[i]!) };
   }, [totals, plan, years, units, energyUnit, gw, noFuels, factor]);
 
   // Clear bounds per carrier: electricity, and above it electricity + fuels; the total line is also the gas bound (direct
@@ -118,7 +109,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   );
   const bounds = useMemo(() => {
     if (!carriersShown) return undefined;
-    const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 1e-6);
     const out = [{ name: t.electricDemand, values: demandLines.elec, color: carrierColors.electricity, tag: t.tags.electric }];
     if (!same(demandLines.withFuels, demandLines.elec) && !same(demandLines.withFuels, demandLines.total)) {
       out.push({ name: t.electricFuelDemand, values: demandLines.withFuels, color: carrierColors.fuels, tag: t.tags.fuels });

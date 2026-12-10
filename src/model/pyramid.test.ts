@@ -18,7 +18,7 @@ describe('pyramid', () => {
     expect(ax).toBeCloseTo(110);
     expect(ay).toBeCloseTo(90);
     expect(project([0, 30, 0], 100, 100, 0)).toEqual([100, 70]);
-    // סיבוב של 90°: העומק הופך לציר האופקי
+    // A 90° rotation: depth becomes the horizontal axis
     const [x, y] = project([0, 0, 20], 100, 100, Math.PI / 6, Math.PI / 2);
     expect(x).toBeCloseTo(80);
     expect(y).toBeCloseTo(100);
@@ -46,11 +46,11 @@ describe('pyramid', () => {
     for (const f of p.faces) {
       const mid = f.points.reduce((s, q) => [s[0] + q[0] / 3, s[1] + q[1] / 3, s[2] + q[2] / 3], [0, 0, 0]);
       const out = [mid[0] - p.centroid[0], mid[1] - p.height / 4, mid[2] - p.centroid[2]];
-      expect(f.normal[0] * out[0] + f.normal[1] * out[1] + f.normal[2] * out[2]).toBeGreaterThan(0);
+      expect(f.normal[0] * out[0]! + f.normal[1] * out[1]! + f.normal[2] * out[2]!).toBeGreaterThan(0);
     }
-    // הפאה הקדמית: מחיר–קיימות
-    expect(p.faces[1].visible).toBe(true);
-    expect(p.faces[1].normal[2]).toBeLessThan(0);
+    // The front face: price–sustainability
+    expect(p.faces[1]!.visible).toBe(true);
+    expect(p.faces[1]!.normal[2]).toBeLessThan(0);
   });
 
   it('a tall pyramid hides the back faces; a flat one shows the floor triangle', () => {
@@ -73,7 +73,7 @@ describe('pyramid', () => {
       expect(x).toBeCloseTo(50);
       expect(y).toBeCloseTo(60);
     }
-    // הגובה מעל ה-pivot עולה ישר למעלה
+    // The height above the pivot rises straight up
     expect(project([12, 30, -7], 50, 60, 0, 1, pivot)[1]).toBeCloseTo(30);
   });
 
@@ -94,9 +94,9 @@ describe('pyramid', () => {
 
   it('the light turns with the view: the face toward the viewer is lit the same at any yaw', () => {
     const sym = { security: 10, affordability: 10, sustainability: 10, feasibility: 0.6 };
-    // מחיר–קיימות פונה לצופה ב-yaw 0; קיימות–ביטחון אחרי סיבוב של 120°
-    const a = buildPyramid(sym, 50, 100, 0).faces[1].light;
-    const b = buildPyramid(sym, 50, 100, (-2 * Math.PI) / 3).faces[2].light;
+    // Price–sustainability faces the viewer at yaw 0; sustainability–security after a 120° rotation
+    const a = buildPyramid(sym, 50, 100, 0).faces[1]!.light;
+    const b = buildPyramid(sym, 50, 100, (-2 * Math.PI) / 3).faces[2]!.light;
     expect(b).toBeCloseTo(a);
     expect(a).toBeGreaterThan(0.3);
   });
@@ -127,7 +127,7 @@ describe('pyramid', () => {
   it('seen from the side, a tall pyramid shows only the faces toward the viewer', () => {
     const sym = { security: 10, affordability: 10, sustainability: 10, feasibility: 1 };
     expect(buildPyramid(sym, 50, 100, 0, 0).faces.map((f) => f.visible)).toEqual([false, true, false]);
-    // מלמעלה כמעט: כל הפאות גלויות
+    // Almost from above: all the faces are visible
     expect(buildPyramid(sym, 50, 100, 0, PITCH_MAX).faces.every((f) => f.visible)).toBe(true);
   });
 });

@@ -1,17 +1,17 @@
-/** סקאלת ציר ה-Y: ראש "עגול" לציר, והערך הגבוה ביותר שגרף מצייר. פונקציות טהורות. */
+/** The Y-axis scale: a "round" top for the axis, and the highest value a chart draws. Pure functions. */
 
-/** סדרה בגרף: ערך לכל שנה (null = אין ערך). */
+/** A series in the chart: a value for each year (null = no value). */
 interface Values {
   values: (number | null)[];
 }
 
-/** כמה מרווחים בערך בציר. */
+/** About how many intervals on the axis. */
 const TARGET_INTERVALS = 5;
 const STEPS = [1, 2, 2.5, 5, 10];
 
 /**
- * ראש ציר "עגול" מעל v: צעד של 1 / 2 / 2.5 / 5 × 10ᵏ כך שיש בערך חמישה מרווחים, והראש הוא כפולה של הצעד.
- * מחזיר את הראש ואת הצעד (לשנתות). ערך לא חיובי מקבל ציר של 0..1.
+ * A "round" axis top above v: a step of 1 / 2 / 2.5 / 5 × 10ᵏ so there are about five intervals, and the top is a multiple of the step.
+ * Returns the top and the step (for the ticks). A non-positive value gets an axis of 0..1.
  */
 export function niceAxisMax(v: number): { max: number; interval: number } {
   if (!(v > 0) || !Number.isFinite(v)) return { max: 1, interval: 0.2 };
@@ -23,8 +23,8 @@ export function niceAxisMax(v: number): { max: number; interval: number } {
 }
 
 /**
- * הנקודה הגבוהה ביותר שגרף מצייר: בכל שנה סכום השכבות הנערמות, ראש פס ההפחתות (נטו + השכבות),
- * וכל קו (ביקוש, גבולות, השוואה).
+ * The highest point a chart draws: in each year the sum of the stacked layers, the top of the reductions band (net + the layers),
+ * and every line (demand, bounds, comparison).
  */
 export function seriesMax(input: {
   stacked: Values[];

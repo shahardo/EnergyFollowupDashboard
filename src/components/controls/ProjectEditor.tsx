@@ -20,7 +20,7 @@ import { ProjectSchema, type Project } from '../../schema';
 import { ConfirmBody } from '../layout/ConfirmBody';
 
 interface Props {
-  /** המשימה לעריכה, או null כשהחלון סגור. */
+  /** The task to edit, or null when the window is closed. */
   project: Project | null;
   asOf: string;
   channels: { value: string; label: string }[];
@@ -29,7 +29,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** עורך משימה (חלון): שם, מקור, אחראי, תאריכים, התקדמות, סטטוס, אבני דרך והערות; שמירה או מחיקה. */
+/** The task editor (a window): name, source, owner, dates, progress, status, milestones and notes; save or delete. */
 export function ProjectEditor(props: Props) {
   return (
     <Modal
@@ -38,27 +38,27 @@ export function ProjectEditor(props: Props) {
       title={he.editor.editTitle}
       size="lg"
     >
-      {/* מפתח לפי id, כדי שהטיוטה תתאפס כשפותחים משימה אחרת. */}
+      {/* A key by id, so the draft resets when another task is opened. */}
       {props.project && <EditorBody key={props.project.id} {...props} project={props.project} />}
     </Modal>
   );
 }
 
-/** תוכן העורך: טיוטה מקומית שנבדקת עם Zod רק בשמירה. */
+/** The editor's content: a local draft that is validated with Zod only on save. */
 function EditorBody({ project, asOf, channels, onSave, onDelete, onClose }: Props & { project: Project }) {
   const t = he.editor;
   const [draft, setDraft] = useState<Project>(project);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // מפתחות יציבים לאבני הדרך (אין להן id), כדי שמחיקה מהאמצע לא תעביר פוקוס לשורה אחרת.
+  // Stable keys for the milestones (they have no id), so deleting from the middle does not move focus to another row.
   const nextKey = useRef(project.milestones.length);
   const [milestoneKeys, setMilestoneKeys] = useState(() => project.milestones.map((_, i) => i));
-  /** מעדכן את הטיוטה ומנקה את השגיאות של השדות שהשתנו. */
+  /** Updates the draft and clears the errors of the fields that changed. */
   const set = (patch: Partial<Project>) => {
     setDraft((d) => ({ ...d, ...patch }));
     const changed = Object.keys(patch);
     setErrors((e) => {
-      const kept = Object.entries(e).filter(([path]) => !changed.includes(path.split('.')[0]));
+      const kept = Object.entries(e).filter(([path]) => !changed.includes(path.split('.')[0]!));
       return kept.length === Object.keys(e).length ? e : Object.fromEntries(kept);
     });
   };

@@ -50,7 +50,7 @@ export function demandGroups(a: Args): SeriesGroup[] {
     const i = idx.get(p.year);
     if (i === undefined) continue;
     if (!elec.has(p.sector)) elec.set(p.sector, series());
-    elec.get(p.sector)![i] += a.elecValue(p);
+    elec.get(p.sector)![i]! += a.elecValue(p);
   }
   const fuels = new Map<string, number[]>();
   const gas = new Map<string, number[]>();
@@ -61,21 +61,21 @@ export function demandGroups(a: Args): SeriesGroup[] {
       fuels.set(p.sector, series());
       gas.set(p.sector, series());
     }
-    fuels.get(p.sector)![i] += p.fuels * factor;
-    gas.get(p.sector)![i] += p.gas * factor;
+    fuels.get(p.sector)![i]! += p.fuels * factor;
+    gas.get(p.sector)![i]! += p.gas * factor;
   }
   const of = (m: Map<string, number[]>, key: string) => m.get(key) ?? series();
   const zero = series();
   const fuelOf = (key: string) => (withFuels ? of(fuels, key) : zero);
   const gasOf = (key: string) => (withFuels ? of(gas, key) : zero);
-  const add = (...xs: number[][]) => xs.reduce((acc, x) => acc.map((v, i) => v + x[i]), series());
+  const add = (...xs: number[][]) => xs.reduce((acc, x) => acc.map((v, i) => v + x[i]!), series());
   const tops = topSectors(scenario);
 
   if (a.view === 'carriers') {
     const carrier = (c: 'electricity' | 'fuels' | 'gas', value: (key: string) => number[]): SeriesGroup => ({
       key: `dcarrier:${c}`,
       name: labels.carriers[c],
-      color: carrierColors[c],
+      color: carrierColors[c]!,
       children: tops.map(({ top, members }) => ({
         key: top.key,
         name: top.label,
@@ -94,7 +94,7 @@ export function demandGroups(a: Args): SeriesGroup[] {
       for (const sub of top.subSectors) {
         const v = series();
         for (const p of a.subPoints) {
-          if (p.subSector === sub.key && idx.has(p.year)) v[idx.get(p.year)!] += a.elecValue(p);
+          if (p.subSector === sub.key && idx.has(p.year)) v[idx.get(p.year)!]! += a.elecValue(p);
         }
         children.push({ key: sub.key, name: sub.label, values: v });
       }

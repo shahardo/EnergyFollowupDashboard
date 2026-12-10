@@ -20,7 +20,7 @@ const DETAILS: Detail[] = ['high', 'medium', 'low'];
 /** Demand chart view (all tabs): by sector, or by energy source (electricity, fuels, natural gas). */
 export type PlanView = 'sectors' | 'carriers';
 const PLAN_VIEWS: PlanView[] = ['sectors', 'carriers'];
-/** תצוגת טאב הטרילמה: משולשים (2D) או פירמידות יישימות (3D). */
+/** The trilemma tab's view: triangles (2D) or feasibility pyramids (3D). */
 export type TrilemmaView = '2d' | '3d';
 const TRILEMMA_VIEWS: TrilemmaView[] = ['2d', '3d'];
 /** Supply chart view (all tabs): by supply channel (source), or by final energy (electricity, fuels, gas). */
@@ -48,7 +48,7 @@ interface UiState {
   detail: Detail;
   /** The view in the demand charts, across all tabs: shared, so the choice is the same everywhere. */
   planView: PlanView;
-  /** התצוגה בטאב הטרילמה. */
+  /** The view in the trilemma tab. */
   trilemmaView: TrilemmaView;
   /** The view in the supply charts, across all tabs: shared, so the choice is the same everywhere. */
   supplyView: SupplyView;

@@ -2,7 +2,8 @@
  * The OSeMOSYS end-use technology of each demand sector: the defaults of its kind (energySystem.json `endUse`), which a
  * sector's own `endUse` overrides (schema EndUseSpec) replace field by field.
  */
-import type { EndUseSpec, SectorDemand } from '../schema';
+import { z } from 'zod';
+import { EndUseSpecSchema, type EndUseSpec, type SectorDemand } from '../schema';
 import { catalog } from './catalog';
 import energySystem from './energySystem.json';
 
@@ -11,8 +12,14 @@ export const END_USE_CARRIERS = ['electricity', 'fuels', 'gas'] as const;
 /** A final-energy carrier. */
 export type EndUseCarrier = (typeof END_USE_CARRIERS)[number];
 
-type Kind = { switching: boolean } & Record<EndUseCarrier, EndUseSpec>;
-const kinds = energySystem.endUse as unknown as Record<string, Kind>;
+const KindSchema = z.object({
+  switching: z.boolean(),
+  electricity: EndUseSpecSchema,
+  fuels: EndUseSpecSchema,
+  gas: EndUseSpecSchema,
+});
+/** The sector kinds' end-use data from energySystem.json, checked when the app loads (the file also holds `$comment` strings). */
+const kinds = z.record(KindSchema).parse(Object.fromEntries(Object.entries(energySystem.endUse).filter(([, v]) => typeof v === 'object')));
 
 /**
  * The end-use defaults of a sector's kind, or undefined for a sector the catalogue doesn't know or whose kind has no

@@ -1,33 +1,33 @@
-// חלקים משותפים לקוביית הטרילמה (TrilemmaCard) ולקוביית הפירמידה (PyramidCard).
+// Parts shared by the trilemma box (TrilemmaCard) and the pyramid box (PyramidCard).
 import { Group, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { TRILEMMA_AXES, trilemmaMean, type TrilemmaAxis, type TrilemmaScore } from '../../model/trilemma';
 import { ColorSquare } from '../controls/inputs';
 import classes from './trilemma.module.css';
 
-/** רמות הרשת: משולשים ב-25%, 50%, 75% ו-100% מהציון המרבי. */
+/** The grid levels: triangles at 25%, 50%, 75% and 100% of the maximum score. */
 export const GRID = [2.5, 5, 7.5, 10];
 
-/** נקודות במסך → מאפיין points של polygon ב-SVG. */
+/** Screen points → the points attribute of an SVG polygon. */
 export const pts = (p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
-/** הקו של רמת רשת: המשולש החיצוני רציף ועבה יותר, השאר מקווקווים. */
+/** The line of a grid level: the outer triangle is solid and thicker, the rest dashed. */
 export const gridStroke = (g: number) => ({
   stroke: 'var(--mantine-color-default-border)',
   strokeWidth: g === 10 ? 1.2 : 0.8,
   strokeDasharray: g === 10 ? undefined : '3 3',
 });
 
-/** הקו של ציר מהמרכז אל הקודקוד החיצוני. */
+/** The line of an axis from the centre to the outer vertex. */
 export const AXIS_STROKE = { stroke: 'var(--mantine-color-default-border)', strokeWidth: 0.8 };
 
-/** תיאור הציונים לקורא מסך: "ביטחון 7, מחיר 8, קיימות 4". */
+/** A description of the scores for a screen reader: "security 7, price 8, sustainability 4". */
 export const scoreSummary = (score: TrilemmaScore) =>
   TRILEMMA_AXES.map((ax) => `${he.trilemma.axes[ax]} ${score[ax]}`).join(', ');
 
 /**
- * שורת הכותרת של קובייה: ריבוע צבע ושם הערוץ, ובצד השני הציון המשוקלל (ממוצע שלושת הצירים).
- * בלי scoreColor הציון אפור-שחור קבוע.
+ * The title row of a box: a colour square and the channel name, and on the other side the weighted score (the mean of the three axes).
+ * Without scoreColor the score is a fixed near-black gray.
  */
 export function CardHeader({
   label,
@@ -64,7 +64,7 @@ export function CardHeader({
   );
 }
 
-/** הילה בצבע הרקע סביב טקסט שמצויר מעל צורות. */
+/** A halo in the background colour around text drawn over shapes. */
 export const HALO = {
   stroke: 'var(--mantine-color-body)',
   strokeWidth: 3,
@@ -72,7 +72,7 @@ export const HALO = {
   paintOrder: 'stroke' as const,
 };
 
-/** תווית ציר ב-SVG: שם הציר והציון בו, עם הסבר בריחוף. */
+/** An axis label in SVG: the axis name and its score, with an explanation on hover. */
 export function AxisLabel({
   axis,
   value,
@@ -108,7 +108,7 @@ export function AxisLabel({
   );
 }
 
-/** "יישימות: N%" מתחת לקובייה. */
+/** "Feasibility: N%" below the box. */
 export function FeasibilityLine({ pct }: { pct: number }) {
   return (
     <Text size="sm" mt={6}>

@@ -1,27 +1,27 @@
 import { useImperativeHandle, type Ref, type RefObject } from 'react';
 import type ReactEChartsCore from 'echarts-for-react/lib/core';
 
-/** ממשק משותף לגרפים: ייצוא PNG. */
+/** A common interface for the charts: PNG export. */
 export interface ChartHandle {
-  /** תמונת PNG של הגרף, ברזולוציה כפולה ועם רקע אטום. */
+  /** A PNG image of the chart, at double resolution and with an opaque background. */
   toPng: () => string | null;
 }
 
-/** צבעי הגרפים לפי ערכת הצבעים (בהירה / כהה). */
+/** The chart colours by colour scheme (light / dark). */
 export function themeColors(dark: boolean) {
   return {
-    /** טקסט צירים ומקרא. */
+    /** Axis and legend text. */
     text: dark ? '#c9c9c9' : '#495057',
-    /** טקסט בתוך תיבות. */
+    /** Text inside boxes. */
     boxText: dark ? '#f1f3f5' : '#212529',
-    /** קווי רשת. */
+    /** Grid lines. */
     grid: dark ? '#373a40' : '#e9ecef',
-    /** רקע הכרטיס (גם הרקע האטום של ה-PNG). */
+    /** The card background (also the opaque background of the PNG). */
     bg: dark ? '#242424' : '#ffffff',
   };
 }
 
-/** הגדרות בסיס לכל גרף: רקע שקוף, אנימציה קצרה, הגופן של הדף. */
+/** Base settings for every chart: a transparent background, a short animation, the page's font. */
 export const BASE_OPTION = {
   backgroundColor: 'transparent',
   animationDuration: 300,
@@ -30,7 +30,7 @@ export const BASE_OPTION = {
 } as const;
 
 let fontFamily: string | undefined;
-/** הגופן של הדף (נקרא פעם אחת): משמש גם למדידה, כדי שהחישוב יתאים לציור. */
+/** The page's font (read once): also used for measuring, so the calculation matches the drawing. */
 export function pageFont(): string {
   if (fontFamily === undefined) {
     fontFamily =
@@ -40,7 +40,7 @@ export function pageFont(): string {
 }
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
-/** רוחב טקסט בפיקסלים בגופן של הדף (מעוגל למעלה). בלי DOM: הערכה לפי מספר התווים. */
+/** Text width in pixels in the page's font (rounded up). Without a DOM: an estimate by the number of characters. */
 export function textWidth(text: string, fontSize: number, weight = 400): number {
   if (measureCtx === undefined) {
     measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;

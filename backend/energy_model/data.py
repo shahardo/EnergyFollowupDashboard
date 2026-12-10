@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from functools import lru_cache
@@ -15,7 +16,12 @@ from .supply import interpolate_capacity
 
 DEMAND_PRESETS = ("low", "medium", "high")
 SUPPLY_PRESETS = ("reference", "declared", "tested")
-BASE_YEAR = 2025
+#: The planning window the rules in planPresets.json were authored for (twin of PLAN_BASE_YEAR / PLAN_HORIZON_YEAR in
+#: src/data/scenarioPlan.ts): a supply scenario has no base year or horizon of its own.
+PLAN_BASE_YEAR = 2025
+PLAN_HORIZON_YEAR = 2050
+#: The PV-fields capacity (W) used when the declared template has no `solar` source (the base-year fleet, ~5.7 GW).
+FALLBACK_SOLAR_BASE_W = 5.7e9
 
 
 def data_dir() -> Path:
@@ -32,9 +38,13 @@ def read_json(rel: str) -> dict:
 
 
 @lru_cache
-def catalog() -> dict:
-    """הקטלוג המשותף (catalog.json)."""
+def _catalog() -> dict:
     return read_json("catalog.json")
+
+
+def catalog() -> dict:
+    """The shared catalogue (catalog.json): a copy each call, so a caller may change it without touching the cache."""
+    return copy.deepcopy(_catalog())
 
 
 def demand_preset(level: str) -> dict:
@@ -49,8 +59,8 @@ def supply_preset(level: str, policy: str) -> dict:
 
 def with_channel_defaults(source: dict) -> dict:
     """A policy-template source with the channel's static fields from the catalogue (the template's own fields win)."""
-    defaults = next((c["defaults"] for c in catalog()["sources"] if c["key"] == source["key"]), {})
-    return {**defaults, **source}
+    defaults = next((c["defaults"] for c in _catalog()["sources"] if c["key"] == source["key"]), {})
+    return {**copy.deepcopy(defaults), **source}
 
 
 def history_until() -> int:
@@ -64,17 +74,22 @@ def policy_template(policy: str) -> dict:
     return {**data, "sources": [with_channel_defaults(s) for s in data["sources"]]}
 
 
-@lru_cache
 def plan_presets() -> dict:
+    """The plan rules of every policy (a copy each call: see `_plan_presets`)."""
+    return copy.deepcopy(_plan_presets())
+
+
+@lru_cache
+def _plan_presets() -> dict:
     """כללי התכנון לכל מדיניות, עם הסולארי של שנת הבסיס מתבנית המדיניות המוצהרת (כמו scenarioPlan.ts)."""
     raw = read_json("planPresets.json")
     solar = next((s for s in policy_template("declared")["sources"] if s["key"] == "solar"), None)
-    base = interpolate_capacity(solar["capacity"], BASE_YEAR) if solar else 5.7e9
+    base = interpolate_capacity(solar["capacity"], PLAN_BASE_YEAR) if solar else FALLBACK_SOLAR_BASE_W
     out = {}
     for p in SUPPLY_PRESETS:
         r = raw[p]
         params = {**{k: v for k, v in r.items() if k != "solar"}}
-        # אותו סדר מפתחות כמו ב-Zod (סדר הסכמה), כדי שהקובץ שנכתב יהיה זהה.
+        # Same key order as in Zod (schema order), so the written file is identical.
         out[p] = {
             "solar": {"base": base, "slope": r["solar"]["slope"]},
             "solarRooftop": params["solarRooftop"],

@@ -1,5 +1,5 @@
 import { Group, Text } from '@mantine/core';
-import { sectorColors, sourceColors } from '../charts/palette';
+import { NEUTRAL_GRAY, sectorColors, sourceColors } from '../charts/palette';
 import { SectorIcon } from './SectorIcon';
 import { SourceIcon } from './SourceIcon';
 
@@ -17,7 +17,7 @@ export interface RowIcon {
 export function RowLabel({ icon, label }: { icon: RowIcon; label: string }) {
   const total = icon.kind === 'total';
   const palette = icon.kind === 'source' ? sourceColors : sectorColors;
-  const color = (icon.key && palette[icon.key]) || '#868e96';
+  const color = (icon.key && palette[icon.key]) || NEUTRAL_GRAY;
   return (
     <Group
       gap={6}

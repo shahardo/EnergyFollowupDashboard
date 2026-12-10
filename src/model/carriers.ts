@@ -1,10 +1,10 @@
-import type { DemandScenario, ScenarioPlanParams, SectorDemand } from '../schema';
+import type { DemandScenario, SectorDemand, SourceRule, SupplySource } from '../schema';
 import { seriesAt, type DemandPoint } from './demand';
 import type { SupplyPoint } from './supply';
-import { linearShare } from './math';
 import { applyMeasures, type MeasuredTotal } from './measures';
+import { fuelShareAt } from './rules';
 
-/** הביקוש שאינו חשמל של מגזר אחד בשנה אחת (J אנרגיה סופית, לפני התייעלות וחיסכון). */
+/** The non-electric demand of one sector in one year (J final energy, before efficiency and saving). */
 export interface NonElectricPoint {
   year: number;
   sector: string;
@@ -16,7 +16,7 @@ export interface NonElectricPoint {
  * Non-electric demand of every sector in every year: the base value at its yearly growth rate (compounded), minus the
  * fuel that electrification replaces: electrifyOffset × (the sector's electricity in the year − in the base year),
  * floored at 0. A sector with a yearly series takes its fuels and gas from it, times the growth rate as an adjustment.
- * `demandPoints` הם הביקוש לחשמל לפי מגזר (projectDemand).
+ * `demandPoints` is the electricity demand by sector (projectDemand).
  */
 export function projectNonElectric(demand: DemandScenario, demandPoints: DemandPoint[]): NonElectricPoint[] {
   const elec = new Map(demandPoints.map((p) => [`${p.sector}|${p.year}`, p.energy]));
@@ -40,19 +40,19 @@ export function projectNonElectric(demand: DemandScenario, demandPoints: DemandP
   return out;
 }
 
-/** האם למגזר יש ביקוש שאינו חשמל. */
+/** Whether the sector has non-electric demand. */
 export const hasNonElectric = (s: SectorDemand): boolean =>
   !!s.nonElectric && (s.nonElectric.fuels > 0 || s.nonElectric.gas > 0);
 
-/** הביקוש שאינו חשמל בכל שנה, אחרי התייעלות וחיסכון (אותם שברים כמו בחשמל), לפי נשא: דלקים וגז ישיר. */
+/** The non-electric demand in each year, after efficiency and saving (the same fractions as for electricity), by carrier: fuels and direct gas. */
 export interface NonElectricMeasured {
   fuels: MeasuredTotal[];
   gas: MeasuredTotal[];
 }
 
 /**
- * סוכם את הביקוש שאינו חשמל של המגזרים שעוברים את `include` ומפעיל עליו את ההפחתות של התרחיש.
- * השדות של השיא תמיד 0: לדלקים אין שיא חשמלי.
+ * Sums the non-electric demand of the sectors that pass `include` and applies the scenario's reductions to it.
+ * The peak fields are always 0: fuels have no electric peak.
  */
 export function measureNonElectric(
   demand: DemandScenario,
@@ -77,22 +77,33 @@ export function measureNonElectric(
   return { fuels: measure(fuels), gas: measure(gas) };
 }
 
-/** החלקים של ביקוש הדלקים בשנה: דלקים נקיים, מימן, והשאר פוסילי. סכומם 1. */
+/** The parts of fuel demand in a year: clean fuels, hydrogen, and the rest fossil. They sum to 1. */
 export interface FuelShares {
   importClean: number;
   hydrogenImport: number;
   importFossil: number;
 }
 
+/** The rules of the two fuel bands that carry a share (clean fuels, hydrogen); a band without a rule has no share. */
+export interface FuelRules {
+  importClean?: SourceRule;
+  hydrogenImport?: SourceRule;
+}
+
+/** The fuel bands' rules of a scenario's sources. */
+export const fuelRulesOf = (sources: SupplySource[]): FuelRules => ({
+  importClean: sources.find((s) => s.key === 'importClean')?.rule,
+  hydrogenImport: sources.find((s) => s.key === 'hydrogenImport')?.rule,
+});
+
 /**
- * תמהיל הדלקים בשנה: הדלקים הנקיים והמימן עולים לינארית משנת ההתחלה שלהם (0) ועד share בשנת האופק;
- * יבוא הדלקים הפוסיליים משלים. אם הנקיים והמימן עוברים יחד 1, הם מוקטנים באותו יחס.
+ * The fuel mix in a year: clean fuels and hydrogen follow their sources' rules (`fuelShareAt`: a ramp from their start
+ * year to their share at the horizon); fossil-fuel import fills the rest. If clean and hydrogen together exceed 1 they are
+ * scaled down by the same factor.
  */
-export function fuelShares(year: number, params: ScenarioPlanParams, horizonYear: number): FuelShares {
-  const part = ({ start, share }: { start: number; share: number }) =>
-    year < start ? 0 : share * linearShare(year, start, horizonYear);
-  let clean = part(params.cleanFuels);
-  let hydrogen = part(params.hydrogen);
+export function fuelShares(year: number, rules: FuelRules): FuelShares {
+  let clean = fuelShareAt(rules.importClean, year);
+  let hydrogen = fuelShareAt(rules.hydrogenImport, year);
   const sum = clean + hydrogen;
   if (sum > 1) {
     clean /= sum;
@@ -101,20 +112,22 @@ export function fuelShares(year: number, params: ScenarioPlanParams, horizonYear
   return { importClean: clean, hydrogenImport: hydrogen, importFossil: Math.max(0, 1 - clean - hydrogen) };
 }
 
-/** מפתחות מקורות הדלק, מלמטה למעלה בערימה. */
+/** The fuel source keys, bottom to top in the stack. */
 export const FUEL_KEYS = ['importClean', 'hydrogenImport', 'importFossil'] as const;
 
+/** Whether a source key is one of the fuel bands (`FUEL_KEYS`): the key a power plant and a fuel band can share. */
+export const isFuelBand = (key: string): boolean => (FUEL_KEYS as readonly string[]).includes(key);
+
 /**
- * מקורות הדלק שמספקים ביקוש דלקים (נטו, J לכל שנה) לפי תמהיל השנה (fuelShares).
- * בצורה של SupplyPoint (power ו-firmPower תמיד 0), כדי שגרף ההיצע ימיר אותם כמו כל מקור.
+ * The fuel sources that supply fuel demand (net, J per year) by the year's mix (fuelShares).
+ * In the form of a SupplyPoint (power and firmPower always 0), so the supply chart converts them like any source.
  */
 export function fuelSupplyPoints(
   fuels: { year: number; energy: number }[],
-  params: ScenarioPlanParams,
-  horizonYear: number,
+  rules: FuelRules,
 ): SupplyPoint[] {
   return fuels.flatMap(({ year, energy }) => {
-    const shares = fuelShares(year, params, horizonYear);
+    const shares = fuelShares(year, rules);
     return FUEL_KEYS.map((source) => ({ year, source, power: 0, energy: energy * shares[source], firmPower: 0 }));
   });
 }

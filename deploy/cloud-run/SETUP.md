@@ -41,30 +41,69 @@ gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregi
 ## 2. A deploy identity for GitHub (no keys)
 
 The deploy runs from GitHub Actions as a service account. GitHub authenticates with Workload Identity Federation, so no
-long-lived key is stored anywhere.
+long-lived key is stored anywhere. Two things keep that identity small:
 
-```bash
-gcloud iam service-accounts create deployer --display-name "GitHub deploy"
-SA=deployer@PROJECT_ID.iam.gserviceaccount.com
-for role in roles/run.admin roles/cloudbuild.builds.editor roles/artifactregistry.admin \
-            roles/storage.admin roles/iam.serviceAccountUser roles/serviceusage.serviceUsageConsumer; do
-  gcloud projects add-iam-policy-binding PROJECT_ID --member "serviceAccount:$SA" --role "$role"
-done
+- **Only the `main` branch can use it.** The provider's attribute condition checks the branch as well as the repository,
+  so a workflow on any other branch (or a pull request) cannot mint the deployer's token. Consequence: **Run workflow**
+  works only when you pick `main`.
+- **The deployer's roles are narrow.** It is not a project admin: its storage and image-registry rights are limited to
+  the one bucket and the one repository the deploy uses, and it may act as the runtime service account only.
 
-gcloud iam workload-identity-pools create github --location global
-gcloud iam workload-identity-pools providers create-oidc github --location global --workload-identity-pool github \
-  --issuer-uri https://token.actions.githubusercontent.com \
-  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition "assertion.repository == '<github-user>/EnergyFollowupDashboard'"
-gcloud iam service-accounts add-iam-policy-binding $SA --role roles/iam.workloadIdentityUser \
-  --member "principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/<github-user>/EnergyFollowupDashboard"
-```
-
-The service itself runs as the project's default compute service account:
+The runtime service account first (it is also used in steps 3 and 4):
 
 ```bash
 RUNTIME=PROJECT_NUMBER-compute@developer.gserviceaccount.com
 ```
+
+```bash
+gcloud iam service-accounts create deployer --display-name "GitHub deploy"
+SA=deployer@PROJECT_ID.iam.gserviceaccount.com
+# project-wide roles: deploy the service, submit the build, call the enabled APIs
+for role in roles/run.admin roles/cloudbuild.builds.editor roles/serviceusage.serviceUsageConsumer; do
+  gcloud projects add-iam-policy-binding PROJECT_ID --member "serviceAccount:$SA" --role "$role"
+done
+# act as the runtime service account only (not as every service account in the project)
+gcloud iam service-accounts add-iam-policy-binding $RUNTIME \
+  --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser
+
+# the image repository and the source-upload bucket that `gcloud run deploy --source` uses, created once here so the
+# deployer needs no project-wide registry or storage role
+gcloud artifacts repositories create cloud-run-source-deploy --repository-format docker --location us-central1
+gcloud artifacts repositories add-iam-policy-binding cloud-run-source-deploy --location us-central1 \
+  --member "serviceAccount:$SA" --role roles/artifactregistry.writer
+gcloud storage buckets create gs://run-sources-PROJECT_ID-us-central1 --location us-central1 --uniform-bucket-level-access
+gcloud storage buckets add-iam-policy-binding gs://run-sources-PROJECT_ID-us-central1 \
+  --member "serviceAccount:$SA" --role roles/storage.objectAdmin
+
+gcloud iam workload-identity-pools create github --location global
+gcloud iam workload-identity-pools providers create-oidc github --location global --workload-identity-pool github \
+  --issuer-uri https://token.actions.githubusercontent.com \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition "assertion.repository == '<github-user>/EnergyFollowupDashboard' && assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding $SA --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/<github-user>/EnergyFollowupDashboard"
+```
+
+`roles/run.admin` stays because `gcloud run deploy --allow-unauthenticated` sets the service's public access policy on
+every deploy, which `roles/run.developer` cannot do. To drop it: remove `--allow-unauthenticated` from the workflow
+after the first deploy (the public binding stays), then swap the role for `roles/run.developer`.
+
+**Already set up with the older, wider instructions?** Two manual steps (the workflow cannot do them for itself):
+
+```bash
+# 1. only main may use the identity
+gcloud iam workload-identity-pools providers update-oidc github --location global --workload-identity-pool github \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition "assertion.repository == '<github-user>/EnergyFollowupDashboard' && assertion.ref == 'refs/heads/main'"
+# 2. narrow the deployer: create the repository and bucket as above, grant the two resource-level roles, then remove
+#    roles/artifactregistry.admin and roles/storage.admin and the project-wide roles/iam.serviceAccountUser
+gcloud projects remove-iam-policy-binding PROJECT_ID --member "serviceAccount:$SA" --role roles/storage.admin
+gcloud projects remove-iam-policy-binding PROJECT_ID --member "serviceAccount:$SA" --role roles/artifactregistry.admin
+gcloud projects remove-iam-policy-binding PROJECT_ID --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser
+```
+
+If the next deploy fails with a permission error after narrowing, give back the old role named in the error and
+open an issue: the narrowed set was written without a live project to test it against.
 
 ## 3. The state bucket (Google Cloud Storage, free tier)
 
@@ -110,8 +149,8 @@ repo root.
 
 ## 6. Keep image storage free
 
-Each deploy stores an image (about 1 GB uncompressed, less stored) in the `cloud-run-source-deploy` repository that
-the first deploy creates. Keep only the last two:
+Each deploy stores an image (about 1 GB uncompressed, less stored) in the `cloud-run-source-deploy` repository
+(created in step 2). Keep only the last two:
 
 ```bash
 cat > /tmp/policy.json <<'JSON'

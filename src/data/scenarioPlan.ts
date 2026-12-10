@@ -1,4 +1,4 @@
-import { planParamsFromRules, rulesFromPlanParams } from '../model/rules';
+import { rulesFromPlanParams } from '../model/rules';
 import { interpolateCapacity } from '../model/supply';
 import {
   ScenarioPlanParamsSchema,
@@ -12,19 +12,26 @@ import { withChannelDefaults } from './catalog';
 import presetsJson from './planPresets.json';
 import policyDeclared from './policies/supply-declared.json';
 
-const BASE_YEAR = 2025;
+/**
+ * The planning window the rules in `planPresets.json` were authored for. A supply scenario has no base year or horizon
+ * of its own, so `scenarioYears` takes its first capacity point and at least `PLAN_HORIZON_YEAR`, or the window itself.
+ */
+export const PLAN_BASE_YEAR = 2025;
+export const PLAN_HORIZON_YEAR = 2050;
+/** The fleet of PV fields (W) used when the declared template has no `solar` source: the base-year fleet, ~5.7 GW. */
+const FALLBACK_SOLAR_BASE_W = 5.7e9;
 const templateSolar = SupplyFileSchema.parse({
   ...policyDeclared,
   data: { ...policyDeclared.data, sources: policyDeclared.data.sources.map(withChannelDefaults) },
 }).data.sources.find((s) => s.key === 'solar');
-/** הסולארי המותקן בשנת הבסיס (W), מתבנית המדיניות (לא מהתרחישים שנבנים ממנה). */
-const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, BASE_YEAR) : 5.7e9;
+/** The solar installed in the base year (W), from the policy template (not from the scenarios built from it). */
+const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, PLAN_BASE_YEAR) : FALLBACK_SOLAR_BASE_W;
 
 /**
- * כללי תכנון התרחישים לכל מדיניות היצע (ערכי דוגמה, planPresets.json): ייחוס = מעט מתחדשות ויבוא מאוחר,
- * מוצהרת = ברירת המחדל, נבחנת = מתחדשות ודלקים נקיים מהר יותר. הגיאותרמיה נכנסת לאט (קשת של 10 שנים).
- * הסולארי בשנת הבסיס מגיע מתבנית המדיניות. תשעת תרחישי ההיצע המוכנים נבנים מהכללים האלה
- * (scripts/fit-supply-presets.ts), וגם השרת קורא את אותו קובץ.
+ * The scenario plan rules for each supply policy (sample values, planPresets.json): reference = little renewables and late imports,
+ * declared = the default, tested = renewables and clean fuels faster. Geothermal enters slowly (a 10-year arc).
+ * The base-year solar comes from the policy template. The nine ready-made supply scenarios are built from these rules
+ * (scripts/fit-supply-presets.ts), and the server reads the same file too.
  */
 export const planPresets = Object.fromEntries(
   SupplyPresetSchema.options.map((p) => {
@@ -33,13 +40,13 @@ export const planPresets = Object.fromEntries(
   }),
 ) as Record<SupplyPreset, ScenarioPlanParams>;
 
-/** ערכי ברירת המחדל (המדיניות המוצהרת). */
+/** The default values (the declared policy). */
 export const defaultPlanParams: ScenarioPlanParams = planPresets.declared;
 
 /** The first and last year of a supply scenario, from its capacity points (the plan's base year and horizon). */
 export function scenarioYears(s: { sources: { capacity: { year: number }[] }[] }): { baseYear: number; horizonYear: number } {
   const years = s.sources.flatMap((x) => x.capacity.map((c) => c.year));
-  return { baseYear: years.length ? Math.min(...years) : BASE_YEAR, horizonYear: Math.max(2050, ...years) };
+  return { baseYear: years.length ? Math.min(...years) : PLAN_BASE_YEAR, horizonYear: Math.max(PLAN_HORIZON_YEAR, ...years) };
 }
 
 /**
@@ -58,14 +65,3 @@ export function withPlanParams<T extends SupplyScenario>(s: T, params: ScenarioP
     }),
   };
 }
-
-/** The source key a `ScenarioPlanParams` group writes its rule to. */
-export const planGroupSource = (group: keyof ScenarioPlanParams): string =>
-  group === 'cleanFuels' ? 'importClean' : group === 'hydrogen' ? 'hydrogenImport' : group;
-
-/**
- * The plan rules of a supply scenario as `ScenarioPlanParams` (the view the scenario-planning tab speaks): built from
- * its sources' rules; a legacy `planParams` still on the scenario wins; a scenario without rules gets its policy's.
- */
-export const planParamsOf = (s: { sources: SupplyScenario['sources']; planParams?: ScenarioPlanParams; preset?: SupplyPreset }): ScenarioPlanParams =>
-  s.planParams ?? planParamsFromRules(s.sources) ?? planPresets[s.preset ?? 'declared'];

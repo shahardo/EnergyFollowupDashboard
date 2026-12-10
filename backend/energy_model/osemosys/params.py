@@ -18,7 +18,7 @@ from .build import (
     sector_commodities,
 )
 
-#: הקבוצה של טכנולוגיה לפי הקידומת של המזהה שלה.
+#: A technology's group, by the prefix of its id.
 GROUPS = {"PWR_": "supply", "H2_": "supply", "STO_": "supply", "USE_": "endUse", "IMP_": "import", "BLD_": "blend"}
 
 
@@ -43,7 +43,7 @@ def _span(x: Any) -> dict[str, float] | None:
     return {"min": min(bounded), "max": max(bounded)}
 
 
-def _first_build(x: dict | None, years: list[int]) -> int | None:
+def _first_build(x: dict | None) -> int | None:
     """השנה הראשונה שבה מותרת בנייה חדשה (None: אין מגבלה)."""
     if not x:
         return None
@@ -68,7 +68,7 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
     split = m["time_definition"]["year_split"]
     region = m["regions"][0]["id"]
 
-    # שמות: מגזרים ותתי-מגזרים מתרחיש הביקוש, מקורות מתרחיש ההיצע
+    # Names: sectors and sub-sectors from the demand scenario, sources from the supply scenario
     sector_label = {}
     for s in demand["sectors"]:
         sector_label[s["key"]] = s.get("label") or s["key"]
@@ -130,7 +130,7 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
             capacityMin=_span(t.get("capacity_gross_min")),
             activityMin=_span(t.get("activity_annual_min")),
             activityMax=_span(t.get("activity_annual_max")),
-            firstBuildYear=_first_build(t.get("capacity_additional_max"), years),
+            firstBuildYear=_first_build(t.get("capacity_additional_max")),
             buildMax=_build_max(t.get("capacity_additional_max")),
             emission=emission,
         )

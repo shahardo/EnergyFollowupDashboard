@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .core import INF, SECONDS_PER_YEAR, round_up_power
+from .constants import FIRM_CREDIT_MIN, REPORT_EPS
+from .core import INF, SECONDS_PER_YEAR, lerp_series, round_up_power
 from .supply import compute_gap, compute_supply, interpolate_capacity, set_capacity_at, source_capacity, source_energy
 from .units import J_PER_TWH, W_PER_GW
 
-#: המרווח (בשנים) בין שנות העוגן של ההשלמה.
+#: Spacing (in years) between the anchor years of the fill.
 AUTOFILL_STEP_YEARS = 5
-#: capacity credit מינימלי של מקור "יציב" לכיסוי השיא.
-FIRM_CREDIT_MIN = 0.5
-#: ספים זניחים: 1e-9 TWh (J) ו-1e-9 GW (W), ושינוי שלא מדווח: 0.005 GW.
+#: Negligible energy (J) and power (W) in the fill: 1e-9 TWh and 1e-9 GW.
 ENERGY_EPS = 1e-9 * J_PER_TWH
 POWER_EPS = 1e-9 * W_PER_GW
-REPORT_EPS = 0.005 * W_PER_GW
 
 
 def auto_fill_years(years: list[int]) -> list[int]:
@@ -33,7 +31,7 @@ def _is_retired(s: dict, year: int) -> bool:
     return s.get("retireYear") is not None and year >= s["retireYear"]
 
 
-def _max_gw(s: dict) -> float | None:
+def _max_power(s: dict) -> float | None:
     return s.get("maxPower")
 
 
@@ -44,9 +42,9 @@ def fill_greedy(priority: list[dict], energy_gap: float, peak_gap: float, grow: 
             break
         if s["capacityFactor"] <= 0:
             continue
-        gw = grow(s, energy_gap / (s["capacityFactor"] * SECONDS_PER_YEAR))
-        energy_gap -= source_energy(gw, s["capacityFactor"])
-        peak_gap -= gw * s["capacityCredit"]
+        watts = grow(s, energy_gap / (s["capacityFactor"] * SECONDS_PER_YEAR))
+        energy_gap -= source_energy(watts, s["capacityFactor"])
+        peak_gap -= watts * s["capacityCredit"]
     firm = [s for s in priority if s["capacityCredit"] >= FIRM_CREDIT_MIN]
     weak = [s for s in priority if 0 < s["capacityCredit"] < FIRM_CREDIT_MIN]
     for s in [*firm, *weak]:
@@ -56,7 +54,7 @@ def fill_greedy(priority: list[dict], energy_gap: float, peak_gap: float, grow: 
 
 
 def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | None = None) -> dict:
-    """מילוי חמדני של הפער לפי fillPriority, בשנות העוגן; מחזיר {scenario, addedGW}."""
+    """מילוי חמדני של הפער לפי fillPriority, בשנות העוגן; מחזיר {scenario, added}."""
     start_year = start_year or {}
 
     def start_of(s: dict) -> float:
@@ -75,7 +73,7 @@ def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | N
         if not d:
             continue
         for s in priority:
-            if _max_gw(s) is None:
+            if _max_power(s) is None:
                 continue
             room = max(0.0, s["maxPower"] - source_capacity(s, y))
             if added.get(s["key"], 0.0) > room:
@@ -90,12 +88,12 @@ def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | N
         def grow(s: dict, wanted: float, y: int = y, cap=cap) -> float:
             if _is_retired(s, y) or y < start_of(s):
                 return 0.0
-            room = INF if _max_gw(s) is None else max(0.0, s["maxPower"] - cap(s))
-            gw = min(wanted, room)
-            if gw <= 0:
+            room = INF if _max_power(s) is None else max(0.0, s["maxPower"] - cap(s))
+            watts = min(wanted, room)
+            if watts <= 0:
                 return 0.0
-            added[s["key"]] = added.get(s["key"], 0.0) + gw
-            return gw
+            added[s["key"]] = added.get(s["key"], 0.0) + watts
+            return watts
 
         fill_greedy(priority, energy_gap, peak_gap, grow)
         for s in priority:
@@ -108,7 +106,7 @@ def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | N
             pts.append({"year": int(zero_year), "power": 0})
             pts.sort(key=lambda p: p["year"])
 
-    added_gw: dict[str, float] = {}
+    added_power: dict[str, float] = {}
     sources = []
     for s in scenario["sources"]:
         points = added_at.get(s["key"])
@@ -116,7 +114,7 @@ def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | N
         if points is None or total <= POWER_EPS:
             sources.append(s)
             continue
-        added_gw[s["key"]] = total
+        added_power[s["key"]] = total
         if not s["enabled"]:
             sources.append(
                 {
@@ -141,7 +139,7 @@ def auto_fill(demand: list[dict], scenario: dict, start_year: dict[str, int] | N
                 ],
             }
         )
-    return {"scenario": {**scenario, "sources": sources}, "added": added_gw}
+    return {"scenario": {**scenario, "sources": sources}, "added": added_power}
 
 
 def sum_js(values) -> float:
@@ -161,23 +159,22 @@ def auto_adjust(demand: list[dict], scenario: dict) -> dict:
     factors = []
     for year in anchors:
         d = by_year[year]
-        twh = 0.0
+        energy_j = 0.0
         firm = 0.0
         for s in filled["scenario"]["sources"]:
-            gw = source_capacity(s, year)
-            twh += source_energy(gw, s["capacityFactor"])
-            firm += gw * s["capacityCredit"]
-        if twh <= d["energy"] + ENERGY_EPS:
+            watts = source_capacity(s, year)
+            energy_j += source_energy(watts, s["capacityFactor"])
+            firm += watts * s["capacityCredit"]
+        if energy_j <= d["energy"] + ENERGY_EPS:
             factors.append({"year": year, "k": 1})
             continue
-        k = max(d["energy"] / twh, d["peak"] / firm if firm > 0 else 1)
+        k = max(d["energy"] / energy_j, d["peak"] / firm if firm > 0 else 1)
         factors.append({"year": year, "k": 1 if k > 0.999 else k})
 
     removed: dict[str, float] = {}
     if all(f["k"] == 1 for f in factors):
         return {**filled, "removed": removed, "factors": factors}
 
-    k_points = [{"year": f["year"], "power": f["k"]} for f in factors]
     last = years[-1]
     sources = []
     for s in filled["scenario"]["sources"]:
@@ -188,7 +185,7 @@ def auto_adjust(demand: list[dict], scenario: dict) -> dict:
         cap = [
             {
                 "year": yr,
-                "power": round_up_power(interpolate_capacity(s["capacity"], yr) * interpolate_capacity(k_points, yr)),
+                "power": round_up_power(interpolate_capacity(s["capacity"], yr) * lerp_series(factors, yr, "k")),
             }
             for yr in all_years
         ]
@@ -232,15 +229,15 @@ def top_up_every_year(totals: list[dict], s: dict, start_year: dict[str, int] | 
             if t["year"] < start:
                 return 0.0
             now = by_key[src["key"]]
-            gw = source_capacity(now, t["year"])
+            watts = source_capacity(now, t["year"])
             limit = src.get("maxPower")
-            add = min(wanted, max(0.0, (INF if limit is None else limit) - gw))
+            add = min(wanted, max(0.0, (INF if limit is None else limit) - watts))
             if add <= POWER_EPS:
                 return 0.0
             points = now["capacity"]
             if start - 1 > first and start - 1 < t["year"] and not any(p["year"] == start - 1 for p in points):
                 points = set_capacity_at(points, int(start - 1), interpolate_capacity(points, start - 1))
-            nxt = {**now, "capacity": set_capacity_at(points, t["year"], round_up_power(gw + add))}
+            nxt = {**now, "capacity": set_capacity_at(points, t["year"], round_up_power(watts + add))}
             by_key[src["key"]] = nxt
             cur = {**cur, "sources": [nxt if x["key"] == src["key"] else x for x in cur["sources"]]}
             return add

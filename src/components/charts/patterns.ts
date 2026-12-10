@@ -1,9 +1,9 @@
-/** אריחי הפסים שכבר צוירו, לפי הצבעים והאטימויות. */
+/** The stripe tiles already drawn, by colours and opacities. */
 const cache = new Map<string, HTMLCanvasElement>();
 
 /**
- * אריח פסים אלכסוניים (canvas 8×8). fill: צבע הרקע מתחת לפסים; fillAlpha: האטימות שלו;
- * strokeAlpha: אטימות הפסים עצמם. בלי DOM מחזיר את הצבע עצמו.
+ * A diagonal stripe tile (canvas 8×8). fill: the background colour under the stripes; fillAlpha: its opacity;
+ * strokeAlpha: the opacity of the stripes themselves. Without a DOM it returns the colour itself.
  */
 function stripes(color: string, fill = color, fillAlpha = 0.35, strokeAlpha = 1): HTMLCanvasElement | string {
   if (typeof document === 'undefined') return color;
@@ -32,7 +32,7 @@ function stripes(color: string, fill = color, fillAlpha = 0.35, strokeAlpha = 1)
   return c;
 }
 
-/** מילוי פסים אלכסוניים ל-ECharts: { image, repeat: 'repeat' } (ראו stripes). */
+/** A diagonal stripe fill for ECharts: { image, repeat: 'repeat' } (see stripes). */
 export const pattern = (color: string, fill?: string, fillAlpha?: number, strokeAlpha?: number) => ({
   image: stripes(color, fill, fillAlpha, strokeAlpha),
   repeat: 'repeat' as const,

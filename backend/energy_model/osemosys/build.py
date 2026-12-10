@@ -22,7 +22,7 @@ from functools import lru_cache
 from typing import Literal
 
 from ..core import linear_share
-from ..data import catalog, read_json
+from ..data import PLAN_BASE_YEAR, catalog, read_json
 from ..demand import project_sub_sectors, sub_fuel_share
 from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
@@ -31,25 +31,25 @@ from ..units import SECONDS_PER_YEAR
 
 RunMode = Literal["free", "capped", "follow"]
 
-#: J ב-PJ.
+#: J in a PJ.
 J_PER_PJ = 1e15
-#: W ב-GW.
+#: W in a GW.
 W_PER_GW = 1e9
-#: $ במיליון $.
+#: $ in a million $.
 USD_PER_MUSD = 1e6
-#: kg במיליון טון.
+#: kg in a million tonnes.
 KG_PER_MT = 1e9
-#: PJ ש-GW אחד מייצר בשנה מלאה (capacity_activity_unit_ratio של כל הטכנולוגיות).
+#: PJ that one GW produces in a full year (capacity_activity_unit_ratio of every technology).
 PJ_PER_GW_YEAR = SECONDS_PER_YEAR * W_PER_GW / J_PER_PJ
-#: עלות הון/קבועה: $/W → מיליון $ ל-GW.
+#: Capital / fixed cost: $/W → million $ per GW.
 CAPEX_FACTOR = W_PER_GW / USD_PER_MUSD
-#: עלות משתנה: $/J → מיליון $ ל-PJ.
+#: Variable cost: $/J → million $ per PJ.
 VAR_FACTOR = J_PER_PJ / USD_PER_MUSD
-#: מקדם פליטה: kg/J → מיליון טון ל-PJ.
+#: Emission factor: kg/J → million tonnes per PJ.
 EMISSION_FACTOR = J_PER_PJ / KG_PER_MT
-#: תקרה "בלי גבול" (GW או PJ) לשנים שאחרי earliestYear.
+#: "No limit" ceiling (GW or PJ) for the years after earliestYear.
 UNBOUNDED = 1e6
-#: הנשאים של טכנולוגיות השימוש, והסחורה שכל אחד צורך.
+#: The carriers of the end-use technologies, and the commodity each consumes.
 CARRIERS = {"electricity": "Electricity", "fuels": "Fuels", "gas": "NaturalGas"}
 CARRIER_TAG = {"electricity": "ELEC", "fuels": "FUEL", "gas": "GAS"}
 
@@ -60,7 +60,9 @@ def energy_system() -> dict:
     return read_json("energySystem.json")
 
 
-def effective_system(overrides: dict | None = None, base_year: int = 2025, horizon_year: int | None = None) -> dict:
+def effective_system(
+    overrides: dict | None = None, base_year: int = PLAN_BASE_YEAR, horizon_year: int | None = None
+) -> dict:
     """The system assumptions of a run: the sample values of energySystem.json with the request's overrides on top.
 
     {discountRate, reserveMargin, carbonPrice: {points} ($/kg; the sample `emissionPenalty` as a flat path from
@@ -94,8 +96,8 @@ def carbon_penalty(system: dict, years: list[int]) -> dict[str, float]:
     return out if any(out.values()) else {}
 
 
-def _clean(d: dict) -> dict:
-    """בלי מפתחות הערה ($comment...)."""
+def _without_comments(d: dict) -> dict:
+    """The dict without its comment keys (`$comment`...)."""
     return {k: v for k, v in d.items() if not k.startswith("$")}
 
 
@@ -105,7 +107,7 @@ def model_years(demand: dict) -> list[int]:
 
 
 def _year_split() -> dict[str, float]:
-    return _clean(energy_system()["timeslices"])
+    return _without_comments(energy_system()["timeslices"])
 
 
 def _shape(profile: dict | None) -> dict[str, float]:
@@ -113,7 +115,7 @@ def _shape(profile: dict | None) -> dict[str, float]:
     split = _year_split()
     if not profile:
         return dict.fromkeys(split, 1.0)
-    p = _clean(profile)
+    p = _without_comments(profile)
     mean = sum(p[ts] * f for ts, f in split.items())
     return {ts: p[ts] / mean for ts in split}
 
@@ -136,10 +138,28 @@ def sector_commodities() -> dict[str, dict]:
     return out
 
 
+def request_warnings(demand: dict, supply: dict) -> list[str]:
+    """What the model builder silently leaves out: demand sectors / sub-sectors and supply sources that the catalogue
+    does not know (an old or hand-edited file). The run still goes ahead; the caller reports these to the user."""
+    known_sectors = set(sector_commodities()) | {s["key"] for s in catalog()["sectors"]}
+    known_sources = {s["key"] for s in catalog()["sources"]}
+    out = []
+    for sec in demand.get("sectors", []):
+        if sec["key"] not in known_sectors:
+            out.append(f"demand sector {sec['key']!r} is not in the catalogue: it is not in the model")
+        for sub in sec.get("subSectors") or []:
+            if sub["key"] not in known_sectors:
+                out.append(f"demand sub-sector {sub['key']!r} is not in the catalogue: it is not in the model")
+    for src in supply.get("sources", []):
+        if src["key"] not in known_sources:
+            out.append(f"supply source {src['key']!r} is not in the catalogue: it is not in the model")
+    return out
+
+
 def end_use_spec(kind: str, carrier: str, override: dict | None = None) -> dict:
     """The end-use technology of a kind and carrier (energySystem.json), with the demand sector's own values on top."""
-    spec = _clean(energy_system()["endUse"][kind][carrier])
-    return {**spec, **_clean((override or {}).get(carrier) or {})}
+    spec = _without_comments(energy_system()["endUse"][kind][carrier])
+    return {**spec, **_without_comments((override or {}).get(carrier) or {})}
 
 
 def end_use_overrides(demand: dict) -> dict[str, dict | None]:
@@ -271,7 +291,7 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
                 "operating_modes": [_mode({CARRIERS[carrier]: 1 / eff}, {commodity: 1.0}, co2=co2)],
             }
             if not kind["switching"]:
-                # בלי מעבר בין נשאים: הנשא מספק בדיוק את החלק שלו בדשבורד
+                # No switching between carriers: the carrier supplies exactly its share in the dashboard
                 t["activity_annual_min"] = {str(y): values.get(y, 0.0) * eff / J_PER_PJ for y in years}
             else:
                 t.update(_economics(spec))
@@ -327,7 +347,7 @@ def _fuels(years: list[int], system: dict) -> list[dict]:
         if limit:
             t["activity_annual_max"] = limit
         techs.append(t)
-    for commodity, b in _clean(es["fuelBlends"]).items():
+    for commodity, b in _without_comments(es["fuelBlends"]).items():
         techs.append(
             {
                 "id": f"BLD_{commodity}",
@@ -364,7 +384,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
             t["capacity_factor"] = {ts: min(1.0, src["capacityFactor"] * v) for ts, v in shape.items()}
         else:
             t["capacity_factor"] = max(es["dispatchableAvailability"], src["capacityFactor"])
-    # הצי הקיים: ההספק בשנת הבסיס, קבוע עד שנת ההוצאה משימוש
+    # The existing fleet: the base-year power, constant until its retirement year
     base = years[0]
     fleet = source_capacity({**src, "retireYear": None}, base) / W_PER_GW if src["enabled"] else 0.0
     retire = src.get("retireYear")
@@ -382,7 +402,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
             }
     start = src.get("earliestYear")
     if mode == "follow" and start is not None:
-        # follow: עקומת הדשבורד יכולה להקדים את earliestYear; אז הבנייה מותרת משנת העלייה הראשונה שלה
+        # follow: the dashboard curve may rise before earliestYear; then building is allowed from its first rising year
         rise = next((int(y) for y, v in t["capacity_gross_min"].items() if v > fleet + 1e-9), None)
         start = start if rise is None else min(start, rise)
     cap = max_annual_build(src)

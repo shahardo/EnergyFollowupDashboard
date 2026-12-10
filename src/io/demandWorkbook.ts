@@ -10,7 +10,8 @@ import { projectNonElectric } from '../model/carriers';
 import { projectDemand, sectorTotalEnergy, seriesAt, subSectorEnergy, type SeriesCarrier } from '../model/demand';
 import { J_PER_PJ, J_PER_TOE, J_PER_TWH } from '../model/units';
 import { yearRange } from '../model/years';
-import type { DemandScenario, DemandSeriesPoint, SectorDemand, SubSector } from '../schema';
+import { DemandScenarioSchema, type DemandScenario, type DemandSeriesPoint, type SectorDemand, type SubSector } from '../schema';
+import { omit } from '../utils/omit';
 
 /** One row of the workbook (the English label columns, the year and the value in `units`). */
 export interface DemandRow {
@@ -62,10 +63,10 @@ const UNIT_J: Record<string, number> = {
 };
 
 /** J per unit of a Units cell, or undefined for an unknown unit. */
-export const joulesPerUnit = (units: string): number | undefined => UNIT_J[units.trim().toUpperCase()];
+const joulesPerUnit = (units: string): number | undefined => UNIT_J[units.trim().toUpperCase()];
 
 /** The carrier a Fuel cell counts as; `null` = not a demand on the energy system (on-site solar). */
-export function carrierOfFuel(fuel: string): SeriesCarrier | null {
+function carrierOfFuel(fuel: string): SeriesCarrier | null {
   const f = fuel.trim().toLowerCase();
   if (f === 'electricity') return 'electricity';
   if (f === 'solar') return null;
@@ -173,9 +174,7 @@ function sumSeries(list: DemandSeriesPoint[][]): DemandSeriesPoint[] {
  */
 function onSeries(s: SectorDemand, series: DemandSeriesPoint[], baseYear: number): SectorDemand {
   const hasNe = series.some((p) => p.fuels > 0 || p.gas > 0);
-  const { sMidYear: _m, nonElectric: _n, ...rest } = s;
-  void _m;
-  void _n;
+  const rest = omit(s, 'sMidYear', 'nonElectric');
   return {
     ...rest,
     baseEnergy: seriesAt(series, baseYear, 'electricity'),
@@ -249,10 +248,9 @@ export function applyDemandRows(
       });
       const total = sumSeries(series);
       const at = (c: SeriesCarrier) => seriesAt(total, baseYear, c);
-      const share = (i: number, c: SeriesCarrier) => (at(c) > 0 ? seriesAt(series[i], baseYear, c) / at(c) : 0);
+      const share = (i: number, c: SeriesCarrier) => (at(c) > 0 ? seriesAt(series[i]!, baseYear, c) / at(c) : 0);
       const subSectors = subList.map((x, i) => {
-        const { growthRate: _g, ...rest } = x;
-        void _g;
+        const rest = omit(x, 'growthRate');
         return {
           ...rest,
           elecShare: share(i, 'electricity'),
@@ -280,6 +278,24 @@ export function applyDemandRows(
       years: Number.isFinite(minYear) ? [minYear, maxYear] : null,
     },
   };
+}
+
+/** The longest scenario name an imported workbook may give (the file's name, cut). */
+export const IMPORTED_NAME_MAX = 100;
+
+/**
+ * An imported scenario ready for the store: named after the file (cut to `IMPORTED_NAME_MAX`, the scenario's own name
+ * when the file has none) and checked against the same schema as a scenario file. Throws `Error` with the first
+ * problem's path and message, so a bad workbook never reaches the store.
+ */
+export function finishImport(scenario: DemandScenario, fileName: string): DemandScenario {
+  const name = fileName.replace(/\.xlsx$/i, '').trim().slice(0, IMPORTED_NAME_MAX) || scenario.name;
+  const parsed = DemandScenarioSchema.safeParse({ ...scenario, name });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`${issue!.path.join('.') || '(root)'}: ${issue!.message}`);
+  }
+  return parsed.data;
 }
 
 /** The workbook labels a dashboard sector or sub-sector is written under: English and Hebrew. */
@@ -358,7 +374,7 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
     const l = EXPORT_LABELS[key] ?? { en: ['Dashboard', 'Dashboard', key, ''], he: ['דשבורד', 'דשבורד', label, ''] };
     const [fEn, fHe] = FUEL_LABELS[carrier];
     years.forEach((year, i) => {
-      out.push([...l.en, '', fEn, 'TOE', ...l.he, '', '', fHe, '', year, values[i] / J_PER_TOE]);
+      out.push([...l.en, '', fEn, 'TOE', ...l.he, '', '', fHe, '', year, values[i]! / J_PER_TOE]);
     });
   };
   const neOf = (s: SectorDemand, c: 'fuels' | 'gas') => years.map((y) => ne.get(`${s.key}|${y}`)?.[c] ?? 0);
@@ -376,8 +392,8 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
           return sub.fuelShare;
         };
         emit(sub.key, sub.label, 'electricity', years.map((y) => subSectorEnergy(s, sub, y, baseYear, horizonYear)));
-        emit(sub.key, sub.label, 'fuels', years.map((y, i) => fuels[i] * share(y, 'fuels')));
-        emit(sub.key, sub.label, 'gas', years.map((y, i) => gas[i] * share(y, 'gas')));
+        emit(sub.key, sub.label, 'fuels', years.map((y, i) => fuels[i]! * share(y, 'fuels')));
+        emit(sub.key, sub.label, 'gas', years.map((y, i) => gas[i]! * share(y, 'gas')));
       }
       continue;
     }
@@ -391,11 +407,25 @@ export function demandRows(scenario: DemandScenario): DemandSheetRow[] {
 /** A cell as text (numbers and empty cells included). */
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
+/** The sheet has no Year / Value / Fuel columns: it is not a demand sheet. */
+export class MissingColumnsError extends Error {
+  constructor() {
+    super('missing columns');
+  }
+}
+
+/** The rows of a demand sheet, and how many non-blank rows had no usable year or value. */
+export interface ParsedDemandSheet {
+  rows: DemandRow[];
+  skipped: number;
+}
+
 /**
  * Rows from a sheet's cell values (first row = headers). Columns are found by their English header (Year and Value
- * also by their Hebrew one), so their order doesn't matter. Throws when the Year, Value or Fuel column is missing.
+ * also by their Hebrew one), so their order doesn't matter. Throws `MissingColumnsError` when the Year, Value or Fuel
+ * column is missing. A row without a usable year or value is left out and counted in `skipped` (blank lines are not).
  */
-export function parseDemandSheet(cells: unknown[][]): DemandRow[] {
+export function parseDemandSheet(cells: unknown[][]): ParsedDemandSheet {
   const header = (cells[0] ?? []).map((h) => norm(text(h)));
   const col = (...names: string[]) => header.findIndex((h) => names.some((n) => norm(n) === h));
   const idx = {
@@ -409,24 +439,32 @@ export function parseDemandSheet(cells: unknown[][]): DemandRow[] {
     year: col('Year', 'שנה'),
     value: col('Value', 'ערך'),
   };
-  if (idx.year < 0 || idx.value < 0 || idx.fuel < 0) throw new Error('missing columns');
+  if (idx.year < 0 || idx.value < 0 || idx.fuel < 0) throw new MissingColumnsError();
   const get = (r: unknown[], i: number) => (i < 0 ? '' : text(r[i]).trim());
-  return cells.slice(1).flatMap((r) => {
-    const year = Number(get(r, idx.year));
-    const value = typeof r[idx.value] === 'number' ? (r[idx.value] as number) : Number(get(r, idx.value));
-    if (!Number.isFinite(year) || !Number.isFinite(value) || get(r, idx.value) === '') return [];
-    return [
-      {
-        sector: get(r, idx.sector),
-        subSector: get(r, idx.subSector),
-        domain: get(r, idx.domain),
-        subDomain: get(r, idx.subDomain),
-        engine: get(r, idx.engine),
-        fuel: get(r, idx.fuel),
-        units: get(r, idx.units),
-        year: Math.round(year),
-        value,
-      },
-    ];
-  });
+  const rows: DemandRow[] = [];
+  let skipped = 0;
+  for (const r of cells.slice(1)) {
+    if (r.every((c) => text(c).trim() === '')) continue; // a blank line is not a problem
+    const yearText = get(r, idx.year);
+    const year = Number(yearText);
+    const valueText = get(r, idx.value);
+    const value = typeof r[idx.value] === 'number' ? (r[idx.value] as number) : Number(valueText);
+    // An empty Year cell is `Number('') = 0`, not a year: such a row (like one with no value) is skipped and counted.
+    if (yearText === '' || !Number.isFinite(year) || valueText === '' || !Number.isFinite(value)) {
+      skipped += 1;
+      continue;
+    }
+    rows.push({
+      sector: get(r, idx.sector),
+      subSector: get(r, idx.subSector),
+      domain: get(r, idx.domain),
+      subDomain: get(r, idx.subDomain),
+      engine: get(r, idx.engine),
+      fuel: get(r, idx.fuel),
+      units: get(r, idx.units),
+      year: Math.round(year),
+      value,
+    });
+  }
+  return { rows, skipped };
 }

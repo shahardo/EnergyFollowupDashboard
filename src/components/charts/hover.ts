@@ -1,17 +1,17 @@
-/** רצועה בגרף: בין גבול תחתון לעליון בכל שנה (ערכי הנתונים, אחרי הערימה). */
+/** A band in the chart: between a lower and an upper bound in each year (the data values, after stacking). */
 export interface HoverBand {
   seriesIndex: number;
   lower: number[];
   upper: number[];
 }
 
-/** קו בגרף (ביקוש, השוואה): ערך לכל שנה, null = אין. */
+/** A line in the chart (demand, comparison): a value for each year, null = none. */
 export interface HoverLine {
   seriesIndex: number;
   values: (number | null)[];
 }
 
-/** ערך בשבר אינדקס f, בקו ישר בין שתי השנים הסמוכות (כמו שהגרף מצייר). null אם אחד הקצוות חסר. */
+/** The value at fractional index f, on a straight line between the two adjacent years (as the chart draws it). null if one of the ends is missing. */
 function lerpAt(values: (number | null)[], f: number): number | null {
   if (values.length === 0) return null;
   const i = Math.max(0, Math.min(values.length - 1, Math.floor(f)));
@@ -24,9 +24,9 @@ function lerpAt(values: (number | null)[], f: number): number | null {
 }
 
 /**
- * הסדרה שמתחת לסמן: קודם קו בטווח tolerance (ביחידות הנתונים), אחר כך הרצועה שמכילה את הערך.
- * הרצועות נבדקות בסדר שהתקבל (הראשונה גוברת, למשל פס ההפחתות שמצויר מעל הערימה).
- * f = האינדקס השברי של השנה, value = הערך בציר Y בנקודת הסמן.
+ * The series under the pointer: first a line within tolerance (in data units), then the band that contains the value.
+ * The bands are checked in the order received (the first wins, for example the reductions band drawn above the stack).
+ * f = the fractional index of the year, value = the Y-axis value at the pointer.
  */
 export function pickHovered(
   bands: HoverBand[],
@@ -52,7 +52,7 @@ export function pickHovered(
   return null;
 }
 
-/** גבולות הרצועות של ערימה: לכל שכבה, מהסכום שמתחתיה ועד הסכום כולל אותה (null = 0). */
+/** The band bounds of a stack: for each layer, from the sum below it up to the sum including it (null = 0). */
 export function stackBands(base: number[] | null, layers: { seriesIndex: number; values: (number | null)[] }[]) {
   const n = layers[0]?.values.length ?? base?.length ?? 0;
   let acc = base ? base.slice() : new Array<number>(n).fill(0);

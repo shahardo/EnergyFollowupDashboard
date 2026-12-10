@@ -71,6 +71,21 @@ def test_series_matches_the_engine(client):
     assert_close(r.json(), compute_series(compute_demand_series(p["demand"]), p["supply"]))
 
 
+def test_a_scenario_without_rules_gets_the_policys_rules_explicitly(client):
+    p = pair("medium", "tested")
+    bare = {
+        **p,
+        "supply": {
+            **p["supply"],
+            "sources": [{k: v for k, v in s.items() if k != "rule"} for s in p["supply"]["sources"]],
+        },
+    }
+    full = client.post("/api/plan-supply", json=p).json()
+    filled = client.post("/api/plan-supply", json=bare).json()
+    assert [x["energy"] for x in filled["fuels"]] == [x["energy"] for x in full["fuels"]]
+    assert any(x["source"] == "importClean" and x["energy"] > 0 for x in filled["fuels"])
+
+
 def test_compute_endpoints(client):
     p = pair("high", "tested")
     assert client.post("/api/plan-supply", json=p).json()["electricKeys"][0] == "solar"
@@ -267,7 +282,120 @@ def test_a_v1_file_is_converted_to_si_on_save(client):
 
 def test_run_in_request_returns_the_finished_run(tmp_path):
     # Cloud Run: the submit request stays open until the solve ends
-    with make_client(tmp_path, run_in_request=True) as c:
+    with make_client(tmp_path, run_in_request=True, run_token="s3cret") as c:
+        c.headers["X-Run-Token"] = "s3cret"
         run = c.post("/api/osemosys/runs", json={**pair(), "runMode": "follow"}).json()
         assert run["status"] == "done", run
         assert c.get(f"/api/osemosys/runs/{run['id']}/result").json()["status"] == "optimal"
+
+
+# ── WP-1: bounded inputs, fail-closed auth ──
+COMPUTE_ROUTES = ["series", "plan-supply", "auto-adjust", "apply-plan-rules"]
+
+
+def _post_all(c: TestClient, body: dict) -> dict[str, int]:
+    codes = {r: c.post(f"/api/{r}", json=body).status_code for r in COMPUTE_ROUTES}
+    codes["runs"] = c.post("/api/osemosys/runs", json=body).status_code
+    return codes
+
+
+def test_unbounded_years_are_rejected_on_every_compute_route(client):
+    p = pair()
+    p["demand"]["horizonYear"] = 2_000_000_000
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    p["demand"]["baseYear"] = -(10**9)
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    rule_source = next(s for s in p["supply"]["sources"] if s.get("rule"))
+    rule_source["rule"]["start"] = -(10**9)
+    assert set(_post_all(client, p).values()) == {422}
+
+
+def test_oversized_lists_are_rejected(client):
+    p = pair()
+    p["supply"]["sources"] = p["supply"]["sources"] * 20
+    assert set(_post_all(client, p).values()) == {422}
+    p = pair()
+    p["demand"]["sectors"] = p["demand"]["sectors"] * 20
+    assert set(_post_all(client, p).values()) == {422}
+
+
+def test_a_hosted_server_without_a_token_does_not_start(tmp_path, monkeypatch):
+    monkeypatch.setenv("K_SERVICE", "energy")
+    for token in (None, "", "   "):
+        monkeypatch.setenv("RUN_TOKEN", token or "")
+        with pytest.raises(RuntimeError, match="RUN_TOKEN"):
+            make_client(tmp_path, run_token=Settings().run_token)
+    monkeypatch.setenv("RUN_TOKEN", "s3cret")
+    with make_client(tmp_path, run_token=Settings().run_token) as c:
+        assert c.get("/api/health").json()["tokenRequired"] is True
+    # local development (no K_SERVICE, no RUN_IN_REQUEST) still runs without a token
+    monkeypatch.delenv("K_SERVICE")
+    monkeypatch.delenv("RUN_TOKEN")
+    with make_client(tmp_path) as c:
+        assert c.get("/api/health").json()["tokenRequired"] is False
+    with pytest.raises(RuntimeError, match="RUN_TOKEN"):
+        make_client(tmp_path, run_in_request=True)
+
+
+def test_a_non_ascii_token_is_a_401_not_a_500(tmp_path):
+    with make_client(tmp_path, run_token="s3cret") as c:
+        r = c.post("/api/scenarios", json=envelope(), headers={"X-Run-Token": "שלום".encode()})
+        assert r.status_code == 401
+
+
+# ── WP-3: corrupt state files ──
+def test_corrupt_state_files_do_not_stop_the_server(tmp_path):
+    state = tmp_path / "state"
+    (state / "scenarios").mkdir(parents=True)
+    (state / "runs").mkdir(parents=True)
+    good = {"id": "good1", "status": "done", "createdAt": "2026-01-01T00:00:00Z", "request": {}}
+    (state / "runs" / "good1.json").write_text(json.dumps(good))
+    (state / "runs" / "bad1.json").write_text('{"id": "bad1", "status": "run')  # truncated mid-write
+    (state / "scenarios" / "bad2.json").write_bytes(b"\xff\xfe not json")
+    (state / "scenarios" / "odd3.json").write_text("[]")  # valid JSON, wrong shape
+    with make_client(tmp_path) as c:
+        assert [r["id"] for r in c.get("/api/osemosys/runs").json()] == ["good1"]
+        assert c.get("/api/scenarios").json() == []
+        assert c.get("/api/osemosys/runs/bad1").status_code == 404
+        assert c.get("/api/scenarios/bad2").status_code == 404
+        assert c.get("/api/scenarios/odd3").status_code == 404
+    assert (state / "runs" / "bad1.json.corrupt").exists()
+    assert (state / "scenarios" / "bad2.json.corrupt").exists()
+    assert not (state / "runs" / "bad1.json").exists()
+
+
+def test_stuck_runs_are_failed_even_when_there_are_many_files(tmp_path):
+    from api.store import Store
+
+    store = Store(tmp_path)
+    for i in range(30):
+        store._write(store.run_path(f"r{i:02d}"), {"id": f"r{i:02d}", "status": "running", "createdAt": f"{i:02d}"})
+    assert store.fail_interrupted() == 30
+    assert store.get_run("r00")["status"] == "failed"
+
+
+def test_a_full_queue_answers_429_and_an_oversized_body_413(tmp_path, monkeypatch):
+    from api.runner import Runner
+
+    monkeypatch.setattr(Runner, "_tick", lambda self: None)  # nothing starts, so the runs stay queued
+    with make_client(tmp_path, max_queued_runs=2, max_body_bytes=2_000_000) as c:
+        assert c.post("/api/osemosys/runs", json=pair()).status_code == 200
+        assert c.post("/api/osemosys/runs", json=pair()).status_code == 200
+        full = c.post("/api/osemosys/runs", json=pair())
+        assert full.status_code == 429 and "queue is full" in full.json()["detail"]
+        assert len(c.get("/api/osemosys/runs").json()) == 2
+        big = c.post("/api/series", content=b"x" * 2_500_000, headers={"content-type": "application/json"})
+        assert big.status_code == 413
+        assert c.post("/api/series", json=pair()).status_code == 200  # an ordinary request is unaffected
+
+
+def test_settings_are_range_checked():
+    import pytest
+
+    from api.deps import check_settings
+
+    for bad in ({"max_queued_runs": 0}, {"run_keep": 0}, {"max_body_bytes": 10}):
+        with pytest.raises(RuntimeError):
+            check_settings(Settings(**bad))

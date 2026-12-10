@@ -38,7 +38,7 @@ def final_use_key(tech_id: str) -> str:
     return FINAL_USE_KEY
 
 
-#: הגבלת זמן ברירת המחדל לפתרון (שניות).
+#: Default time limit for a solve (seconds).
 DEFAULT_TIME_LIMIT = 1800
 
 
@@ -96,7 +96,8 @@ def summarize(solution, demand: dict, system: dict | None = None) -> dict[str, A
                 {"year": y, "source": s["key"], "electricity": elec[y], "hydrogen": h2[y], "fuelImport": fuel[y]}
             )
 
-    # תמהיל הנשאים: האנרגיה הסופית שכל טכנולוגיית שימוש צורכת (הפעילות = התפוקה השימושית, חלקי היעילות)
+    # Carrier mix: the final energy each end-use technology consumes
+    # (activity = useful output, divided by the efficiency)
     end_use = []
     kinds = sector_commodities()
     kind_of = {v["commodity"]: v["kind"] for v in kinds.values()}

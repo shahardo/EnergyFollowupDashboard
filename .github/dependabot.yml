@@ -1,0 +1,16 @@
+# Weekly update pull requests. The Python pins live in backend/constraints*.txt (compiled with uv, see CLAUDE.md), so
+# Dependabot proposes the pyproject.toml bounds; regenerate the constraints files when taking such an update.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

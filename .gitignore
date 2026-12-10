@@ -12,5 +12,13 @@ __pycache__
 # Logs and test output
 *.log
 test-results
-__pycache__
 build-version.txt
+
+# Local environment, editor and tool caches
+.env*
+.DS_Store
+coverage/
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.xml
