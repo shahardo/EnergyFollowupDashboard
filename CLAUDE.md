@@ -85,14 +85,15 @@ src/
     math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower (never -0), roundEditedPower (the slider / anchor rows: 0.01 GW, but 1 MW under 0.1 GW so a MW-scale source keeps its size), round2, lerpSeries (the one linear interpolator, explicit before-the-first-point mode; Python `lerp_series`) and sumByYear (the one per-year sum), pchip (ignores non-finite points)
     series.ts            computeDemandSeries (sectors → gross → measures → net) and computeSeries (+ supply, gap):
                          the whole chain, used by useSeries and the fit script
-    demand.ts            sectorTWh, projectDemand, demandTotals, peakFromEnergy
+    demand.ts            sectorEnergy, sectorTotalEnergy, subSectorEnergy, seriesAt, projectDemand, demandTotals, peakFromEnergy
     supply.ts            interpolateCapacity, sourceCapacity, computeSupply, setCapacityAt, scaleCapacityFrom (slider: scales
                          every anchor from SCALE_FROM_YEAR = 2030 to the horizon by new/old horizon value)
     measures.ts          rampShare, applyMeasures, netTotals (energy efficiency + energy saving)
     sliderRange.ts       centeredRange (slider range with the base value exactly in the middle)
     constants.ts         FIRM_CREDIT_MIN (firm-source threshold), REPORT_EPS (twin: backend/energy_model/constants.py)
     gap.ts               computeGap
-    fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
+    kpis.ts              gasFleet / peakGasFleet (installed GW of the gas-burning sources), cumulativeGasBcm (gas burnt for power + direct gas), kpiYears (the KPI cards' years)
+    fuel.ts              factorOf / factorsOf (a source's efficiency, emission factor and whether it burns gas: its own fields, else the fallback tables for an old file or an unknown key), sourcePrimaryEnergy, sourceGasVolume, sourceCo2, fuelRatios (per year, per J of electricity: primary energy, gas m³, CO₂ kg), fuelGasVolume / fuelCo2 (fuels used directly)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
                          measureNonElectric (same measures as electricity), fuelRulesOf / fuelShares / fuelSupplyPoints (clean / hydrogen / fossil: read straight from the two fuel sources' rules)
     rules.ts             the common build-out rule (`SourceRule` on a supply source): ruleCapacity (initial + rate from the start year, smoothstep
@@ -375,16 +376,16 @@ matching chart elsewhere too; there is no separate "תצוגה" control in the t
 light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
 (BCM, teal), **פליטות** (tCO₂eq, grape); captions and button text use the category colour (`--unit-*` in `UnitsControl.module.css`).
 `twh` energy, `gw` installed GW vs. peak, `gweff` effective (firm) GW = installed × capacity credit vs. peak (`isPowerUnits` in `uiStore` covers both), `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
-lifecycle emissions in million tCO₂eq (`EMISSION_FACTOR` in `model/fuel.ts`, Mt per TWh, IPCC AR5 medians as sample values;
-storage and electricity import 0, unknown keys 0).
-`model/fuel.ts`: `Mtoe = TWh / eff × 0.086`, `BCM = TWh / eff / 10.3` for `gas`/`lng` only; `PRIMARY_EFFICIENCY` per
-source key (IEA convention: gas 0.5, coal 0.38, other fuels 0.4–0.5, nuclear/fusion 0.33, geothermal 0.1, solar/wind/
-electricity import/unknown 1). The supply chart converts each source (in BCM only gas sources are stacked); its footer note explains the mode (BCM: gas
+lifecycle emissions in million tCO₂eq (each source's `emissionFactor`, kg per J, IPCC AR5 medians as sample values; `DEFAULT_EMISSION` in
+`model/fuel.ts` is only the fallback for a source without one: storage and electricity import 0, unknown keys 0).
+`model/fuel.ts`: gas volume = `energy / efficiency / J_PER_M3_GAS` for the sources that burn natural gas or LNG only; the source's `efficiency` (IEA
+convention as sample values: gas 0.5, coal 0.38, other fuels 0.4–0.5, nuclear/fusion 0.33, geothermal 0.1, solar/wind/electricity import 1;
+`DEFAULT_EFFICIENCY` is the fallback); a non-positive efficiency gives no primary energy or gas, in both engines. The supply chart converts each source (in BCM only gas sources are stacked); its footer note explains the mode (BCM: gas
 burnt for power; tCO₂eq: lifecycle emissions) since the title itself ("אספקה לפי:", see **View selector** below) no longer names the unit. In BCM and
 tCO₂eq modes the **demand chart shows שעט"ן**. **שעט"ן is final energy in both charts** (TWh × 0.086:
 `useDemandChart`, and `SUPPLY_VALUE.toe` / `ratioOf('toe')` in `unitSeries.ts`), so the supply chart's demand line equals
-the demand chart's net line and never moves with the supply mix; plant losses are not counted (`sourceMtoe` /
-`PRIMARY_EFFICIENCY` remain in `fuel.ts` but the charts don't use them). BCM / tCO₂eq still use `fuelRatios` (the mix).
+the demand chart's net line and never moves with the supply mix; plant losses are not counted
+(`primaryPerJ` of `fuelRatios` is computed but no chart reads it). BCM / tCO₂eq use `fuelRatios` (the mix).
 **Total-energy unit menu** (`uiStore.energyUnit`: `mtoe` default / `pj` / `twh`, persisted, shared by every tab): every
 **total-energy** chart (the plan charts in `toe` mode, the demand chart also in BCM / tCO₂eq mode, and the
 optimisation tab's final-energy chart) shows `EnergyUnitSelect` (`components/charts/`) in place of its Y-axis name:
@@ -516,7 +517,7 @@ that still has an earlier default label). The existing thermo-solar fleet (`csp`
 0.5 GW/y), agro-PV (from 2035, 0.5 GW/y), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
 arc to 0.2 GW/y) and fusion (from 2040, 5-year arc to 0.5 GW/y); gas fills the rest. Fuels: clean fuels (from 2030, to 20% of fuel
 demand at the horizon) and hydrogen (from 2040, to 10%), fossil-fuel import fills the rest; direct gas = its demand. Fuel
-units (`fuel.ts`: `fuelMtoe`, `fuelBcm`, `fuelMtCo2` with combustion factors) have no plant efficiency.
+units (`fuel.ts`: `fuelGasVolume`, `fuelCo2` with combustion factors) have no plant efficiency.
 
 **Land use** (`model/landUse.ts`, `backend/energy_model/landuse.py`, in the goldens): every supply source may carry `landUse` (m² per W of
 installed power; the UI shows dunam/MW, ×1000) and `landUseImprovement` (fraction per year); both are catalogue `defaults`, sample values (PV fields
