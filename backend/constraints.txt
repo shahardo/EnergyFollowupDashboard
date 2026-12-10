@@ -118,7 +118,7 @@ packaging==26.4
     #   linopy
     #   pytest
     #   xarray
-pandas==2.3.3
+pandas==3.1.2
     # via
     #   energy-model (pyproject.toml)
     #   tz-osemosys
