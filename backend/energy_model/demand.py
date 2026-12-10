@@ -23,6 +23,8 @@ def _logistic(t: float, k: float, mid: float) -> float:
 
 def series_at(series: list[dict], year: int, carrier: str) -> float:
     """The value of a yearly series in a year (J): linear between its points, flat outside them (seriesAt)."""
+    if not series:
+        return 0.0
     first, last = series[0], series[-1]
     if year <= first["year"]:
         return first[carrier]
@@ -107,7 +109,9 @@ def sub_fuel_share(sector: Sector, sub: dict, year: int, carrier: str) -> float:
 
 
 def peak_from_energy(energy: float, load_factor: float) -> float:
-    """שיא (W) של אנרגיה שנתית (J): E / (שנה × load factor)."""
+    """Peak (W) of an annual energy (J): E / (year x load factor); 0 for a load factor that is not positive."""
+    if not load_factor > 0:
+        return 0.0
     return energy / (SECONDS_PER_YEAR * load_factor)
 
 

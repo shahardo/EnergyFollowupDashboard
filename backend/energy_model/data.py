@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from functools import lru_cache
@@ -34,9 +35,13 @@ def read_json(rel: str) -> dict:
 
 
 @lru_cache
-def catalog() -> dict:
-    """הקטלוג המשותף (catalog.json)."""
+def _catalog() -> dict:
     return read_json("catalog.json")
+
+
+def catalog() -> dict:
+    """The shared catalogue (catalog.json): a copy each call, so a caller may change it without touching the cache."""
+    return copy.deepcopy(_catalog())
 
 
 def demand_preset(level: str) -> dict:
@@ -51,8 +56,8 @@ def supply_preset(level: str, policy: str) -> dict:
 
 def with_channel_defaults(source: dict) -> dict:
     """A policy-template source with the channel's static fields from the catalogue (the template's own fields win)."""
-    defaults = next((c["defaults"] for c in catalog()["sources"] if c["key"] == source["key"]), {})
-    return {**defaults, **source}
+    defaults = next((c["defaults"] for c in _catalog()["sources"] if c["key"] == source["key"]), {})
+    return {**copy.deepcopy(defaults), **source}
 
 
 def history_until() -> int:
@@ -66,8 +71,13 @@ def policy_template(policy: str) -> dict:
     return {**data, "sources": [with_channel_defaults(s) for s in data["sources"]]}
 
 
-@lru_cache
 def plan_presets() -> dict:
+    """The plan rules of every policy (a copy each call: see `_plan_presets`)."""
+    return copy.deepcopy(_plan_presets())
+
+
+@lru_cache
+def _plan_presets() -> dict:
     """כללי התכנון לכל מדיניות, עם הסולארי של שנת הבסיס מתבנית המדיניות המוצהרת (כמו scenarioPlan.ts)."""
     raw = read_json("planPresets.json")
     solar = next((s for s in policy_template("declared")["sources"] if s["key"] == "solar"), None)

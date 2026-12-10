@@ -81,7 +81,7 @@ src/
     units.ts             SI constants (SECONDS_PER_YEAR, J_PER_TWH, W_PER_GW, J_PER_TOE, KG_PER_MT, M3_PER_BCM, J_PER_M3_GAS),
                          energyOf / powerOf, display converters toTWh/fromTWh, toGW/fromGW, toMW, toMtoe, toBCM, toMt, toPct/fromPct
     years.ts             yearRange (re-exports SECONDS_PER_YEAR)
-    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower, round2
+    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower (never -0), roundEditedPower (the slider / anchor rows: 0.01 GW, but 1 MW under 0.1 GW so a MW-scale source keeps its size), round2, pchip (ignores non-finite points)
     series.ts            computeDemandSeries (sectors → gross → measures → net) and computeSeries (+ supply, gap):
                          the whole chain, used by useSeries and the fit script
     demand.ts            sectorTWh, projectDemand, demandTotals, peakFromEnergy

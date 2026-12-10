@@ -216,7 +216,7 @@ export function idealSupply(
   const fill = autoFill(demand, { ...fleet, fillPriority }, { startYear });
   // ההשלמה עובדת בשנות עוגן; בין העוגנים יכול להישאר פער קטן, ומשלימים אותו שנה אחר שנה.
   const filled = topUpEveryYear(demand, fill.scenario, { startYear });
-  const last = years[years.length - 1];
+  const last = years[years.length - 1] ?? baseYear;
   const added: Record<string, number> = {};
   for (const s of filled.sources) {
     const before = fleet.sources.find((f) => f.key === s.key)!;

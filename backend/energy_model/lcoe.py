@@ -75,18 +75,23 @@ def _fuel_per_j(source: Source, system: System, year: int) -> float:
     fuel = source.get("inputFuel")
     if not fuel:
         return 0.0
-    return fuel_price_at(system, fuel, year) / (source.get("efficiency") or 1)
+    efficiency = source.get("efficiency")
+    efficiency = 1 if efficiency is None else efficiency
+    return fuel_price_at(system, fuel, year) / efficiency if efficiency > 0 else 0.0
 
 
 def lcoe(source: Source, system: System, base_year: int, build_year: int | None = None) -> dict | None:
     """The LCOE of a plant built in `build_year`: {lcoe, parts, buildYear, cf} ($/MWh), or None for a source with no
-    life or CF or one that runs on Electricity."""
+    life or CF, one that runs on Electricity, or a fuel burner whose efficiency is not positive."""
     if build_year is None:
         build_year = default_build_year(source, base_year)
     life = source.get("operatingLife")
     cf = source["capacityFactor"]
     if not life or not cf > 0 or source.get("inputFuel") == "Electricity":
         return None
+    efficiency = source.get("efficiency")
+    if source.get("inputFuel") and efficiency is not None and not efficiency > 0:
+        return None  # burns fuel, makes nothing
     r = system["discountRate"]
     energy = SECONDS_PER_YEAR * cf
     ef = source.get("emissionFactor") or 0

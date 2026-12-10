@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .core import INF, round_power, year_range
+from .core import INF, round_edited_power, year_range
 from .demand import apply_measures, demand_totals, net_totals, project_demand
 from .units import energy_of
 
@@ -93,7 +93,7 @@ def scale_capacity_from(points: list[dict], from_year: int, horizon_year: int, p
         if p["year"] == horizon_year:
             out.append({"year": p["year"], "power": power})
         elif from_year <= p["year"] < horizon_year:
-            out.append({"year": p["year"], "power": round_power(p["power"] * factor)})
+            out.append({"year": p["year"], "power": round_edited_power(p["power"] * factor)})
         else:
             out.append(p)
     return out

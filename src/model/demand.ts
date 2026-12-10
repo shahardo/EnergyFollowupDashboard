@@ -19,6 +19,7 @@ export type SeriesCarrier = 'electricity' | 'fuels' | 'gas';
  * The value of a yearly series in a year (J): linear between its points (sorted by year), flat outside them.
  */
 export function seriesAt(series: DemandSeriesPoint[], year: number, carrier: SeriesCarrier): number {
+  if (series.length === 0) return 0;
   const first = series[0];
   const last = series[series.length - 1];
   if (year <= first.year) return first[carrier];
@@ -123,8 +124,9 @@ export function projectSubSectors(scenario: DemandScenario): SubSectorPoint[] {
   return out;
 }
 
-/** שיא (W) של אנרגיה שנתית (J) במקדם עומס: E / (שנה × load factor). */
+/** Peak (W) of an annual energy (J) at a load factor: E / (year × load factor); 0 for a load factor that is not positive. */
 export function peakFromEnergy(energy: number, loadFactor: number): number {
+  if (!(loadFactor > 0)) return 0;
   return energy / (SECONDS_PER_YEAR * loadFactor);
 }
 

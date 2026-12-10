@@ -79,12 +79,12 @@ def factors_of(sources: list[dict]) -> Callable[[str], dict]:
 
 def source_primary_energy(f: dict, energy: float) -> float:
     """אנרגיה ראשונית (J) של מקור שמייצר energy (J) חשמל."""
-    return energy / f["efficiency"]
+    return energy / f["efficiency"] if f["efficiency"] > 0 else 0.0
 
 
 def source_gas_volume(f: dict, energy: float) -> float:
     """צריכת הגז (m³) של מקור; 0 למקור שאינו גז."""
-    return energy / f["efficiency"] / J_PER_M3_GAS if f["burnsGas"] else 0.0
+    return energy / f["efficiency"] / J_PER_M3_GAS if f["burnsGas"] and f["efficiency"] > 0 else 0.0
 
 
 def source_co2(f: dict, energy: float) -> float:

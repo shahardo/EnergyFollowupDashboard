@@ -68,7 +68,13 @@ class DemandSeriesPoint(Model):
     gas: NonNeg
 
 
-DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1, max_length=200)]
+def _sorted_by_year(points: list[DemandSeriesPoint]) -> list[DemandSeriesPoint]:
+    if any(b.year < a.year for a, b in zip(points, points[1:])):
+        raise ValueError("series must be sorted by year")
+    return points
+
+
+DemandSeries = Annotated[list[DemandSeriesPoint], Field(min_length=1, max_length=200), AfterValidator(_sorted_by_year)]
 
 
 class SubSector(Model):

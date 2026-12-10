@@ -71,11 +71,12 @@ export function factorsOf(sources: FactorInput[]): (key: string) => SourceFactor
 }
 
 /** אנרגיה ראשונית (J) של מקור שמייצר energy (J) חשמל. */
-export const sourcePrimaryEnergy = (f: SourceFactor, energy: number): number => energy / f.efficiency;
+export const sourcePrimaryEnergy = (f: SourceFactor, energy: number): number =>
+  f.efficiency > 0 ? energy / f.efficiency : 0;
 
 /** צריכת הגז (m³) של מקור שמייצר energy (J) חשמל; 0 למקור שאינו גז. */
 export const sourceGasVolume = (f: SourceFactor, energy: number): number =>
-  f.burnsGas ? energy / f.efficiency / J_PER_M3_GAS : 0;
+  f.burnsGas && f.efficiency > 0 ? energy / f.efficiency / J_PER_M3_GAS : 0;
 
 /** פליטות (kg CO₂eq) של מקור שמייצר energy (J) חשמל. */
 export const sourceCo2 = (f: SourceFactor, energy: number): number => energy * f.emissionFactor;

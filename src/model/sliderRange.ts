@@ -14,6 +14,7 @@ const niceStep = (span: number) => (span <= 2 ? 0.05 : span <= 10 ? 0.1 : span <
  * floor, אם ניתן, הוא הגבול התחתון (למשל 0 להספק): אז הטווח הוא floor..2×base, והבסיס עדיין באמצע.
  */
 export function centeredRange(base: number, minSpan: number, floor?: number): SliderRange {
+  if (!Number.isFinite(base)) base = 0; // a NaN / Infinity base never gives NaN bounds
   let span = Math.max(minSpan, Math.abs(base));
   if (floor !== undefined && base - span < floor) {
     // לא יורדים מתחת ל-floor: הטווח הוא floor..2×base, והבסיס עדיין באמצע.

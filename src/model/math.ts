@@ -1,5 +1,5 @@
 /** עזרי חישוב קטנים שמשותפים לכמה מודולים במודל. */
-import { W_PER_GW } from './units';
+import { W_PER_GW, W_PER_MW } from './units';
 
 /** v בתוך הטווח lo..hi. */
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -20,10 +20,22 @@ export const POWER_STEP = 0.01 * W_PER_GW;
  * עיגול הספק (W) כלפי מעלה לצעד של 0.01 GW, עם סובלנות קטנה כדי ש-1.2300000001 GW לא יהפוך ל-1.24.
  * ההשלמה האוטומטית מעגלת כלפי מעלה כדי שהעיגול לא ישאיר פער קטן.
  */
-export const roundUpPower = (w: number): number => Math.ceil(w / POWER_STEP - 1e-6) * POWER_STEP;
+export const roundUpPower = (w: number): number => Math.ceil(w / POWER_STEP - 1e-6) * POWER_STEP + 0; // + 0: never -0
 
 /** עיגול רגיל של הספק (W) לצעד של 0.01 GW. */
-export const roundPower = (w: number): number => Math.round(w / POWER_STEP) * POWER_STEP;
+export const roundPower = (w: number): number => Math.round(w / POWER_STEP) * POWER_STEP + 0; // + 0: never -0
+
+/** Below this power (W) the editing helpers round to 1 MW instead of 0.01 GW, so MW-scale sources keep their size. */
+export const SMALL_POWER = 10 * POWER_STEP;
+
+/**
+ * Rounding of a power (W) that the user edits (the slider and the anchor rows): 0.01 GW like `roundPower`, but 1 MW for
+ * powers under 0.1 GW, since a 0.01 GW step would turn 7 MW into 10 MW and 4 MW into 0.
+ */
+export const roundEditedPower = (w: number): number => {
+  const step = Math.abs(w) < SMALL_POWER ? W_PER_MW : POWER_STEP;
+  return Math.round(w / step) * step + 0;
+};
 
 /** עיגול רגיל ל-0.01. */
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
@@ -32,9 +44,14 @@ export const round2 = (v: number): number => Math.round(v * 100) / 100;
  * Monotone piecewise cubic Hermite interpolation (PCHIP, Fritsch-Carlson) through the points (xs[i], ys[i]), xs
  * ascending, evaluated at x. Passes exactly through every point and never overshoots: between two points the curve stays
  * between their values (flat across a plateau), and a local extremum is always at a point. Outside the points it holds
- * the end values.
+ * the end values. Points with a non-finite coordinate are ignored; no points, or a non-finite x, give 0.
  */
-export function pchip(xs: number[], ys: number[], x: number): number {
+export function pchip(allXs: number[], allYs: number[], x: number): number {
+  // Points with a non-finite coordinate are ignored, and a non-finite x gives 0, so a NaN never comes out.
+  if (!Number.isFinite(x)) return 0;
+  const keep = [...allXs.keys()].filter((i) => Number.isFinite(allXs[i]) && Number.isFinite(allYs[i]));
+  const xs = keep.length === allXs.length ? allXs : keep.map((i) => allXs[i]);
+  const ys = keep.length === allXs.length ? allYs : keep.map((i) => allYs[i]);
   const n = xs.length;
   if (n === 0) return 0;
   if (n === 1 || x <= xs[0]) return ys[0];

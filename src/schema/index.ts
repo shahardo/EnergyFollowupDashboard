@@ -33,7 +33,11 @@ export const DemandSeriesPointSchema = z.object({
  * value and the growth curve: the value in a year is interpolated linearly between the points (held flat outside
  * them), and the growth rate, curve and efficiency rate act as an extra adjustment on top (none when they are 0).
  */
-export const DemandSeriesSchema = z.array(DemandSeriesPointSchema).min(1).max(200);
+export const DemandSeriesSchema = z
+  .array(DemandSeriesPointSchema)
+  .min(1)
+  .max(200)
+  .refine((pts) => pts.every((pt, i) => i === 0 || pt.year >= pts[i - 1].year), 'series must be sorted by year');
 
 /**
  * תת-מגזר (למשל תחבורה פרטית): חלק מערך הבסיס של המגזר בחשמל ובביקוש שאינו חשמל, וצמיחה משלו

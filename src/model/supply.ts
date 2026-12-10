@@ -1,5 +1,5 @@
 import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
-import { pchip, roundPower } from './math';
+import { pchip, roundEditedPower } from './math';
 import { energyOf } from './units';
 
 /** הייצור של מקור אחד בשנה אחת: הספק מותקן (W), אנרגיה (J) והספק יציב (W). */
@@ -78,6 +78,7 @@ export function setAnchorSmooth(
   year: number,
   power: number,
 ): CapacityPoint[] {
+  if (visibleYears.length === 0) return setCapacityAt(points, year, power);
   const ys = visibleYears.map((y) => (y === year ? power : interpolateCapacity(points, y)));
   const visible = new Set(visibleYears);
   const first = visibleYears[0];
@@ -85,7 +86,7 @@ export function setAnchorSmooth(
   const next = points.map((p) => {
     if (p.year === year) return { year, power };
     if (visible.has(p.year) || p.year < first || p.year > last) return p;
-    return { year: p.year, power: roundPower(pchip(visibleYears, ys, p.year)) };
+    return { year: p.year, power: roundEditedPower(pchip(visibleYears, ys, p.year)) };
   });
   if (!points.some((p) => p.year === year)) next.push({ year, power });
   return next.sort((a, b) => a.year - b.year);
@@ -119,7 +120,7 @@ export function scaleCapacityFrom(
     p.year === horizonYear
       ? { year: p.year, power }
       : p.year >= fromYear && p.year < horizonYear
-        ? { year: p.year, power: roundPower(p.power * factor) }
+        ? { year: p.year, power: roundEditedPower(p.power * factor) }
         : p,
   );
 }

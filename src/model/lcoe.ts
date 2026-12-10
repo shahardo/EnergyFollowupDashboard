@@ -106,14 +106,16 @@ export function fuelPriceAt(system: LcoeSystem, commodity: string, year: number)
 /** The fuel cost of one J of output ($/J) in `year`: price of the input fuel over the efficiency; 0 without an input fuel. */
 function fuelPerJ(source: SupplySource, system: LcoeSystem, year: number): number {
   if (!source.inputFuel) return 0;
-  return fuelPriceAt(system, source.inputFuel, year) / (source.efficiency ?? 1);
+  const efficiency = source.efficiency ?? 1;
+  return efficiency > 0 ? fuelPriceAt(system, source.inputFuel, year) / efficiency : 0;
 }
 
 /**
  * The LCOE of a plant built in `buildYear` (default: the first possible year), per W of installed power:
  * capex at t = 0, then for t = 1..life fixed cost plus energy × (variable + fuel + CO₂), all discounted, over the
  * discounted energy. A source with no input fuel pays no fuel; one that runs on Electricity has no LCOE (the system's
- * electricity cost is unknown before a run). Returns null for those and for a source with no life or no output.
+ * electricity cost is unknown before a run). Returns null for those, for a source with no life or no output, and for
+ * a fuel-burning source whose efficiency is not positive.
  */
 export function lcoe(
   source: SupplySource,
@@ -124,6 +126,7 @@ export function lcoe(
   const life = source.operatingLife;
   const cf = source.capacityFactor;
   if (!life || !(cf > 0) || source.inputFuel === 'Electricity') return null;
+  if (source.inputFuel && source.efficiency !== undefined && !(source.efficiency > 0)) return null; // burns fuel, makes nothing
   const r = system.discountRate;
   const energy = SECONDS_PER_YEAR * cf; // J per W per year
   const ef = source.emissionFactor ?? 0;

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from .units import SECONDS_PER_YEAR, W_PER_GW  # noqa: F401  (re-exported)
+from .units import SECONDS_PER_YEAR, W_PER_GW, W_PER_MW  # noqa: F401  (re-exported)
 
 #: צעד העיגול של הספק: 0.01 GW (‎1e7 W).
 POWER_STEP = 0.01 * W_PER_GW
@@ -51,3 +51,13 @@ def round_power(w: float) -> float:
 def round2(v: float) -> float:
     """עיגול רגיל ל-0.01 (כמו round2)."""
     return js_round(v * 100) / 100
+
+
+#: Below this power (W) the editing helpers round to 1 MW instead of 0.01 GW (twin of `SMALL_POWER`).
+SMALL_POWER = 10 * POWER_STEP
+
+
+def round_edited_power(w: float) -> float:
+    """Rounding of a power (W) the user edits: 0.01 GW, but 1 MW under 0.1 GW (twin of `roundEditedPower`)."""
+    step = W_PER_MW if abs(w) < SMALL_POWER else POWER_STEP
+    return js_round(w / step) * step

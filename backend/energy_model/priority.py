@@ -97,10 +97,18 @@ def existing_fleet(scenario: dict, base_year: int, retire: set[str], retire_by: 
     return {**scenario, "sources": sources}
 
 
+def _first_capacity_year(scenario: dict) -> int:
+    """The earliest capacity point of any source, the base year when the demand has no years (firstCapacityYear)."""
+    years = [p["year"] for s in scenario["sources"] for p in s["capacity"]]
+    if not years:
+        raise ValueError("ideal_supply: the demand has no years and the scenario has no capacity points")
+    return min(years)
+
+
 def ideal_supply(demand: list[dict], scenario: dict, scores: dict, opts: dict) -> dict:
     """העקומה האידאלית: הצי הקיים, השבתה מוקדמת, השלמה לפי הדירוג והשלמה שנתית."""
     years = [d["year"] for d in demand]
-    base_year = years[0]
+    base_year = years[0] if years else _first_capacity_year(scenario)
     ranking = rank_sources(scenario["sources"], scores, opts, base_year)
     retired = [r["key"] for r in ranking if r["retiring"]]
     fleet = existing_fleet(scenario, base_year, set(retired), opts["retireByYear"], opts["maxPower"])
@@ -108,7 +116,7 @@ def ideal_supply(demand: list[dict], scenario: dict, scores: dict, opts: dict) -
     start_year = start_years_for(opts.get("startYears") or {}, opts["weights"])
     fill = auto_fill(demand, {**fleet, "fillPriority": fill_priority}, start_year)
     filled = top_up_every_year(demand, fill["scenario"], start_year)
-    last = years[-1]
+    last = years[-1] if years else base_year
     added = {}
     for s in filled["sources"]:
         before = next(f for f in fleet["sources"] if f["key"] == s["key"])
