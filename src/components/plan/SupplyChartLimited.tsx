@@ -46,8 +46,8 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   const chartRef = useRef<ChartHandle>(null);
   const t = he.scenarioPlan;
   const gw = isPowerUnits(units);
-  // GW / GWeff (installed power) show electricity only; fuels and direct gas go in every energy mode (TWh/y too).
-  const noFuels = gw;
+  // TWh/y, GW and GWeff show electricity only; fuels and direct gas go in the toe, BCM and emissions modes.
+  const noFuels = units === 'twh' || gw;
   const { unit, digits } = unitInfo(units, energyUnit);
   const factors = useMemo(() => factorsOf(scenario.sources), [scenario.sources]);
   const valueOf = useMemo(() => supplyValue(units, factors, energyUnit), [units, factors, energyUnit]);

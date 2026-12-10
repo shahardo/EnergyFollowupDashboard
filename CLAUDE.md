@@ -487,7 +487,7 @@ each source delivers what its curve gives, the gap stays white; below the parame
 auto-adjust panel. **מוגבל** (`SupplyChartLimited`): each carrier is cut at its demand (`planSupply`: stacking order rule channels, then the
 other enabled sources, gas last; an electricity surplus over the demand is cut from **every source in proportion**, energy and firm power each by their own factor), the gas is **computed on the fly** by `fillGas` within the gas
 source's `maxBuildRate` (`useLimitedSupply`, module-level memo; not stored), dashed bound lines mark electricity demand and
-electricity + fuels in every energy mode (TWh/y, toe, bcm, co2; the solid total line is tagged "+ גז = כולל", the bounds "חשמל" / "+ דלקים"; in GW / GWeff only the electricity line, tagged "חשמל", since fuels have no installed power), a thin warning (`ShortfallAlert`) lists the
+electricity + fuels in the toe, bcm and co2 modes (the solid total line is tagged "+ גז = כולל", the bounds "חשמל" / "+ דלקים"; in TWh/y, GW and GWeff only the electricity line, tagged "חשמל": TWh/y is the electricity unit group, and fuels have no installed power; the free mode does the same), a thin warning (`ShortfallAlert`) lists the
 years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
 `useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
