@@ -89,6 +89,7 @@ src/
                          every anchor from SCALE_FROM_YEAR = 2030 to the horizon by new/old horizon value)
     measures.ts          rampShare, applyMeasures, netTotals (energy efficiency + energy saving)
     sliderRange.ts       centeredRange (slider range with the base value exactly in the middle)
+    constants.ts         FIRM_CREDIT_MIN (firm-source threshold), REPORT_EPS (twin: backend/energy_model/constants.py)
     gap.ts               computeGap
     fuel.ts              sourceMtoe, sourceBcm, sourceMtCo2, fuelRatios (primary energy in Mtoe/שעט"ן, gas in BCM, emissions in Mt CO₂eq)
     carriers.ts          projectNonElectric (non-electric demand per sector: base × growth − electrifyOffset × added electricity),
@@ -553,7 +554,7 @@ ideal scenario to the active supply slot through `applyAutoFill`, so Undo works.
 
 **Python backend** (`backend/`): the reference engine for the server, batch runs and notebooks. The engine works on
 plain dicts in the JSON shape (camelCase); request bodies are validated with the Pydantic models in `schema.py`.
-**Parity:** `src/model/goldens.ts` computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
+**Parity:** `src/test-support/goldens.ts` (not in `model/`: it reads the data files) computes, for every demand × policy preset, `computeSeries`, sub-sectors, non-electric
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
 `npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
 engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.

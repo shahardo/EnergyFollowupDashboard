@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from .autofill import auto_fill, top_up_every_year
+from .constants import REPORT_EPS
 from .core import js_round
 from .fuel import factor_of, source_co2
 from .supply import compute_supply, source_capacity
@@ -121,7 +122,7 @@ def ideal_supply(demand: list[dict], scenario: dict, scores: dict, opts: dict) -
     for s in filled["sources"]:
         before = next(f for f in fleet["sources"] if f["key"] == s["key"])
         add = source_capacity(s, last) - source_capacity(before, last)
-        if add > 0.005 * W_PER_GW:
+        if add > REPORT_EPS:
             added[s["key"]] = add
     supply = compute_supply(filled, years)
     shortfall = []

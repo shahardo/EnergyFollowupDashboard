@@ -9,11 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from .constants import FIRM_CREDIT_MIN
 from .data import read_json
 from .units import J_PER_MWH, SECONDS_PER_YEAR
 
-#: Capacity credit from which a source counts as firm (src/model/autofill.ts FIRM_CREDIT_MIN).
-FIRM_CREDIT_MIN = 0.5
 #: Upper end of the break-even search ($/kg; 1 = $1000 per tonne) and the number of bisection steps.
 BREAK_EVEN_MAX = 1.0
 BISECTION_STEPS = 100

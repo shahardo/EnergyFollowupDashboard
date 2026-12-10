@@ -15,7 +15,8 @@ import {
 import { notifications } from '@mantine/notifications';
 import { he } from '../../i18n/he';
 import { api } from '../../api/client';
-import { AUTOFILL_STEP_YEARS, FIRM_CREDIT_MIN, autoAdjust } from '../../model/autofill';
+import { AUTOFILL_STEP_YEARS, autoAdjust } from '../../model/autofill';
+import { FIRM_CREDIT_MIN } from '../../model/constants';
 import { useSeries } from '../../store/useSeries';
 import { useApiStore } from '../../store/apiStore';
 import { useDemandStore } from '../../store/demandStore';

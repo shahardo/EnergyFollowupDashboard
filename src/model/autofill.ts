@@ -1,5 +1,6 @@
 import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
+import { FIRM_CREDIT_MIN, REPORT_EPS } from './constants';
 import { computeGap } from './gap';
 import { roundUpPower } from './math';
 import { computeSupply, interpolateCapacity, setCapacityAt, sourceCapacity } from './supply';
@@ -8,18 +9,9 @@ import { J_PER_TWH, SECONDS_PER_YEAR, W_PER_GW, energyOf } from './units';
 /** המרווח (בשנים) בין שנות העוגן של ההשלמה. */
 export const AUTOFILL_STEP_YEARS = 5;
 
-/**
- * פער השיא מכוסה קודם ממקורות "יציבים" (capacity credit של 0.5 לפחות: אגירה, גז, יבוא).
- * מקור עם credit נמוך (סולארי 0.05) היה צריך פי 20 הספק כדי לכסות אותו GW של שיא,
- * ולכן משתמשים בו לשיא רק אם אין מקור יציב פנוי.
- */
-export const FIRM_CREDIT_MIN = 0.5;
-
 /** סף זניח לאנרגיה (J) ולהספק (W) בהשלמה: 1e-9 TWh ו-1e-9 GW. */
 const ENERGY_EPS = 1e-9 * J_PER_TWH;
 const POWER_EPS = 1e-9 * W_PER_GW;
-/** שינוי קטן מזה (W) לא מדווח כתוספת או הורדה: 0.005 GW. */
-const REPORT_EPS = 0.005 * W_PER_GW;
 
 /** התוצאה של autoFill: התרחיש המעודכן, והתוספת לכל מקור. */
 export interface AutoFillResult {

@@ -7,15 +7,15 @@ import { catalog } from '../data/catalog';
 import { defaultLcoeSystem, sourceOutputs } from '../data/lcoeSystem';
 import { defaultMaxPower, defaultWeights, scoreFor, trilemmaScores } from '../data/trilemma';
 import type { DemandPreset, SupplyPreset, SupplyScenario } from '../schema';
-import { autoAdjust } from './autofill';
-import { measureNonElectric, projectNonElectric } from './carriers';
-import { projectSubSectors } from './demand';
-import { flatCarbon, lcoeTable, type CarbonPath } from './lcoe';
-import { computeLandUse } from './landUse';
-import { factorsOf, fuelRatios } from './fuel';
-import { capsOf, idealSupply, mixMetrics, startRangesOf } from './priority';
-import { planSupply } from './scenarioPlan';
-import { computeDemandSeries, computeSeries } from './series';
+import { autoAdjust } from '../model/autofill';
+import { measureNonElectric, projectNonElectric } from '../model/carriers';
+import { projectSubSectors } from '../model/demand';
+import { flatCarbon, lcoeTable, type CarbonPath } from '../model/lcoe';
+import { computeLandUse } from '../model/landUse';
+import { factorsOf, fuelRatios } from '../model/fuel';
+import { capsOf, idealSupply, mixMetrics, startRangesOf } from '../model/priority';
+import { planSupply } from '../model/scenarioPlan';
+import { computeDemandSeries, computeSeries } from '../model/series';
 
 /** התיקייה של קובצי הייחוס. */
 export const GOLDEN_DIR = 'backend/tests/goldens';

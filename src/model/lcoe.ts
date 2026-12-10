@@ -7,7 +7,7 @@
  * $/kg); the results are $/MWh. Python twin: backend/energy_model/lcoe.py (same names in snake_case, same goldens).
  */
 import type { SupplyScenario, SupplySource } from '../schema';
-import { FIRM_CREDIT_MIN } from './autofill';
+import { FIRM_CREDIT_MIN } from './constants';
 import { J_PER_MWH, SECONDS_PER_YEAR } from './units';
 
 /** A carbon price path: $ per kg CO₂eq at anchor years, linear between them, flat after the last, 0 before the first. */
@@ -225,13 +225,12 @@ export function lcoeTable(
     row.running = runningCost(s, system, buildYear) ?? undefined;
     return row;
   });
-  let competitor: { source: SupplySource; lcoe: number } | null = null;
-  supply.sources.forEach((s, i) => {
+  // The cheapest enabled firm source that emits CO₂ (the first one on a tie).
+  const comp = supply.sources.reduce<{ source: SupplySource; lcoe: number } | null>((best, s, i) => {
     const v = rows[i].lcoe;
-    if (v === undefined || !s.enabled || s.capacityCredit < FIRM_CREDIT_MIN || !((s.emissionFactor ?? 0) > 0)) return;
-    if (!competitor || v < competitor.lcoe) competitor = { source: s, lcoe: v };
-  });
-  const comp = competitor as { source: SupplySource; lcoe: number } | null;
+    if (v === undefined || !s.enabled || s.capacityCredit < FIRM_CREDIT_MIN || !((s.emissionFactor ?? 0) > 0)) return best;
+    return !best || v < best.lcoe ? { source: s, lcoe: v } : best;
+  }, null);
   if (comp) {
     supply.sources.forEach((s, i) => {
       const v = rows[i].lcoe;

@@ -4,7 +4,7 @@
  * הרצה: npm run goldens. בדיקת vitest (goldens.test.ts) נכשלת אם הקבצים לא מעודכנים.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { goldenFor, GOLDEN_DIR } from '../src/model/goldens';
+import { goldenFor, GOLDEN_DIR } from '../src/test-support/goldens';
 import { DEMAND_PRESETS, SUPPLY_PRESETS } from '../src/data/baseline';
 
 mkdirSync(GOLDEN_DIR, { recursive: true });

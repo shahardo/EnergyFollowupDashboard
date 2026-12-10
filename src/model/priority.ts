@@ -4,6 +4,7 @@ import { autoFill, topUpEveryYear } from './autofill';
 import { factorOf, sourceCo2, type SourceFactor } from './fuel';
 import { computeSupply, sourceCapacity, type SupplyPoint } from './supply';
 import { TRILEMMA_AXES, type TrilemmaScore } from './trilemma';
+import { REPORT_EPS } from './constants';
 import { J_PER_TWH, W_PER_GW } from './units';
 
 /** הצירים של התעדוף: שלושת צירי הטרילמה, ויישימות. */
@@ -221,7 +222,7 @@ export function idealSupply(
   for (const s of filled.sources) {
     const before = fleet.sources.find((f) => f.key === s.key)!;
     const add = sourceCapacity(s, last) - sourceCapacity(before, last);
-    if (add > 0.005 * W_PER_GW) added[s.key] = add;
+    if (add > REPORT_EPS) added[s.key] = add;
   }
 
   const supply = computeSupply(filled, years);
