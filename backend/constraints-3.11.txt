@@ -155,7 +155,7 @@ pydantic==2.12.5
     #   fastapi
     #   pydantic-settings
     #   tz-osemosys
-pydantic-core==2.41.5
+pydantic-core==2.50.5
     # via pydantic
 pydantic-settings==2.16.4
     # via tz-osemosys
