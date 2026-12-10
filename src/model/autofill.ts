@@ -2,7 +2,7 @@ import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
 import { FIRM_CREDIT_MIN, REPORT_EPS } from './constants';
 import { computeGap } from './gap';
-import { roundUpPower } from './math';
+import { lerpSeries, roundUpPower } from './math';
 import { computeSupply, interpolateCapacity, setCapacityAt, sourceCapacity } from './supply';
 import { J_PER_TWH, SECONDS_PER_YEAR, W_PER_GW, energyOf } from './units';
 
@@ -191,8 +191,7 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
   if (factors.every((f) => f.k === 1)) return { ...filled, removed, factors };
 
   // k בין שנות העוגן: אותה אינטרפולציה לינארית כמו של נקודות ההספק.
-  const kPoints = factors.map((f) => ({ year: f.year, power: f.k }));
-  const kAt = (year: number) => interpolateCapacity(kPoints, year);
+  const kAt = (year: number) => lerpSeries(factors, year, (f) => f.k);
   const last = years[years.length - 1];
   const sources = filled.scenario.sources.map((s) => {
     if (!s.enabled) return s;

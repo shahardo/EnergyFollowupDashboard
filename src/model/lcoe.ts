@@ -8,6 +8,7 @@
  */
 import type { SupplyScenario, SupplySource } from '../schema';
 import { FIRM_CREDIT_MIN } from './constants';
+import { lerpSeries } from './math';
 import { J_PER_MWH, SECONDS_PER_YEAR } from './units';
 
 /** A carbon price path: $ per kg CO₂eq at anchor years, linear between them, flat after the last, 0 before the first. */
@@ -75,18 +76,7 @@ export interface LcoeRow {
 
 /** The carbon price ($/kg) in `year`: 0 before the first point, linear between points, the last value after them. */
 export function carbonPriceAt(path: CarbonPath, year: number): number {
-  const pts = path.points;
-  if (pts.length === 0 || year < pts[0].year) return 0;
-  const last = pts[pts.length - 1];
-  if (year >= last.year) return last.price;
-  for (let i = 1; i < pts.length; i++) {
-    if (year <= pts[i].year) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      return b.year === a.year ? b.price : a.price + ((b.price - a.price) * (year - a.year)) / (b.year - a.year);
-    }
-  }
-  return last.price;
+  return lerpSeries(path.points, year, (p) => p.price, 'zero');
 }
 
 /** A flat carbon price ($/kg) from `fromYear` on. */

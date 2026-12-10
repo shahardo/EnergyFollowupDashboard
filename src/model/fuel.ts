@@ -1,4 +1,5 @@
 import type { SupplySource } from '../schema';
+import { sumByYear } from './math';
 import type { SupplyPoint } from './supply';
 import { J_PER_M3_GAS, J_PER_TWH, KG_PER_MT } from './units';
 
@@ -99,16 +100,17 @@ export function fuelRatios(
   factor: (key: string) => SourceFactor = factorOf,
 ): FuelRatio[] {
   // הסכומים לפי שנה, במעבר אחד על כל הנקודות.
-  const sums = new Map<number, { energy: number; primary: number; gas: number; co2: number }>();
-  for (const p of points) {
-    const t = sums.get(p.year) ?? { energy: 0, primary: 0, gas: 0, co2: 0 };
-    const f = factor(p.source);
-    t.energy += p.energy;
-    t.primary += sourcePrimaryEnergy(f, p.energy);
-    t.gas += sourceGasVolume(f, p.energy);
-    t.co2 += sourceCo2(f, p.energy);
-    sums.set(p.year, t);
-  }
+  const sums = sumByYear(
+    points,
+    () => ({ energy: 0, primary: 0, gas: 0, co2: 0 }),
+    (t, p) => {
+      const f = factor(p.source);
+      t.energy += p.energy;
+      t.primary += sourcePrimaryEnergy(f, p.energy);
+      t.gas += sourceGasVolume(f, p.energy);
+      t.co2 += sourceCo2(f, p.energy);
+    },
+  );
   return years.map((year) => {
     const { energy, primary, gas, co2 } = sums.get(year) ?? { energy: 0, primary: 0, gas: 0, co2: 0 };
     return energy > 0

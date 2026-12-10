@@ -37,6 +37,56 @@ export const roundEditedPower = (w: number): number => {
   return Math.round(w / step) * step + 0;
 };
 
+/**
+ * Linear interpolation of a series of points sorted by year, at `year`: `value(p)` is the number of a point. It is
+ * exact at a point (at a repeated year the first point of that year, and a step after it), and holds the last value after
+ * the last point. Before
+ * the first point it holds the first value (`before: 'flat'`) or is 0 (`'zero'`, e.g. a price that starts later). No
+ * points: 0.
+ */
+export function lerpSeries<P extends { year: number }>(
+  points: readonly P[],
+  year: number,
+  value: (p: P) => number,
+  before: 'flat' | 'zero' = 'flat',
+): number {
+  const n = points.length;
+  if (n === 0) return 0;
+  if (year < points[0].year && before === 'zero') return 0;
+  if (year <= points[0].year) return value(points[0]);
+  if (year >= points[n - 1].year) return value(points[n - 1]);
+  for (let i = 1; i < n; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (year > b.year) continue;
+    if (year === b.year || b.year === a.year) return value(b);
+    const va = value(a);
+    return va + ((value(b) - va) * (year - a.year)) / (b.year - a.year);
+  }
+  return value(points[n - 1]);
+}
+
+/**
+ * Sums a keyed total per year in one pass: `init` makes the entry of a year from its first point, `add` adds a point to
+ * it. The entries come back in the order the years first appear.
+ */
+export function sumByYear<P extends { year: number }, T>(
+  points: readonly P[],
+  init: (p: P) => T,
+  add: (total: T, p: P) => void,
+): Map<number, T> {
+  const out = new Map<number, T>();
+  for (const p of points) {
+    let t = out.get(p.year);
+    if (t === undefined) {
+      t = init(p);
+      out.set(p.year, t);
+    }
+    add(t, p);
+  }
+  return out;
+}
+
 /** עיגול רגיל ל-0.01. */
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
 

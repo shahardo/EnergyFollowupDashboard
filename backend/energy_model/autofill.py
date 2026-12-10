@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .constants import FIRM_CREDIT_MIN, REPORT_EPS
-from .core import INF, SECONDS_PER_YEAR, round_up_power
+from .core import INF, SECONDS_PER_YEAR, lerp_series, round_up_power
 from .supply import compute_gap, compute_supply, interpolate_capacity, set_capacity_at, source_capacity, source_energy
 from .units import J_PER_TWH, W_PER_GW
 
@@ -175,7 +175,6 @@ def auto_adjust(demand: list[dict], scenario: dict) -> dict:
     if all(f["k"] == 1 for f in factors):
         return {**filled, "removed": removed, "factors": factors}
 
-    k_points = [{"year": f["year"], "power": f["k"]} for f in factors]
     last = years[-1]
     sources = []
     for s in filled["scenario"]["sources"]:
@@ -186,7 +185,7 @@ def auto_adjust(demand: list[dict], scenario: dict) -> dict:
         cap = [
             {
                 "year": yr,
-                "power": round_up_power(interpolate_capacity(s["capacity"], yr) * interpolate_capacity(k_points, yr)),
+                "power": round_up_power(interpolate_capacity(s["capacity"], yr) * lerp_series(factors, yr, "k")),
             }
             for yr in all_years
         ]

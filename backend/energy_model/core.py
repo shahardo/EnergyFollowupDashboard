@@ -33,6 +33,31 @@ def linear_share(x: float, a: float, b: float) -> float:
     return clamp((x - a) / (b - a), 0.0, 1.0)
 
 
+def lerp_series(points: list[dict], year: float, key: str, before: str = "flat") -> float:
+    """Linear interpolation of points sorted by year, at `year` (twin of `lerpSeries`).
+
+    Exact at a point (at a repeated year the first point of that year, and a step after it); flat after the last
+    point; before the first point it is flat (`before="flat"`) or 0 (`"zero"`); no points: 0.
+    """
+    n = len(points)
+    if n == 0:
+        return 0.0
+    if year < points[0]["year"] and before == "zero":
+        return 0.0
+    if year <= points[0]["year"]:
+        return points[0][key]
+    if year >= points[-1]["year"]:
+        return points[-1][key]
+    for i in range(1, n):
+        a, b = points[i - 1], points[i]
+        if year > b["year"]:
+            continue
+        if year == b["year"] or b["year"] == a["year"]:
+            return b[key]
+        return a[key] + ((b[key] - a[key]) * (year - a["year"])) / (b["year"] - a["year"])
+    return points[-1][key]
+
+
 def js_round(v: float) -> float:
     """Math.round של JavaScript: חצי מעוגל כלפי מעלה (לכיוון +∞)."""
     return math.floor(v + 0.5)

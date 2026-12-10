@@ -1,7 +1,7 @@
 import type { CapacityPoint, SourceRule, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
 import { fuelRulesOf, fuelSupplyPoints } from './carriers';
-import { POWER_STEP, roundPower, roundUpPower } from './math';
+import { POWER_STEP, roundPower, roundUpPower, sumByYear } from './math';
 import { POWER_RULE_KEYS, isFuelRuleKey, ruleCapacity } from './rules';
 import { computeSupply, interpolateCapacity, type SupplyPoint } from './supply';
 import { SECONDS_PER_YEAR } from './units';
@@ -82,13 +82,14 @@ export function fillGas(scenario: SupplyScenario, totals: DemandTotal[], opts: G
   if (!gas || totals.length === 0) return { scenario, shortfall: [] };
   const years = totals.map((t) => t.year);
   const others = computeSupply({ ...scenario, sources: scenario.sources.filter((s) => s.key !== GAS_KEY) }, years);
-  const byYear = new Map<number, { energy: number; firm: number }>();
-  for (const p of others) {
-    const v = byYear.get(p.year) ?? { energy: 0, firm: 0 };
-    v.energy += p.energy;
-    v.firm += p.firmPower;
-    byYear.set(p.year, v);
-  }
+  const byYear = sumByYear(
+    others,
+    () => ({ energy: 0, firm: 0 }),
+    (v, p) => {
+      v.energy += p.energy;
+      v.firm += p.firmPower;
+    },
+  );
   /** Per year: the gap (W) of a term the gas cannot serve at all (0 = none). */
   const blocked: number[] = [];
   const need = totals.map((t) => {

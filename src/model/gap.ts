@@ -1,5 +1,6 @@
 import type { SupplyScenario } from '../schema';
 import type { DemandTotal } from './demand';
+import { sumByYear } from './math';
 import type { SupplyPoint } from './supply';
 
 /** הפער בין הביקוש להיצע בשנה אחת: אנרגיה (J), שיא (W) וחלק המתחדשות (שברים). */
@@ -31,14 +32,15 @@ const share = (part: number, whole: number) => (whole > 0 ? part / whole : 1);
 export function computeGap(demand: DemandTotal[], supply: SupplyPoint[], scenario: SupplyScenario): GapPoint[] {
   const renewable = new Set(scenario.sources.filter((s) => s.renewable).map((s) => s.key));
   // סכומי ההיצע לפי שנה, במעבר אחד על כל הנקודות.
-  const byYear = new Map<number, { energy: number; firm: number; renewable: number }>();
-  for (const p of supply) {
-    const t = byYear.get(p.year) ?? { energy: 0, firm: 0, renewable: 0 };
-    t.energy += p.energy;
-    t.firm += p.firmPower;
-    if (renewable.has(p.source)) t.renewable += p.energy;
-    byYear.set(p.year, t);
-  }
+  const byYear = sumByYear(
+    supply,
+    () => ({ energy: 0, firm: 0, renewable: 0 }),
+    (t, p) => {
+      t.energy += p.energy;
+      t.firm += p.firmPower;
+      if (renewable.has(p.source)) t.renewable += p.energy;
+    },
+  );
   return demand.map((d) => {
     const { energy: supplyEnergy, firm: firmPower, renewable: renewableEnergy } = byYear.get(d.year) ?? EMPTY_YEAR;
     return {

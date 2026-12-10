@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from .constants import FIRM_CREDIT_MIN
+from .core import lerp_series
 from .data import read_json
 from .units import J_PER_MWH, SECONDS_PER_YEAR
 
@@ -23,19 +24,7 @@ System = dict[str, Any]
 
 def carbon_price_at(path: dict, year: int) -> float:
     """The carbon price ($/kg) in `year`: 0 before the first point, linear between points, the last value after."""
-    pts = path["points"]
-    if not pts or year < pts[0]["year"]:
-        return 0.0
-    last = pts[-1]
-    if year >= last["year"]:
-        return last["price"]
-    for i in range(1, len(pts)):
-        if year <= pts[i]["year"]:
-            a, b = pts[i - 1], pts[i]
-            if b["year"] == a["year"]:
-                return b["price"]
-            return a["price"] + (b["price"] - a["price"]) * (year - a["year"]) / (b["year"] - a["year"])
-    return last["price"]
+    return lerp_series(path["points"], year, "price", "zero")
 
 
 def flat_carbon(price: float, from_year: int) -> dict:

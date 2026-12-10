@@ -1,4 +1,5 @@
 import type { DemandScenario, DemandSeriesPoint, SectorDemand, SubSector } from '../schema';
+import { lerpSeries, sumByYear } from './math';
 import { SECONDS_PER_YEAR } from './units';
 import { yearRange } from './years';
 
@@ -19,19 +20,7 @@ export type SeriesCarrier = 'electricity' | 'fuels' | 'gas';
  * The value of a yearly series in a year (J): linear between its points (sorted by year), flat outside them.
  */
 export function seriesAt(series: DemandSeriesPoint[], year: number, carrier: SeriesCarrier): number {
-  if (series.length === 0) return 0;
-  const first = series[0];
-  const last = series[series.length - 1];
-  if (year <= first.year) return first[carrier];
-  if (year >= last.year) return last[carrier];
-  for (let i = 1; i < series.length; i++) {
-    const b = series[i];
-    if (year > b.year) continue;
-    const a = series[i - 1];
-    if (year === b.year || b.year === a.year) return b[carrier];
-    return a[carrier] + ((b[carrier] - a[carrier]) * (year - a.year)) / (b.year - a.year);
-  }
-  return last[carrier];
+  return lerpSeries(series, year, (p) => p[carrier]);
 }
 
 /**
@@ -153,12 +142,13 @@ export interface DemandTotal {
 
 /** סוכם את המגזרים לסך שנתי, ממוין לפי שנה. */
 export function demandTotals(points: DemandPoint[]): DemandTotal[] {
-  const byYear = new Map<number, DemandTotal>();
-  for (const p of points) {
-    const t = byYear.get(p.year) ?? { year: p.year, energy: 0, peak: 0 };
-    t.energy += p.energy;
-    t.peak += p.peak;
-    byYear.set(p.year, t);
-  }
+  const byYear = sumByYear(
+    points,
+    (p): DemandTotal => ({ year: p.year, energy: 0, peak: 0 }),
+    (t, p) => {
+      t.energy += p.energy;
+      t.peak += p.peak;
+    },
+  );
   return [...byYear.values()].sort((a, b) => a.year - b.year);
 }

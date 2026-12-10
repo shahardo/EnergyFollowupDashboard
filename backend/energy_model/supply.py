@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .core import INF, round_edited_power, year_range
+from .core import INF, lerp_series, round_edited_power, year_range
 from .demand import apply_measures, demand_totals, net_totals, project_demand
 from .units import energy_of
 
@@ -16,24 +16,13 @@ SCALE_FROM_YEAR = 2030
 
 
 def interpolate_capacity(points: list[dict], year: float) -> float:
-    """אינטרפולציה לינארית בין נקודות העוגן; לפני הראשונה ואחרי האחרונה הערך קבוע."""
-    if not points:
-        return 0.0
+    """Linear interpolation between the anchor points; flat before the first and after the last."""
     srt = (
         points
         if all(i == 0 or points[i - 1]["year"] <= p["year"] for i, p in enumerate(points))
         else sorted(points, key=lambda p: p["year"])
     )
-    if year <= srt[0]["year"]:
-        return srt[0]["power"]
-    last = srt[-1]
-    if year >= last["year"]:
-        return last["power"]
-    for i in range(1, len(srt)):
-        a, b = srt[i - 1], srt[i]
-        if year <= b["year"]:
-            return a["power"] + ((b["power"] - a["power"]) * (year - a["year"])) / (b["year"] - a["year"])
-    return last["power"]
+    return lerp_series(srt, year, "power")
 
 
 def source_energy(power: float, cf: float) -> float:

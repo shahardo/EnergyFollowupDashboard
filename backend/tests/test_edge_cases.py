@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from energy_model import schema
-from energy_model.core import round_edited_power, round_power, round_up_power
+from energy_model.core import lerp_series, round_edited_power, round_power, round_up_power
 from energy_model.data import catalog, demand_preset, plan_presets, supply_preset
 from energy_model.demand import peak_from_energy, series_at
 from energy_model.fuel import factor_of, source_gas_volume, source_primary_energy
@@ -103,3 +103,11 @@ def test_data_helpers_return_copies():
     plans = plan_presets()
     plans["declared"]["solar"]["slope"] = -1
     assert plan_presets()["declared"]["solar"]["slope"] != -1
+
+
+def test_lerp_series_matches_the_ts_twin():
+    pts = [{"year": 2030, "v": 10}, {"year": 2040, "v": 20}, {"year": 2040, "v": 30}, {"year": 2050, "v": 50}]
+    assert [lerp_series(pts, y, "v") for y in (2035, 2030, 2040, 2045, 2060, 2020)] == [15, 10, 20, 40, 50, 10]
+    assert lerp_series(pts, 2020, "v", "zero") == 0
+    assert lerp_series(pts, 2030, "v", "zero") == 10
+    assert lerp_series([], 2030, "v") == 0

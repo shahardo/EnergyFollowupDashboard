@@ -1,5 +1,5 @@
 import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
-import { pchip, roundEditedPower } from './math';
+import { lerpSeries, pchip, roundEditedPower } from './math';
 import { energyOf } from './units';
 
 /** הייצור של מקור אחד בשנה אחת: הספק מותקן (W), אנרגיה (J) והספק יציב (W). */
@@ -11,23 +11,11 @@ export interface SupplyPoint {
   firmPower: number;
 }
 
-/** אינטרפולציה לינארית בין נקודות העוגן (W). לפני הנקודה הראשונה ואחרי האחרונה הערך קבוע. */
+/** Linear interpolation between the anchor points (W). Before the first point and after the last the value is flat. */
 export function interpolateCapacity(points: CapacityPoint[], year: number): number {
-  if (points.length === 0) return 0;
-  // הנקודות כמעט תמיד כבר ממוינות (setCapacityAt ממיין); ממיינים עותק רק כשצריך.
+  // The points are almost always sorted already (setCapacityAt sorts); a copy is sorted only when needed.
   const isSorted = points.every((p, i) => i === 0 || points[i - 1].year <= p.year);
-  const sorted = isSorted ? points : [...points].sort((a, b) => a.year - b.year);
-  if (year <= sorted[0].year) return sorted[0].power;
-  const last = sorted[sorted.length - 1];
-  if (year >= last.year) return last.power;
-  for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1];
-    const b = sorted[i];
-    if (year <= b.year) {
-      return a.power + ((b.power - a.power) * (year - a.year)) / (b.year - a.year);
-    }
-  }
-  return last.power;
+  return lerpSeries(isSorted ? points : [...points].sort((a, b) => a.year - b.year), year, (p) => p.power);
 }
 
 /** ההספק המותקן של מקור בשנה מסוימת (W), אחרי סימון ההשתתפות ושנת ההוצאה משימוש. */

@@ -5,6 +5,7 @@ import { factorOf, sourceCo2, type SourceFactor } from './fuel';
 import { computeSupply, sourceCapacity, type SupplyPoint } from './supply';
 import { TRILEMMA_AXES, type TrilemmaScore } from './trilemma';
 import { REPORT_EPS } from './constants';
+import { sumByYear } from './math';
 import { J_PER_TWH, W_PER_GW } from './units';
 
 /** הצירים של התעדוף: שלושת צירי הטרילמה, ויישימות. */
@@ -227,14 +228,16 @@ export function idealSupply(
 
   const supply = computeSupply(filled, years);
   const shortfall: Shortfall[] = [];
+  const supplyByYear = sumByYear(
+    supply,
+    () => ({ energy: 0, firm: 0 }),
+    (t, p) => {
+      t.energy += p.energy;
+      t.firm += p.firmPower;
+    },
+  );
   for (const d of demand) {
-    let energy = 0;
-    let firm = 0;
-    for (const p of supply) {
-      if (p.year !== d.year) continue;
-      energy += p.energy;
-      firm += p.firmPower;
-    }
+    const { energy, firm } = supplyByYear.get(d.year) ?? { energy: 0, firm: 0 };
     const gapEnergy = d.energy - energy;
     const gapPower = d.peak - firm;
     if (gapEnergy > SHORTFALL_ENERGY_EPS || gapPower > SHORTFALL_POWER_EPS) {
