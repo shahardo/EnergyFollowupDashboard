@@ -6,6 +6,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # One pull request per group, so a single package that cannot be resolved no longer fails the whole run.
+    groups:
+      react:
+        patterns: ['react', 'react-dom', '@types/react', '@types/react-dom', 'react-router*', '@mantine/*', 'postcss-preset-mantine']
+      build-and-test:
+        patterns: ['vite', 'vite-node', 'vitest', '@vitest/*', '@vitejs/*', 'typescript-eslint', 'eslint*', '@eslint/*', 'globals']
+      charts-and-data:
+        patterns: ['echarts*', 'zod', 'zustand', 'exceljs', 'browser-fs-access']
+    ignore:
+      # typescript-eslint's peer range is typescript <6.1: Dependabot's update job fails on 6.1 / 7 until it supports them.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
   - package-ecosystem: pip
     directory: /backend
     schedule:

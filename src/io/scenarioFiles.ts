@@ -94,7 +94,7 @@ export class ScenarioFileError extends Error {}
 
 const FILE_SCHEMAS = { demand: DemandFileSchema, supply: SupplyFileSchema, projects: ProjectsFileSchema } as const;
 /** The shape every v1 file schema has: when it was saved, and its data (which a migration turns into v2). */
-type V1File<D> = z.ZodType<{ savedAt: string; data: D }, z.ZodTypeDef, unknown>;
+type V1File<D> = z.ZodType<{ savedAt: string; data: D }, unknown>;
 
 /** Checks a v1 file with its schema and returns it as a v2 file (SI units). Throws `ScenarioFileError` on a bad file. */
 function convertV1<D>(kind: ScenarioKind, file: V1File<D>, migrate: (data: D) => unknown): (json: unknown) => unknown {

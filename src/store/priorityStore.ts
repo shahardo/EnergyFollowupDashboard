@@ -42,7 +42,7 @@ const WeightsSchema = z.object(
 const PersistedSchema = z
   .object({
     weights: WeightsSchema,
-    scores: z.record(TrilemmaScoreSchema),
+    scores: z.record(z.string(), TrilemmaScoreSchema),
     minFeasibility: z.number().min(0).max(1),
     retireBelow: z.number().min(0).max(10),
     retireByYear: z.number().int(),

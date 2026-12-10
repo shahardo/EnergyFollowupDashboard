@@ -1,5 +1,6 @@
 {
   "DemandScenario": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
       "id": {
@@ -27,6 +28,7 @@
         "maximum": 2100
       },
       "sectors": {
+        "maxItems": 100,
         "type": "array",
         "items": {
           "type": "object",
@@ -95,10 +97,10 @@
                 "fuels",
                 "gas",
                 "growthRate"
-              ],
-              "additionalProperties": false
+              ]
             },
             "subSectors": {
+              "maxItems": 100,
               "type": "array",
               "items": {
                 "type": "object",
@@ -126,6 +128,8 @@
                     "maximum": 1
                   },
                   "series": {
+                    "minItems": 1,
+                    "maxItems": 200,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -153,11 +157,8 @@
                         "electricity",
                         "fuels",
                         "gas"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "minItems": 1,
-                    "maxItems": 200
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -165,12 +166,12 @@
                   "label",
                   "elecShare",
                   "fuelShare"
-                ],
-                "additionalProperties": false
-              },
-              "maxItems": 100
+                ]
+              }
             },
             "series": {
+              "minItems": 1,
+              "maxItems": 200,
               "type": "array",
               "items": {
                 "type": "object",
@@ -198,11 +199,8 @@
                   "electricity",
                   "fuels",
                   "gas"
-                ],
-                "additionalProperties": false
-              },
-              "minItems": 1,
-              "maxItems": 200
+                ]
+              }
             },
             "endUse": {
               "type": "object",
@@ -231,8 +229,7 @@
                       "exclusiveMinimum": 0,
                       "maximum": 1
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "fuels": {
                   "type": "object",
@@ -258,8 +255,7 @@
                       "exclusiveMinimum": 0,
                       "maximum": 1
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 },
                 "gas": {
                   "type": "object",
@@ -285,11 +281,9 @@
                       "exclusiveMinimum": 0,
                       "maximum": 1
                     }
-                  },
-                  "additionalProperties": false
+                  }
                 }
-              },
-              "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -300,10 +294,8 @@
             "curve",
             "efficiencyRate",
             "loadFactor"
-          ],
-          "additionalProperties": false
-        },
-        "maxItems": 100
+          ]
+        }
       },
       "measures": {
         "type": "object",
@@ -322,8 +314,7 @@
         "required": [
           "efficiency",
           "saving"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "required": [
@@ -332,11 +323,10 @@
       "baseYear",
       "horizonYear",
       "sectors"
-    ],
-    "additionalProperties": false,
-    "$schema": "http://json-schema.org/draft-07/schema#"
+    ]
   },
   "SupplyScenario": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
       "id": {
@@ -365,6 +355,7 @@
         "type": "string"
       },
       "sources": {
+        "maxItems": 100,
         "type": "array",
         "items": {
           "type": "object",
@@ -383,6 +374,8 @@
               "type": "boolean"
             },
             "capacity": {
+              "minItems": 1,
+              "maxItems": 200,
               "type": "array",
               "items": {
                 "type": "object",
@@ -400,11 +393,8 @@
                 "required": [
                   "year",
                   "power"
-                ],
-                "additionalProperties": false
-              },
-              "minItems": 1,
-              "maxItems": 200
+                ]
+              }
             },
             "capacityFactor": {
               "type": "number",
@@ -516,8 +506,7 @@
                 "initial",
                 "rate",
                 "rampYears"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "required": [
@@ -528,17 +517,15 @@
             "capacity",
             "capacityFactor",
             "capacityCredit"
-          ],
-          "additionalProperties": false
-        },
-        "maxItems": 100
+          ]
+        }
       },
       "fillPriority": {
+        "maxItems": 100,
         "type": "array",
         "items": {
           "type": "string"
-        },
-        "maxItems": 100
+        }
       },
       "planParams": {
         "type": "object",
@@ -558,8 +545,7 @@
             "required": [
               "base",
               "slope"
-            ],
-            "additionalProperties": false
+            ]
           },
           "solarRooftop": {
             "type": "object",
@@ -577,8 +563,7 @@
             "required": [
               "start",
               "slope"
-            ],
-            "additionalProperties": false
+            ]
           },
           "solarAgro": {
             "type": "object",
@@ -596,8 +581,7 @@
             "required": [
               "start",
               "slope"
-            ],
-            "additionalProperties": false
+            ]
           },
           "importElectricity": {
             "type": "object",
@@ -625,8 +609,7 @@
               "step",
               "stepYears",
               "steps"
-            ],
-            "additionalProperties": false
+            ]
           },
           "geothermal": {
             "type": "object",
@@ -649,8 +632,7 @@
               "start",
               "rate",
               "rampYears"
-            ],
-            "additionalProperties": false
+            ]
           },
           "fusion": {
             "type": "object",
@@ -673,8 +655,7 @@
               "start",
               "rate",
               "rampYears"
-            ],
-            "additionalProperties": false
+            ]
           },
           "cleanFuels": {
             "type": "object",
@@ -693,8 +674,7 @@
             "required": [
               "start",
               "share"
-            ],
-            "additionalProperties": false
+            ]
           },
           "hydrogen": {
             "type": "object",
@@ -713,8 +693,7 @@
             "required": [
               "start",
               "share"
-            ],
-            "additionalProperties": false
+            ]
           }
         },
         "required": [
@@ -726,8 +705,7 @@
           "fusion",
           "cleanFuels",
           "hydrogen"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "required": [
@@ -735,11 +713,10 @@
       "name",
       "sources",
       "fillPriority"
-    ],
-    "additionalProperties": false,
-    "$schema": "http://json-schema.org/draft-07/schema#"
+    ]
   },
   "ProjectsData": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
       "id": {
@@ -753,6 +730,7 @@
         "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
       },
       "projects": {
+        "maxItems": 500,
         "type": "array",
         "items": {
           "type": "object",
@@ -798,6 +776,7 @@
               ]
             },
             "milestones": {
+              "maxItems": 50,
               "type": "array",
               "items": {
                 "type": "object",
@@ -817,10 +796,8 @@
                   "name",
                   "date",
                   "done"
-                ],
-                "additionalProperties": false
-              },
-              "maxItems": 50
+                ]
+              }
             },
             "notes": {
               "type": "string"
@@ -835,10 +812,8 @@
             "plannedEnd",
             "progress",
             "milestones"
-          ],
-          "additionalProperties": false
-        },
-        "maxItems": 500
+          ]
+        }
       }
     },
     "required": [
@@ -846,11 +821,10 @@
       "name",
       "asOf",
       "projects"
-    ],
-    "additionalProperties": false,
-    "$schema": "http://json-schema.org/draft-07/schema#"
+    ]
   },
   "SystemOverrides": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
       "discountRate": {
@@ -884,18 +858,19 @@
               "required": [
                 "year",
                 "price"
-              ],
-              "additionalProperties": false
+              ]
             }
           }
         },
         "required": [
           "points"
-        ],
-        "additionalProperties": false
+        ]
       },
       "fuelPrices": {
         "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
         "additionalProperties": {
           "type": "number",
           "minimum": 0
@@ -903,16 +878,18 @@
       },
       "fuelPricesEnd": {
         "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
         "additionalProperties": {
           "type": "number",
           "minimum": 0
         }
       }
-    },
-    "additionalProperties": false,
-    "$schema": "http://json-schema.org/draft-07/schema#"
+    }
   },
   "TrilemmaScore": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
     "properties": {
       "security": {
@@ -941,8 +918,6 @@
       "affordability",
       "sustainability",
       "feasibility"
-    ],
-    "additionalProperties": false,
-    "$schema": "http://json-schema.org/draft-07/schema#"
+    ]
   }
 }

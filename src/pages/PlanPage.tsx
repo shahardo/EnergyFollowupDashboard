@@ -113,7 +113,7 @@ export function PlanPage() {
         />
       </SimpleGrid>
       <SharedScaleProvider>
-        <Grid gutter="md">
+        <Grid gap="md">
           <Grid.Col span={{ base: 12, lg: 6 }}>
             <DemandColumn />
           </Grid.Col>

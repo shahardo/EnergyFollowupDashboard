@@ -96,7 +96,7 @@ export const RunTechnologySchema = z.object({
   source: z.string().nullish(),
   sector: z.string().nullish(),
   carrier: z.enum(['electricity', 'fuels', 'gas']).nullish(),
-  inputs: z.record(num),
+  inputs: z.record(z.string(), num),
   outputs: z.array(z.string()),
   /** M$/GW = $/kW. */
   capex: nullableNum,
@@ -128,7 +128,7 @@ export const RunParametersSchema = z.object({
     runMode: RunModeSchema,
     region: z.string(),
     years: z.array(num),
-    timeslices: z.record(num),
+    timeslices: z.record(z.string(), num),
     discountRate: num,
     reserveMargin: num,
     /** The carbon price ($/t CO₂) for each year in `years`. Missing in runs made before the price became a path. */
@@ -160,9 +160,9 @@ export const RunParametersSchema = z.object({
 export const AutoAdjustResultSchema = z.object({
   scenario: SupplyScenarioSchema,
   /** The power (W) added to each source in the last year of the period. */
-  added: z.record(num),
+  added: z.record(z.string(), num),
   /** The power (W) removed from each source in the last year of the period (when supply exceeded demand). */
-  removed: z.record(num),
+  removed: z.record(z.string(), num),
   /** The scale-down factor at each anchor year (1 = no scale-down). */
   factors: z.array(z.object({ year: num, k: num })),
 });

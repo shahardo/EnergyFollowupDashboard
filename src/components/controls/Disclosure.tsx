@@ -73,7 +73,7 @@ export function Disclosure({ label, opened, onToggle, extra, children }: Props) 
         <span>{label}</span>
         {extra}
       </UnstyledButton>
-      <Collapse in={opened} id={id} transitionDuration={COLLAPSE_MS}>
+      <Collapse expanded={opened} id={id} transitionDuration={COLLAPSE_MS}>
         {children}
       </Collapse>
     </div>

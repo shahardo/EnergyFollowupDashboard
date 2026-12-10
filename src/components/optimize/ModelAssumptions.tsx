@@ -76,7 +76,7 @@ export function ModelAssumptions() {
         onToggle={() => setOpened((o) => !o)}
       />
       <SourceGrid />
-      <Collapse in={opened} transitionDuration={COLLAPSE_MS}>
+      <Collapse expanded={opened} transitionDuration={COLLAPSE_MS}>
         <Stack gap="xs" mt="sm">
           <Text size="xs" c="dimmed">
             {t.intro}

@@ -54,7 +54,7 @@ export function textWidth(text: string, fontSize: number, weight = 400): number 
  * Exposes toPng through the chart component's ref: a 2× PNG on the theme's opaque background. `showAxisName`: the
  * Y-axis name is transparent on screen (a menu covers it), so it is made visible just for the image.
  */
-export function useChartPng(ref: Ref<ChartHandle>, chartRef: RefObject<ReactEChartsCore>, dark: boolean, showAxisName = false) {
+export function useChartPng(ref: Ref<ChartHandle>, chartRef: RefObject<ReactEChartsCore | null>, dark: boolean, showAxisName = false) {
   useImperativeHandle(
     ref,
     () => ({
