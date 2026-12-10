@@ -30,9 +30,8 @@ export const J_PER_MWH = 3.6e9;
 export const W_PER_KW = 1e3;
 /** Converts kg CO₂eq per J to g per kWh (× 1000 g/kg × 3.6e6 J/kWh): an emission factor in the units people quote. */
 export const G_PER_KWH = 3.6e9;
-/** J in a MMBtu (gas prices are quoted per MMBtu), in a GJ, and in a kg of hydrogen (120 MJ/kg, lower heating value). */
+/** J in a MMBtu (gas prices are quoted per MMBtu) and in a kg of hydrogen (120 MJ/kg, lower heating value). */
 export const J_PER_MMBTU = 1.055056e9;
-export const J_PER_GJ = 1e9;
 export const J_PER_KG_H2 = 1.2e8;
 /** Energy in a barrel of liquid fuel (crude / fuel oil / diesel are all ~5.8–6.3 GJ; one sample value, 6.1 GJ). */
 export const J_PER_BARREL = 6.1e9;
@@ -45,8 +44,6 @@ export const J_PER_M3_GAS = (10.3 * J_PER_TWH) / M3_PER_BCM;
 
 /** E[J] של הספק p[W] במקדם ניצול cf לאורך שנה. */
 export const energyOf = (power: number, cf: number): number => power * cf * SECONDS_PER_YEAR;
-/** P[W] הממוצע של אנרגיה שנתית e[J] במקדם עומס lf (השיא: e / (שנה × lf)). */
-export const powerOf = (energy: number, lf: number): number => energy / (SECONDS_PER_YEAR * lf);
 
 // ── המרות לתצוגה ─────────────────────────────────────────────────────────
 /** J → TWh. */
@@ -57,8 +54,6 @@ export const fromTWh = (twh: number): number => twh * J_PER_TWH;
 export const toGW = (w: number): number => w / W_PER_GW;
 /** GW → W. */
 export const fromGW = (gw: number): number => gw * W_PER_GW;
-/** W → MW. */
-export const toMW = (w: number): number => w / W_PER_MW;
 /** MW → W. */
 export const fromMW = (mw: number): number => mw * W_PER_MW;
 /** J → מיליון טון שווה ערך נפט (Mtoe, מיליון שעט"ן). */

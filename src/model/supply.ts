@@ -30,9 +30,6 @@ export function interpolateCapacity(points: CapacityPoint[], year: number): numb
   return last.power;
 }
 
-/** האנרגיה בשנה (J) של הספק מותקן (W) במקדם ניצול cf: W × CF × שניות בשנה. */
-export const sourceEnergy = (power: number, cf: number): number => energyOf(power, cf);
-
 /** ההספק המותקן של מקור בשנה מסוימת (W), אחרי סימון ההשתתפות ושנת ההוצאה משימוש. */
 export function sourceCapacity(source: SupplySource, year: number): number {
   if (!source.enabled) return 0;
@@ -50,7 +47,7 @@ export function computeSupply(scenario: SupplyScenario, years: number[]): Supply
         year,
         source: s.key,
         power,
-        energy: sourceEnergy(power, s.capacityFactor),
+        energy: energyOf(power, s.capacityFactor),
         firmPower: power * s.capacityCredit,
       });
     }

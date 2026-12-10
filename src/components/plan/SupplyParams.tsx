@@ -6,8 +6,8 @@ import { he } from '../../i18n/he';
 import { round2 } from '../../model/math';
 import { isFuelRuleKey } from '../../model/rules';
 import { centeredRange } from '../../model/sliderRange';
-import { interpolateCapacity, sourceCapacity, sourceEnergy } from '../../model/supply';
-import { fromGW, toGW, toTWh } from '../../model/units';
+import { interpolateCapacity, sourceCapacity } from '../../model/supply';
+import { energyOf, fromGW, toGW, toTWh } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useModeSupply } from '../../store/usePlanSeries';
@@ -70,7 +70,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
 
   const retired = (s: SupplySource) => s.retireYear !== undefined && horizonYear >= s.retireYear;
   const gwAt = (s: Pick<SupplySource, 'capacity'>) => toGW(interpolateCapacity(s.capacity, horizonYear));
-  const twhAt = (s: SupplySource) => toTWh(sourceEnergy(sourceCapacity(s, horizonYear), s.capacityFactor));
+  const twhAt = (s: SupplySource) => toTWh(energyOf(sourceCapacity(s, horizonYear), s.capacityFactor));
   const live = (xs: SupplySource[]) => xs.filter((s) => s.enabled && !retired(s));
 
   /** One source's row (as before the grouping): enable checkbox, horizon-GW slider, details behind ⚙. */

@@ -2,22 +2,20 @@ import type { CapacityPoint, SourceRule, SupplyScenario, SupplySource } from '..
 import type { DemandTotal } from './demand';
 import { fuelRulesOf, fuelSupplyPoints } from './carriers';
 import { POWER_STEP, roundPower, roundUpPower } from './math';
-import { FUEL_RULE_KEYS, POWER_RULE_KEYS, ruleCapacity } from './rules';
+import { POWER_RULE_KEYS, isFuelRuleKey, ruleCapacity } from './rules';
 import { computeSupply, interpolateCapacity, type SupplyPoint } from './supply';
 import { SECONDS_PER_YEAR } from './units';
 import { yearRange } from './years';
 
-/** The power channels a rule builds, bottom to top in the stack. */
-export const PLAN_RULE_KEYS = POWER_RULE_KEYS;
-/** A power channel a rule builds. */
-export type PlanRuleKey = (typeof PLAN_RULE_KEYS)[number];
+/** A power channel a rule builds (`POWER_RULE_KEYS`: bottom to top in the stack). */
+export type PlanRuleKey = (typeof POWER_RULE_KEYS)[number];
 /** The channel that fills what the others leave. */
 export const GAS_KEY = 'gas';
 /** מפתח הגז הטבעי בשימוש ישיר (לא לייצור חשמל). */
 export const GAS_DIRECT_KEY = 'gasDirect';
 
 /** Whether a key is a power channel built by a rule (not a fuel mix). */
-export const isRuleKey = (key: string): key is PlanRuleKey => (PLAN_RULE_KEYS as readonly string[]).includes(key);
+export const isRuleKey = (key: string): key is PlanRuleKey => (POWER_RULE_KEYS as readonly string[]).includes(key);
 
 /** Replaces one source's curve (and enables it). */
 const withCurve = (s: SupplyScenario, key: string, capacity: CapacityPoint[]): SupplyScenario => ({
@@ -30,7 +28,7 @@ const capOf = (s: SupplyScenario, key: string) => s.sources.find((x) => x.key ==
 
 /** Whether a source is a power channel in rule mode (the fuel bands' rules are shares, not capacity). */
 const buildsCapacity = (src: SupplySource | undefined): src is SupplySource & { rule: SourceRule } =>
-  !!src?.rule && src.rule.mode === 'rule' && !(FUEL_RULE_KEYS as readonly string[]).includes(src.key);
+  !!src?.rule && src.rule.mode === 'rule' && !isFuelRuleKey(src.key);
 
 /**
  * The curve a source's rule gives: one point a year from `base` to `horizon`, each the source's existing fleet (its
@@ -193,7 +191,7 @@ export function planSupply(
   fuels: FuelDemand[],
 ): PlanSupply {
   const enabled = scenario.sources.filter((s) => s.enabled);
-  const rank = (k: string) => (isRuleKey(k) ? PLAN_RULE_KEYS.indexOf(k) : k === GAS_KEY ? 1000 : 100);
+  const rank = (k: string) => (isRuleKey(k) ? POWER_RULE_KEYS.indexOf(k) : k === GAS_KEY ? 1000 : 100);
   const electricKeys = enabled
     .map((s, i) => ({ k: s.key, i }))
     .sort((a, b) => rank(a.k) - rank(b.k) || a.i - b.i)

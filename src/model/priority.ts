@@ -71,7 +71,7 @@ export function capsOf(scenario: SupplyScenario, fallback: Record<string, number
 }
 
 /** שנת ההתחלה בפועל של כל ערוץ שיש לו טווח, לפי משקל היישימות המנורמל. */
-export function startYearsFor(ranges: Record<string, StartYearRange>, w: PriorityWeights): Record<string, number> {
+function startYearsFor(ranges: Record<string, StartYearRange>, w: PriorityWeights): Record<string, number> {
   const f = normalizeWeights(w).feasibility;
   return Object.fromEntries(Object.entries(ranges).map(([k, r]) => [k, effectiveStartYear(r, f)]));
 }
@@ -129,7 +129,7 @@ export function rankSources(
 
 /**
  * הצי הקיים: לכל ערוץ, ההספק שלו בשנת הבסיס, קבוע עד retireYear שלו. ערוץ ב-retire יורד לינארית לאפס
- * עד retireByYear. התקרות (maxPower) מתחלפות בתקרות של הכלי.
+ * עד retireByYear. התקרות (maxPower) מתחלפות בתקרות של הכלי. Exported for tests.
  */
 export function existingFleet(
   scenario: SupplyScenario,

@@ -19,7 +19,10 @@ let cache: {
   value: { system: LcoeSystem; rows: LcoeRow[] };
 } | null = null;
 
-/** The LCOE system and table of a supply scenario, from the cache while the scenario and the overrides are unchanged. */
+/**
+ * The LCOE system and table of a supply scenario, from the cache while the scenario and the overrides are unchanged.
+ * Exported for tests; the hook below is the caller.
+ */
 export function lcoeFor(
   supply: SupplyScenario,
   baseYear: number,

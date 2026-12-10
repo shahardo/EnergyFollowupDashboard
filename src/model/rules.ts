@@ -8,11 +8,13 @@ export const isFuelRuleKey = (key: string): boolean => (FUEL_RULE_KEYS as readon
 
 /** The fuel bands whose rule is a share of the fuel demand (fraction units), not a capacity. */
 export const FUEL_RULE_KEYS = ['importClean', 'hydrogenImport'] as const;
-/** The channels computed to fill what the others leave (their rule mode is `residual`). */
-export const RESIDUAL_KEYS = ['gas', 'importFossil'] as const;
 
 /** Smoothstep 0 → 1: the arc in which a channel enters before it settles on a constant rate. */
 export const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+/** The share (0..1) of a year's `rate` that is in force in year `t`: the smooth arc over `rampYears`, 1 without a ramp. */
+const rampAt = (rule: SourceRule, t: number): number =>
+  rule.rampYears > 0 ? smooth((t - rule.start + 1) / rule.rampYears) : 1;
 
 /**
  * What a `rule`-mode rule has built by the end of `year` (W, or a fraction for a fuel band), without the existing fleet:
@@ -23,15 +25,18 @@ export function ruleCapacity(rule: SourceRule, year: number): number {
   if (rule.mode !== 'rule' || year < rule.start) return 0;
   let built = rule.initial;
   for (let t = rule.start; t <= year; t++) {
-    built += rule.rate * (rule.rampYears > 0 ? smooth((t - rule.start + 1) / rule.rampYears) : 1);
+    built += rule.rate * rampAt(rule, t);
   }
   return rule.total === undefined ? built : Math.min(built, rule.total);
 }
 
-/** The sum of the ramp factors of `rate` from the start year to `year`: what one W/yr of rate has built by then. */
+/**
+ * The sum of the ramp factors of `rate` from the start year to `year`: what one W/yr of rate has built by then.
+ * Exported for tests.
+ */
 export function rateFactor(rule: SourceRule, year: number): number {
   let sum = 0;
-  for (let t = rule.start; t <= year; t++) sum += rule.rampYears > 0 ? smooth((t - rule.start + 1) / rule.rampYears) : 1;
+  for (let t = rule.start; t <= year; t++) sum += rampAt(rule, t);
   return sum;
 }
 

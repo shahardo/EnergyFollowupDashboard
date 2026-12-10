@@ -4,7 +4,8 @@ import { demandTotals, projectDemand } from '../model/demand';
 import { computeGap } from '../model/gap';
 import { applyMeasures, netTotals } from '../model/measures';
 import { POWER_STEP } from '../model/math';
-import { fillGas, PLAN_RULE_KEYS, ruleCurveOf } from '../model/scenarioPlan';
+import { POWER_RULE_KEYS } from '../model/rules';
+import { fillGas, ruleCurveOf } from '../model/scenarioPlan';
 import { computeSupply, interpolateCapacity } from '../model/supply';
 import { toGW } from '../model/units';
 import { yearRange } from '../model/years';
@@ -83,7 +84,7 @@ describe('scenario presets', () => {
   it('every rule channel of a preset is on its rule (the stored curve is what the rule gives)', () => {
     for (const d of DEMAND_PRESETS)
       for (const p of SUPPLY_PRESETS)
-        for (const k of PLAN_RULE_KEYS) expect(curveFollowsRule(supplyPresets[d][p], k), `${d}/${p}/${k}`).toBe(true);
+        for (const k of POWER_RULE_KEYS) expect(curveFollowsRule(supplyPresets[d][p], k), `${d}/${p}/${k}`).toBe(true);
   });
   it('the demand-limited gas of an unedited preset is its stored gas (toggling the mode changes no band)', () => {
     for (const d of DEMAND_PRESETS)

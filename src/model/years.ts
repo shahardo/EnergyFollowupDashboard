@@ -4,5 +4,3 @@ export function yearRange(from: number, to: number): number[] {
   for (let y = from; y <= to; y++) out.push(y);
   return out;
 }
-
-export { SECONDS_PER_YEAR } from './units';

@@ -9,7 +9,10 @@ import { useSupplyStore } from './supplyStore';
 let demandCache: { demand: DemandScenario; value: DemandSeries } | null = null;
 let seriesCache: { d: DemandSeries; supply: SupplyScenario; value: Series } | null = null;
 
-/** The series computed for a pair of scenarios, from the cache while the scenarios have not changed. */
+/**
+ * The series computed for a pair of scenarios, from the cache while the scenarios have not changed. Exported for
+ * tests; the hook below is the caller.
+ */
 export function seriesFor(demand: DemandScenario, supply: SupplyScenario): Series {
   if (demandCache?.demand !== demand) demandCache = { demand, value: computeDemandSeries(demand) };
   const d = demandCache.value;

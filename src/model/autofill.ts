@@ -2,8 +2,8 @@ import type { CapacityPoint, SupplyScenario, SupplySource } from '../schema';
 import type { DemandTotal } from './demand';
 import { computeGap } from './gap';
 import { roundUpPower } from './math';
-import { computeSupply, interpolateCapacity, setCapacityAt, sourceCapacity, sourceEnergy } from './supply';
-import { J_PER_TWH, SECONDS_PER_YEAR, W_PER_GW } from './units';
+import { computeSupply, interpolateCapacity, setCapacityAt, sourceCapacity } from './supply';
+import { J_PER_TWH, SECONDS_PER_YEAR, W_PER_GW, energyOf } from './units';
 
 /** המרווח (בשנים) בין שנות העוגן של ההשלמה. */
 export const AUTOFILL_STEP_YEARS = 5;
@@ -54,7 +54,7 @@ const isRetired = (s: SupplySource, year: number) => s.retireYear !== undefined 
  * יציבים (FIRM_CREDIT_MIN) ורק אחריהם ממקורות עם credit נמוך.
  * `grow(s, wanted)` מוסיף עד wanted (W) למקור (לפי התקרה שלו) ומחזיר כמה נוסף בפועל.
  */
-export function fillGreedy(
+function fillGreedy(
   priority: SupplySource[],
   energyGapJ: number,
   peakGapW: number,
@@ -66,7 +66,7 @@ export function fillGreedy(
     if (energyGap <= ENERGY_EPS) break;
     if (s.capacityFactor <= 0) continue;
     const w = grow(s, energyGap / (s.capacityFactor * SECONDS_PER_YEAR));
-    energyGap -= sourceEnergy(w, s.capacityFactor);
+    energyGap -= energyOf(w, s.capacityFactor);
     peakGap -= w * s.capacityCredit;
   }
   const firm = priority.filter((s) => s.capacityCredit >= FIRM_CREDIT_MIN);
@@ -110,7 +110,7 @@ export function autoFill(demand: DemandTotal[], scenario: SupplyScenario, opts: 
     }
     const cap = (s: SupplySource) => (isRetired(s, y) ? 0 : sourceCapacity(s, y) + (added.get(s.key) ?? 0));
 
-    const energyGap = d.energy - scenario.sources.reduce((sum, s) => sum + sourceEnergy(cap(s), s.capacityFactor), 0);
+    const energyGap = d.energy - scenario.sources.reduce((sum, s) => sum + energyOf(cap(s), s.capacityFactor), 0);
     const peakGap = d.peak - scenario.sources.reduce((sum, s) => sum + cap(s) * s.capacityCredit, 0);
 
     fillGreedy(priority, energyGap, peakGap, (s, wanted) => {
@@ -186,7 +186,7 @@ export function autoAdjust(demand: DemandTotal[], scenario: SupplyScenario): Aut
     let firm = 0;
     for (const s of filled.scenario.sources) {
       const w = sourceCapacity(s, year);
-      energy += sourceEnergy(w, s.capacityFactor);
+      energy += energyOf(w, s.capacityFactor);
       firm += w * s.capacityCredit;
     }
     if (energy <= d.energy + ENERGY_EPS) return { year, k: 1 };
