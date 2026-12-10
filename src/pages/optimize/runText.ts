@@ -1,7 +1,13 @@
-import type { Run } from '../../api/client';
+import type { Run, RunStatus } from '../../api/client';
 import { he } from '../../i18n/he';
 
 const t = he.optimize;
+
+/** Whether a run status is still in progress (queued or running). */
+export const isActiveStatus = (status: RunStatus | undefined): boolean => status === 'queued' || status === 'running';
+
+/** Whether a run is still queued or running (false for no run). */
+export const isRunActive = (r: { status: RunStatus } | null | undefined): boolean => isActiveStatus(r?.status);
 
 /** The one-line status of a run under its name: queue position, running time, duration, error or cancelled. */
 export function statusText(r: Run): string {

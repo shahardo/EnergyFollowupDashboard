@@ -59,7 +59,7 @@ export function migrateDemandV1(d: DemandScenarioV1): DemandScenario {
 }
 
 /** כללי תכנון התרחישים v1 → v2. */
-export function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams {
+function migratePlanParamsV1(p: ScenarioPlanParamsV1): ScenarioPlanParams {
   return {
     solar: { base: fromGW(p.solar.baseGW), slope: fromGW(p.solar.slopeGW) },
     // The v1 "30% / 40% panels" groups are the rooftop / agro-PV groups now.

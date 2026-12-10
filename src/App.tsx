@@ -1,6 +1,6 @@
-import { AppShell, Container, Overlay, Text } from '@mantine/core';
+import { AppShell, Center, Container, Loader, Overlay, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { ExportDialog } from './components/layout/ExportDialog';
@@ -12,11 +12,13 @@ import { useScenarioActions } from './io/useScenarioActions';
 import { useApiStore } from './store/apiStore';
 import { takeRepaired } from './store/persistRecovery';
 import { useUiStore } from './store/uiStore';
-import { OptimizePage } from './pages/OptimizePage';
 import { PlanPage } from './pages/PlanPage';
-import { PriorityPage } from './pages/PriorityPage';
-import { TrackingPage } from './pages/TrackingPage';
-import { TrilemmaPage } from './pages/TrilemmaPage';
+
+// The plan tab is where the app opens, so it is in the main bundle; the other tabs load when first visited.
+const PriorityPage = lazy(() => import('./pages/PriorityPage').then((m) => ({ default: m.PriorityPage })));
+const TrackingPage = lazy(() => import('./pages/TrackingPage').then((m) => ({ default: m.TrackingPage })));
+const TrilemmaPage = lazy(() => import('./pages/TrilemmaPage').then((m) => ({ default: m.TrilemmaPage })));
+const OptimizePage = lazy(() => import('./pages/OptimizePage').then((m) => ({ default: m.OptimizePage })));
 
 /** הכתובת הישנה /pyramid: טאב הטרילמה בתצוגת 3D. */
 function PyramidRedirect() {
@@ -100,6 +102,13 @@ function Shell() {
         <span className={topBarClasses.build}>{he.topBar.build(__APP_VERSION__, __BUILD_DATE__, __BUILD_TIME__)}</span>
         <Container size="xl" px={0}>
           <ErrorBoundary resetKey={pathname}>
+          <Suspense
+            fallback={
+              <Center py="xl">
+                <Loader size="sm" />
+              </Center>
+            }
+          >
           <Routes>
             <Route path="/plan" element={<PlanPage />} />
             {/* הכתובות הישנות של מסכי הביקוש וההיצע מפנות לדף התכנון המשולב */}
@@ -115,6 +124,7 @@ function Shell() {
             {optimizeRoute && <Route path="/optimize" element={<OptimizePage />} />}
             <Route path="*" element={<Navigate to="/plan" replace />} />
           </Routes>
+          </Suspense>
           </ErrorBoundary>
         </Container>
       </AppShell.Main>

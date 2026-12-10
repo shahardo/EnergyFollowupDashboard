@@ -7,6 +7,9 @@ import { expectedProgress, formatDate, projectedEnd, projectStatus } from '../mo
 import { toGW, toPct, toTWh } from '../model/units';
 import type { Project, SectorDemand, SupplySource } from '../schema';
 
+// The column headers below are Hebrew literals on purpose: they are the file's format (what a person sees in Excel),
+// not UI text, so they stay here beside the rows they head instead of in `i18n/he.ts`.
+
 /** UTF-8 BOM, so Excel displays the Hebrew correctly. */
 export const BOM = '\uFEFF';
 

@@ -4,7 +4,7 @@ import { sourceColors } from '../charts/palette';
 import { categoryOf, sourceCategories } from '../../data/catalog';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
-import { toGW, toUsdPerMWh, toUsdPerTonne } from '../../model/units';
+import { toGW, toUsdPerMWh, toUsdPerTonne, W_PER_KW } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
@@ -13,7 +13,6 @@ import { SourceIcon } from './SourceIcon';
 import { SourceStatus } from './SourceStatus';
 import type { LcoeRow } from '../../model/lcoe';
 
-const PER_KW = 1e3;
 const MWH = toUsdPerMWh(1);
 
 type NumField = 'capitalCost' | 'fixedCost' | 'variableCost' | 'operatingLife' | 'earliestYear' | 'capacityFactor' | 'capacityCredit' | 'maxPower' | 'maxBuildRate';
@@ -30,8 +29,8 @@ const tableCategory = (key: string): string => {
 /** How a field is shown: display = SI × scale; `integer` for years. */
 const FIELDS: Record<NumField, { scale: number; integer?: boolean; max?: number; step: number; decimals: number }> = {
   earliestYear: { scale: 1, integer: true, step: 1, decimals: 0 },
-  capitalCost: { scale: PER_KW, step: 50, decimals: 0 },
-  fixedCost: { scale: PER_KW, step: 1, decimals: 1 },
+  capitalCost: { scale: W_PER_KW, step: 50, decimals: 0 },
+  fixedCost: { scale: W_PER_KW, step: 1, decimals: 1 },
   variableCost: { scale: MWH, step: 0.5, decimals: 1 },
   operatingLife: { scale: 1, integer: true, step: 1, decimals: 0 },
   capacityFactor: { scale: 100, step: 1, decimals: 0, max: 100 },

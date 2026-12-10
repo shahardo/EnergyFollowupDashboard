@@ -32,7 +32,7 @@ export function sourceCategoryGroups(bands: GroupLeaf[]): SeriesGroup[] {
 }
 
 /** Per-year totals of the bands in each category, as items (the electricity group's items in the carriers view). */
-export function categoryTotals(bands: GroupLeaf[]): GroupLeaf[] {
+function categoryTotals(bands: GroupLeaf[]): GroupLeaf[] {
   return sourceCategoryGroups(bands).map((g) => ({
     key: g.key,
     name: g.name,

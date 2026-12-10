@@ -1,8 +1,10 @@
 import { defaultMaxPower } from '../data/trilemma';
+import { kpiYears } from '../model/kpis';
 import { factorsOf } from '../model/fuel';
 import { toMt, toPct, toTWh } from '../model/units';
 import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
+import { useDebouncedValue } from '@mantine/hooks';
 import { useMemo, useRef } from 'react';
 import { ChartCard } from '../components/charts/ChartCard';
 import type { ChartHandle } from '../components/charts/echartsCore';
@@ -23,6 +25,9 @@ import { useSeries } from '../store/useSeries';
 import { useSupplyStore } from '../store/supplyStore';
 import { useUiStore } from '../store/uiStore';
 import { fmt, fmtPct } from '../utils/format';
+
+/** How long the ideal curve waits after the last change of a weight or threshold (ms). */
+const IDEAL_DEBOUNCE_MS = 150;
 
 /**
  * טאב תעדוף הערוצים: משקלות לשיקולים (קיימות, מחיר, ביטחון, יישימות), דירוג 14 הערוצים לפי הציון המשוקלל,
@@ -48,17 +53,12 @@ export function PriorityPage() {
   // The cap and the start years of a channel are fields of the active supply scenario's sources (edited in the table).
   const maxPower = useMemo(() => capsOf(scenario, defaultMaxPower), [scenario]);
   const startYears = useMemo(() => startRangesOf(scenario), [scenario]);
+  // The ideal curve is rebuilt from the weights and thresholds: while a slider is dragged it waits for a short pause
+  // instead of running `idealSupply` on every tick (the sliders themselves follow the store at once).
+  const [options] = useDebouncedValue({ weights, minFeasibility, retireBelow, retireByYear }, IDEAL_DEBOUNCE_MS);
   const result = useMemo(
-    () =>
-      idealSupply(totals, scenario, scoreOf, {
-        weights,
-        minFeasibility,
-        retireBelow,
-        retireByYear,
-        maxPower,
-        startYears,
-      }),
-    [totals, scenario, scoreOf, weights, minFeasibility, retireBelow, retireByYear, maxPower, startYears],
+    () => idealSupply(totals, scenario, scoreOf, { ...options, maxPower, startYears }),
+    [totals, scenario, scoreOf, options, maxPower, startYears],
   );
   const idealPoints = useMemo(() => computeSupply(result.scenario, years), [result, years]);
   const idealGap = useMemo(() => computeGap(totals, idealPoints, result.scenario), [totals, idealPoints, result]);
@@ -69,7 +69,7 @@ export function PriorityPage() {
   // The series always has years (the schema needs horizon > base); the fallback only keeps a bad state from crashing.
   const baseYear = years[0] ?? targetYear;
   const horizonYear = years.at(-1) ?? targetYear;
-  const kpiYears = [...new Set([targetYear, horizonYear])].filter((y) => years.includes(y)).sort((a, b) => a - b);
+  const shownYears = kpiYears(targetYear, horizonYear, years);
   const at = <T extends { year: number }>(xs: T[], y: number) => xs.find((x) => x.year === y);
 
   // ── הגרף ────────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ export function PriorityPage() {
           <KpiCard
             key={k.label}
             label={k.label}
-            values={kpiYears.map((y) => {
+            values={shownYears.map((y) => {
               const m = at(idealMix, y);
               const a = at(activeMix, y);
               return { year: y, value: m ? k.value(m) : '–', hint: a ? t.kpi.active(k.value(a)) : undefined };
@@ -154,7 +154,7 @@ export function PriorityPage() {
         ))}
         <KpiCard
           label={t.kpi.renewable}
-          values={kpiYears.map((y) => {
+          values={shownYears.map((y) => {
             const g = at(idealGap, y);
             const a = at(gap, y);
             return {

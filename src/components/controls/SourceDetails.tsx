@@ -4,7 +4,18 @@ import { clamp } from '../../model/math';
 import { computeLandUse, landTotalAt } from '../../model/landUse';
 import { isFuelRuleKey } from '../../model/rules';
 import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
-import { fromDunamPerMW, fromGW, fromPct, toDunamPerMW, toGW, toKm2, toPct } from '../../model/units';
+import {
+  fromDunamPerMW,
+  fromGW,
+  fromPct,
+  G_PER_KWH,
+  J_PER_MWH,
+  toDunamPerMW,
+  toGW,
+  toKm2,
+  toPct,
+  W_PER_KW,
+} from '../../model/units';
 import { ECONOMICS_LIMITS, type SupplySource } from '../../schema';
 import { usePriorityStore, useScoreOf } from '../../store/priorityStore';
 import { useSupplyStore } from '../../store/supplyStore';
@@ -28,9 +39,6 @@ interface Props {
 const MAX_GW = 60;
 
 /** Display conversions of the economic data: $/W ↔ $/kW, $/J ↔ $/MWh, kg/J ↔ g/kWh. */
-const PER_KW = 1e3;
-const J_PER_MWH = 3.6e9;
-const G_PER_KWH = 3.6e9;
 
 /** The anchor-point years the panel offers: the base year and every 5 years up to the horizon (2025, 30, … 50). */
 const ANCHOR_STEP_YEARS = 5;
@@ -238,8 +246,8 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
         {t.economics}
       </Text>
       <SimpleGrid cols={2} spacing="xs" verticalSpacing={4}>
-        {econ('capitalCost', t.capitalCost, PER_KW, 10)}
-        {econ('fixedCost', t.fixedCost, PER_KW, 1)}
+        {econ('capitalCost', t.capitalCost, W_PER_KW, 10)}
+        {econ('fixedCost', t.fixedCost, W_PER_KW, 1)}
         {econ('variableCost', t.variableCost, J_PER_MWH, 1)}
         {econ('operatingLife', t.operatingLife, 1, 1)}
         {source.inputFuel !== undefined && econ('efficiency', t.efficiency, 100, 1)}

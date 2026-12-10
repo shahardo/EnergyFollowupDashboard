@@ -1,6 +1,6 @@
 import { Badge, Button, Group, Modal, Paper, Table, Text, Title } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { notifyError } from '../../utils/notify';
 import { he } from '../../i18n/he';
 import { downloadImage, downloadText } from '../../io/download';
 import { parseCsv, unprotectCell } from '../../io/csvExport';
@@ -67,7 +67,7 @@ export function ChartCard({
   // Runs an export and shows an error, even one thrown before the promise (e.g. while building the CSV).
   const run = (task: () => Promise<unknown> | undefined) => {
     const fail = (e: unknown) =>
-      notifications.show({ color: 'red', title: t.error, message: e instanceof Error ? e.message : String(e) });
+      notifyError(e, { title: t.error });
     try {
       task()?.catch(fail);
     } catch (e) {

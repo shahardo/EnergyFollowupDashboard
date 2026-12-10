@@ -7,6 +7,7 @@ import { migrateScoreV1 } from '../io/migrateV1';
 import { PRIORITY_AXES, type PriorityAxis, type PriorityWeights } from '../model/priority';
 import { fromPct } from '../model/units';
 import { TrilemmaScoreSchema, type TrilemmaScore } from '../schema';
+import type { TrilemmaScoreV1 } from '../schema/v1';
 import { backupRaw, markRepaired } from './persistRecovery';
 import { safeJSONStorage } from './safeStorage';
 
@@ -14,7 +15,7 @@ import { safeJSONStorage } from './safeStorage';
 export const RETIRE_YEARS = [2030, 2035, 2040, 2045, 2050] as const;
 
 /** ברירות המחדל של הפרמטרים (מלבד המשקלות). */
-export const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
+const PRIORITY_DEFAULTS = { minFeasibility: 0.2, retireBelow: 5, retireByYear: 2040 };
 
 /** הפרמטרים של כלי התעדוף. */
 type PriorityOptions = typeof PRIORITY_DEFAULTS;
@@ -52,6 +53,10 @@ const PersistedSchema = z
  * State saved in version 1 (percent, GW) → version 2 (fractions, W). An invalid field stays as it is and is rejected in
  * merge. Caps (`maxGW`) are dropped: they live on the supply scenario's sources now.
  */
+/** Whether a persisted value looks like a v1 trilemma score (it has `feasibilityPct`). */
+const isScoreV1 = (v: unknown): v is TrilemmaScoreV1 =>
+  typeof v === 'object' && v !== null && typeof (v as { feasibilityPct?: unknown }).feasibilityPct === 'number';
+
 function migratePriorityV1(persisted: unknown): unknown {
   const p = (persisted ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = { ...p };
@@ -60,9 +65,10 @@ function migratePriorityV1(persisted: unknown): unknown {
   if (typeof p.minFeasibilityPct === 'number') out.minFeasibility = fromPct(p.minFeasibilityPct);
   if (p.scores && typeof p.scores === 'object') {
     out.scores = Object.fromEntries(
-      Object.entries(p.scores as Record<string, { feasibilityPct?: number }>).map(([k, v]) => [
+      Object.entries(p.scores as Record<string, unknown>).map(([k, v]) => [
         k,
-        v && typeof v.feasibilityPct === 'number' ? migrateScoreV1(v as never) : v,
+        // A v1 score has `feasibilityPct`; the rest is left for the schema to repair.
+        isScoreV1(v) ? migrateScoreV1(v) : v,
       ]),
     );
   }
@@ -143,7 +149,7 @@ export const usePriorityStore = create<PriorityState>()(
 );
 
 /** פונקציית הציון של ערוץ: הציון שנערך, או ערכי הדוגמה. */
-export const scoreFrom =
+const scoreFrom =
   (scores: Record<string, TrilemmaScore>) =>
   (key: string): TrilemmaScore =>
     scores[key] ?? scoreFor(key);

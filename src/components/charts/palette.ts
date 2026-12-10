@@ -131,3 +131,9 @@ export function shadesOf(color: string, n: number): string[] {
   const lo = Math.max(0.18, Math.min(l - span * 0.45, 0.85 - span));
   return Array.from({ length: n }, (_, i) => hslToHex(h, s, lo + (span * i) / (n - 1)));
 }
+
+/** The neutral gray of anything with no colour of its own (an unknown source, a total, the scenario's comparison line). */
+export const NEUTRAL_GRAY = '#868e96';
+
+/** The emissions band of the fuels burnt in final use in the optimisation charts (brown: no source uses it). */
+export const FINAL_USE_COLOR = '#8d5524';

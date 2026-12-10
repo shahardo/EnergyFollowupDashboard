@@ -1,6 +1,7 @@
 import { PROJECT_STATUSES } from '../../../model/projects';
 import { he } from '../../../i18n/he';
 import { fmt, ltr } from '../../../utils/format';
+import { NEUTRAL_GRAY } from '../palette';
 import { textWidth } from '../echartsCore';
 import { statusColors, type Api, type GanttCtx, type Params } from './ganttTypes';
 
@@ -29,7 +30,7 @@ export function buildKpiSeries(c: GanttCtx) {
       const pad = narrow ? 6 : 8;
       const boxFill = dark ? '#2c2e33' : '#ffffff';
       const worst = s.counts.delayed > 0 ? 'delayed' : s.counts['at-risk'] > 0 ? 'at-risk' : 'on-track';
-      const tone = s.progressPct === null ? '#868e96' : statusColors[worst];
+      const tone = s.progressPct === null ? NEUTRAL_GRAY : statusColors[worst];
       const children: object[] = [
         { type: 'rect', shape: { x: bx, y: top, width: kpiW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
         { type: 'rect', shape: { x: tx, y: top, width: targetW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
@@ -148,7 +149,7 @@ export function buildKpiSeries(c: GanttCtx) {
           width: h - 6,
           overflow: 'truncate',
           ellipsis: '…',
-          fill: s.targetGW > 0 ? boxText : '#868e96',
+          fill: s.targetGW > 0 ? boxText : NEUTRAL_GRAY,
           fontSize: narrow ? 10 : 11,
           fontWeight: 600,
           fontFamily: 'inherit',

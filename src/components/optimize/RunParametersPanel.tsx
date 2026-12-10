@@ -1,7 +1,7 @@
 import { Box, Button, Group, Loader, SegmentedControl, Table, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useEffect, useMemo, useState } from 'react';
 import { api, type RunParameters } from '../../api/client';
+import { notifyError } from '../../utils/notify';
 import { he } from '../../i18n/he';
 import { toCsv } from '../../io/csvExport';
 import { downloadText } from '../../io/download';
@@ -51,7 +51,7 @@ export function RunParametersPanel({ runId }: { runId: string }) {
     if (!loaded) return;
     const full = paramTable(loaded, section, group);
     downloadText(`osemosys-parameters-${section}.csv`, toCsv([full.head, ...full.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
-      (e) => notifications.show({ color: 'red', message: e instanceof Error ? e.message : String(e) }),
+      (e) => notifyError(e),
     );
   };
 

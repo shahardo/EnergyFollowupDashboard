@@ -6,7 +6,7 @@ import { toPct, toUsdPerTonne } from '../../model/units';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
-import { sourceColors } from '../charts/palette';
+import { NEUTRAL_GRAY, sourceColors } from '../charts/palette';
 import { COLLAPSE_MS, withBusyCursor } from '../controls/busy';
 import { DisclosureToggle } from '../controls/Disclosure';
 import classes from './ModelAssumptions.module.css';
@@ -26,7 +26,7 @@ function SourceGrid() {
           <Tooltip key={s.key} label={text} openDelay={150}>
             <UnstyledButton
               className={`${classes.tile} ${s.enabled ? '' : classes.off}`}
-              style={{ ['--c' as string]: sourceColors[s.key] ?? '#868e96' }}
+              style={{ ['--c' as string]: sourceColors[s.key] ?? NEUTRAL_GRAY }}
               aria-pressed={s.enabled}
               aria-label={text}
               onClick={() => withBusyCursor(() => updateSource(s.key, { enabled: !s.enabled }))}

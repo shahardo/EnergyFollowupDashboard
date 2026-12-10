@@ -426,6 +426,8 @@ export const he = {
     savingHint: 'צריכה פחותה: התנהגות ושימור.',
     reductionThumb: (label: string) => `${label}: אחוז הפחתה`,
     netDemand: 'ביקוש נטו',
+    /** Unit suffixes of the KPI cards' values (Latin symbols, shown after the number). */
+    units: { twh: 'TWh', gw: 'GW', bcm: 'BCM', km2: 'km²' },
     gasCapacity: 'הספק תחנות גז מרבי',
     gasCapacityPeak: (gw: string, year: number) => `שיא: ⁦${gw} GW⁩ ב-${year}`,
     landUse: 'שימוש בקרקע לייצור חשמל',
@@ -555,6 +557,12 @@ export const he = {
     writeFailed: 'לא ניתן לשמור בדפדפן (האחסון מלא או חסום): השינויים ייאבדו בסגירת הדף. כדאי לשמור קובץ דרך ⚙.',
   },
   files: {
+    notJson: 'הקובץ אינו JSON תקין.',
+    unsupportedVersion: (version: string, supported: string) => `גרסת הקובץ לא נתמכת (${version}). הגרסה הנתמכת: ${supported}.`,
+    unknownKind: (kind: string) => `סוג קובץ לא מוכר: ${kind}. צפוי demand, supply או projects.`,
+    invalidFile: (path: string, message: string) => `הקובץ לא תקין: ${path}: ${message}`,
+    rootPath: '(שורש)',
+    pickerDescription: 'קובץ תרחיש',
     tooLarge: (mb: number) => `הקובץ גדול מדי (יותר מ-${mb} MB).`,
     /** Opening a file over data that was edited since it was last loaded or saved. */
     replaceTitle: 'החלפת נתונים שנערכו',

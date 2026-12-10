@@ -1,8 +1,9 @@
 import { Button, Code, Group, Text } from '@mantine/core';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { api, isAbortError, type RunStatus } from '../../api/client';
+import { api, isAbortError, LOG_CHUNK_NEARLY_FULL_CHARS, type RunStatus } from '../../api/client';
 import { describeError } from '../../api/errorText';
 import { he } from '../../i18n/he';
+import { isActiveStatus } from '../../pages/optimize/runText';
 import { retryDelay, shouldGiveUp } from '../../pages/optimize/backoff';
 import { appendLog, logText } from '../../pages/optimize/logLines';
 import { Disclosure } from '../controls/Disclosure';
@@ -11,8 +12,6 @@ import { Disclosure } from '../controls/Disclosure';
 const LOG_POLL_MS = 1000;
 /** Distance from the bottom (px) within which the output stays "stuck" to the end and follows new lines. */
 const STICK_PX = 24;
-/** A chunk at least this long means the server may have more to give: read again at once. */
-const FULL_CHUNK_CHARS = 200_000;
 
 /**
  * פלט הפותר של הרצה, בזמן אמת: בזמן שההרצה פעילה נקרא כל שנייה רק מה שנוסף (offset), ואחרי שהסתיימה פעם
@@ -30,7 +29,7 @@ export function RunLog({
   opened: boolean;
   onToggle: () => void;
 }) {
-  const active = status === 'queued' || status === 'running';
+  const active = isActiveStatus(status);
   const [log, setLog] = useState<{ id: string; lines: string[] }>({ id: runId, lines: [] });
   /** Why reading stopped (after repeated failures), or null; `attempt` restarts the reading (the reconnect button). */
   const [stalled, setStalled] = useState<string | null>(null);
@@ -60,7 +59,7 @@ export function RunLog({
           if (r.text) setLog((prev) => (prev.id === runId ? { id: runId, lines: appendLog(prev.lines, r.text) } : prev));
           const more = r.offset > offset.current && r.text.length > 0;
           offset.current = r.offset;
-          if (!more || r.text.length < FULL_CHUNK_CHARS) break;
+          if (!more || r.text.length < LOG_CHUNK_NEARLY_FULL_CHARS) break;
         }
         failures = 0;
         setStalled(null);

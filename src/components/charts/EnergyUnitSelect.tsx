@@ -9,7 +9,7 @@ import { textWidth } from './echartsCore';
 const FONT_SIZE = 11;
 const CHROME = 34;
 /** The menu's height: it sits in the chart's top margin, where the axis name would be. */
-export const ENERGY_MENU_HEIGHT = 24;
+const ENERGY_MENU_HEIGHT = 24;
 
 /**
  * The total-energy unit menu (million toe / PJ / TWh) that replaces the Y-axis name of the total-energy charts.

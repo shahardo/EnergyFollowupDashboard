@@ -1,6 +1,7 @@
 import type { DemandScenario, SectorDemand, SubSector } from '../schema';
 import { baselineDemand } from './baseline';
 import { splitSectors } from './catalog';
+import { omit } from '../utils/omit';
 import { mergeByBaseline } from './mergeByBaseline';
 
 /** עיגול ל-J שלם (כדי שהחלקים יהיו מספרים נקיים בקובץ). */
@@ -19,9 +20,7 @@ function splitMissing(sectors: SectorDemand[], base: DemandScenario): SectorDema
     const take = rJ(parent.baseEnergy * c.split.elec);
     const ne = parent.nonElectric;
     const neTake = ne && { fuels: rJ(ne.fuels * c.split.fuels), gas: rJ(ne.gas * c.split.gas) };
-    const { subSectors: _s, nonElectric: _n, ...rest } = parent;
-    void _s;
-    void _n;
+    const rest = omit(parent, 'subSectors', 'nonElectric');
     const heat: SectorDemand = {
       ...rest,
       key: c.key,
@@ -57,7 +56,7 @@ function upgradeSector(s: SectorDemand, base: SectorDemand | undefined): SectorD
   const relabel = LEGACY_LABELS[s.key]?.includes(s.label) && s.label !== base.label;
   const addNonElectric = s.nonElectric === undefined && base.nonElectric !== undefined;
   // Sub-sectors come without the base's yearly series: the sector keeps its own (parametric) demand.
-  const plainSubs = (subs: SubSector[]) => subs.map(({ series: _s, ...x }) => (void _s, structuredClone(x)));
+  const plainSubs = (subs: SubSector[]) => subs.map((x) => structuredClone(omit(x, 'series')));
   const addSubs = s.subSectors === undefined && base.subSectors !== undefined;
   // Sub-sectors added to the base later (aviation, shipping) join an older list with zero shares: totals don't change.
   const newSubs =

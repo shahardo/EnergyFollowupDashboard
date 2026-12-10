@@ -80,6 +80,9 @@ export const RunResultSchema = z.object({
 });
 
 /** קטע מהפלט של הפותר, מהמיקום שהתבקש; offset = המיקום לקריאה הבאה. */
+/** The emissions key of the fuels burnt in final use (`FINAL_USE_KEY` in backend/energy_model/osemosys/solve.py); `_finalUse:<fuel>` splits it by fuel. */
+export const FINAL_USE_KEY = '_finalUse';
+
 export const RunLogSchema = z.object({ text: z.string(), offset: num, status: RunStatusSchema });
 
 /** טווח של פרמטר שנתי ביחידות המודל. */

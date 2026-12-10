@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { useCallback } from 'react';
 import { api } from '../api/client';
-import { describeError } from '../api/errorText';
+import { notifyError } from '../utils/notify';
 import { he } from '../i18n/he';
 import type { ScenarioKind } from '../schema';
 import { useCompareStore } from '../store/compareStore';
@@ -65,7 +65,7 @@ const loadedMessage: Record<ScenarioKind, string> = {
 
 /** The .xlsx file type, for the open picker and the file input. */
 /** Whether a dropped or picked file is a spreadsheet (a demand workbook) rather than a scenario JSON file. */
-export const isWorkbook = (file: File) => /\.xlsx$/i.test(file.name) || file.type === XLSX_MIME;
+const isWorkbook = (file: File) => /\.xlsx$/i.test(file.name) || file.type === XLSX_MIME;
 
 /** Sub-sectors per sector in the catalogue, and the baseline labels (for sub-sectors an older scenario lacks). */
 const catalogSubKeys = Object.fromEntries(
@@ -74,8 +74,7 @@ const catalogSubKeys = Object.fromEntries(
 const subLabels = Object.fromEntries(baselineDemand.sectors.flatMap((s) => (s.subSectors ?? []).map((x) => [x.key, x.label])));
 
 /** A red error notification (a failed server call gets a Hebrew sentence, see `describeError`). */
-const fail = (title: string, e: unknown) =>
-  notifications.show({ color: 'red', title, message: describeError(e), autoClose: 8000 });
+const fail = (title: string, e: unknown) => notifyError(e, { title, autoClose: 8000 });
 
 /**
  * פעולות הקבצים של חלון הפעולות (⚙) ושל גרירת קובץ לחלון: שמירה, פתיחה, השוואה, שכפול ואיפוס.

@@ -64,7 +64,7 @@ export function TrackingPage() {
     () =>
       [...data.projects].sort(
         (a, b) =>
-          (sourceIndex.get(a.channel) ?? 99) - (sourceIndex.get(b.channel) ?? 99) ||
+          (sourceIndex.get(a.channel) ?? sourceIndex.size) - (sourceIndex.get(b.channel) ?? sourceIndex.size) || // unknown sources last
           a.plannedStart.localeCompare(b.plannedStart),
       ),
     [data.projects, sourceIndex],

@@ -3,9 +3,7 @@ import { api, isAbortError, type Run } from '../../api/client';
 import { describeError } from '../../api/errorText';
 import { retryDelay, shouldGiveUp } from './backoff';
 import { latestOnly } from './latestOnly';
-
-/** Whether a run is still queued or running. */
-export const isActive = (r: Run | null | undefined): boolean => r?.status === 'queued' || r?.status === 'running';
+import { isRunActive } from './runText';
 
 /** Whether two answers for a run say the same (so a poll that changed nothing need not re-render the page). */
 export function sameRun(a: Run | null | undefined, b: Run | null | undefined): boolean {
@@ -61,7 +59,7 @@ export function useRunPolling(
         const next = await api.getRun(runId, { signal: req.signal });
         if (!req.isLatest()) return;
         failures = 0;
-        if (isActive(next)) callbacks.current.onUpdate(next);
+        if (isRunActive(next)) callbacks.current.onUpdate(next);
         else {
           callbacks.current.onFinished(next);
           return;

@@ -2,7 +2,8 @@ import { ActionIcon, Button, Checkbox, Divider, Group, Modal, ScrollArea, Stack,
 import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, RUN_NAME_MAX, type Run } from '../../api/client';
-import { describeError } from '../../api/errorText';
+import { isRunActive } from '../../pages/optimize/runText';
+import { notifyError } from '../../utils/notify';
 import { he } from '../../i18n/he';
 import { parseCsv, toCsv } from '../../io/csvExport';
 import { downloadBlob, downloadText } from '../../io/download';
@@ -24,8 +25,6 @@ import {
 
 /** How many runs the manager lists (the server's maximum). */
 const LIST_LIMIT = 500;
-
-const isActive = (r: Run) => r.status === 'queued' || r.status === 'running';
 
 interface Props {
   opened: boolean;
@@ -53,15 +52,14 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const committing = useRef(false);
 
-  const fail = (e: unknown) =>
-    notifications.show({ color: 'red', message: `${he.server.error} (${describeError(e)})` });
+  const fail = (e: unknown) => notifyError(e, { prefix: he.server.error });
 
   const load = useCallback(async () => {
     try {
       const list = await api.listRuns(LIST_LIMIT);
       setRuns(list);
       setNames(Object.fromEntries(list.map((r) => [r.id, r.name ?? ''])));
-      setSelected((prev) => new Set([...prev].filter((id) => list.some((r) => r.id === id && !isActive(r)))));
+      setSelected((prev) => new Set([...prev].filter((id) => list.some((r) => r.id === id && !isRunActive(r)))));
     } catch (e) {
       fail(e);
     }
@@ -168,7 +166,7 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
     }
   };
 
-  const deletable = shown.filter((r) => !isActive(r));
+  const deletable = shown.filter((r) => !isRunActive(r));
   const allSelected = deletable.length > 0 && deletable.every((r) => selected.has(r.id));
   const toggle = (id: string, on: boolean) =>
     setSelected((prev) => {
@@ -237,11 +235,11 @@ export function RunsManager({ opened, onClose, describe, onChanged }: Props) {
             <Stack gap={6}>
               {shown.map((r) => (
                 <Group key={r.id} gap="xs" wrap="nowrap" align="center">
-                  <Tooltip label={t.activeRun} disabled={!isActive(r)}>
+                  <Tooltip label={t.activeRun} disabled={!isRunActive(r)}>
                     <Checkbox
                       size="xs"
                       aria-label={describe(r)}
-                      disabled={isActive(r)}
+                      disabled={isRunActive(r)}
                       checked={selected.has(r.id)}
                       onChange={(e) => toggle(r.id, e.currentTarget.checked)}
                     />

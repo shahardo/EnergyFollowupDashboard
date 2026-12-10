@@ -66,6 +66,12 @@ export type {
   Span,
 } from './schemas';
 
+/**
+ * A log chunk this long (in characters) may not be the last one: the server sends at most `LOG_CHUNK` = 256 KiB bytes
+ * per read (backend/api/store.py), and a chunk of multi-byte text has fewer characters, so "nearly full" is this.
+ */
+export const LOG_CHUNK_NEARLY_FULL_CHARS = 200_000;
+
 /** The longest run name the server keeps (`RUN_NAME_MAX` in backend/api/store.py). */
 export const RUN_NAME_MAX = 80;
 

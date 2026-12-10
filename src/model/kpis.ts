@@ -48,3 +48,12 @@ export function cumulativeGasBcm(
   for (const d of direct) if (d.year <= upToYear) m3 += fuelGasVolume('gasDirect', d.energy);
   return m3 / M3_PER_BCM;
 }
+
+/**
+ * The years a KPI card shows, ascending: the target year and the horizon (one when they coincide). With `available`
+ * (the years of a series) a year the series does not have is left out.
+ */
+export function kpiYears(targetYear: number, horizonYear: number, available?: readonly number[]): number[] {
+  const years = [...new Set([targetYear, horizonYear])].sort((a, b) => a - b);
+  return available ? years.filter((y) => available.includes(y)) : years;
+}

@@ -124,8 +124,9 @@ src/
   store/                 Zustand stores (demand, supply (also the rule actions: setRule, setHorizonPower, attachRule / detachRule, setFuelBand for the fuel mix; Undo), projects, ui, compare, priority: weights, options, edited trilemma
                          scores and caps; useScoreOf) + useSeries (derived data, memoised at module
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
-                         same module-level memo)
-  utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML)
+                         same module-level memo: each cache holds one entry, so it assumes one caller pair, the active scenarios; `usePlanSupply(false)` / `useLimitedSupply(false)` compute nothing,
+                         so a mode computes only its own supply)
+  utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML); notify.ts (`notifyError`: the one red-notification helper, text from `describeError`); omit.ts (typed `omit(obj, ...keys)`)
   io/                    scenarioFiles.ts (save/open/validate, isAbort, safeFileStem/safeFileName), useScenarioActions.ts (UI wiring),
                          demandWorkbook.ts (the demand-model workbook format: row → sector rules `targetOf`, `applyDemandRows`,
                          `demandRows`, `parseDemandSheet`; pure), demandWorkbookFile.ts (.xlsx read / write through ExcelJS),
@@ -190,7 +191,7 @@ src/
                          src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json), `effectiveLcoeSystem`
                          (the same merge as the server's `effective_system`; a fuel with a horizon price gets a linear `fuelPaths` entry), `sampleSystem`, `FUEL_COMMODITIES`
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
-  pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here), PriorityPage (/priority), TrackingPage,
+  pages/                 PlanPage (KPI cards, demand + supply side by side; /demand, /supply and /scenarios redirect here; in the main bundle) and the tabs loaded on first visit through `React.lazy` + `Suspense` in App.tsx: PriorityPage (/priority; its ideal curve waits 150 ms after a weight changes), TrackingPage,
                          TrilemmaPage (/trilemma, 2D or 3D by `uiStore.trilemmaView`; /pyramid switches to 3D and redirects there)
   i18n/he.ts             Every user-visible string
   api/client.ts          The optional server's client (health, auto-adjust, scenarios, OSeMOSYS runs); base = VITE_API_URL or same origin; the read calls
@@ -722,7 +723,7 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   `upgradeSupply` runs on persisted state and on `setScenario` (open/duplicate): it renames the legacy `import`
   source to `importElectricity` (keeping its values) and adds missing baseline sources, in baseline order.
 - Sector and source colours are fixed in `components/charts/palette.ts`; add new keys there.
-- **Shared helpers before new ones:** number/text formatting in `utils/format.ts`, small math in `model/math.ts`, ECharts
+- **Shared helpers before new ones:** number/text formatting in `utils/format.ts`, small math in `model/math.ts`, unit constants in `model/units.ts` (`W_PER_KW`, `J_PER_MWH`, `G_PER_KWH` too), the KPI cards' years in `model/kpis.ts` `kpiYears`, "is the run active" in `pages/optimize/runText.ts`, colours with a name in `charts/palette.ts` (`NEUTRAL_GRAY`, `FINAL_USE_COLOR`), error notifications in `utils/notify.ts`, dropping a key in `utils/omit.ts` (no `void _x` workarounds), ECharts
   theme and text measurement in `charts/echartsCore.ts`. UI strings that quote a model constant take it as a parameter
   (e.g. `autofill.explain(AUTOFILL_STEP_YEARS, FIRM_CREDIT_MIN)`), so the text follows the code.
 - Code style: single quotes, 2-space indent, lines up to ~120 characters (there is no Prettier config, so don't run

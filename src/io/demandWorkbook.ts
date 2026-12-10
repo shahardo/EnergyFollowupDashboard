@@ -11,6 +11,7 @@ import { projectDemand, sectorTotalEnergy, seriesAt, subSectorEnergy, type Serie
 import { J_PER_PJ, J_PER_TOE, J_PER_TWH } from '../model/units';
 import { yearRange } from '../model/years';
 import { DemandScenarioSchema, type DemandScenario, type DemandSeriesPoint, type SectorDemand, type SubSector } from '../schema';
+import { omit } from '../utils/omit';
 
 /** One row of the workbook (the English label columns, the year and the value in `units`). */
 export interface DemandRow {
@@ -62,10 +63,10 @@ const UNIT_J: Record<string, number> = {
 };
 
 /** J per unit of a Units cell, or undefined for an unknown unit. */
-export const joulesPerUnit = (units: string): number | undefined => UNIT_J[units.trim().toUpperCase()];
+const joulesPerUnit = (units: string): number | undefined => UNIT_J[units.trim().toUpperCase()];
 
 /** The carrier a Fuel cell counts as; `null` = not a demand on the energy system (on-site solar). */
-export function carrierOfFuel(fuel: string): SeriesCarrier | null {
+function carrierOfFuel(fuel: string): SeriesCarrier | null {
   const f = fuel.trim().toLowerCase();
   if (f === 'electricity') return 'electricity';
   if (f === 'solar') return null;
@@ -173,9 +174,7 @@ function sumSeries(list: DemandSeriesPoint[][]): DemandSeriesPoint[] {
  */
 function onSeries(s: SectorDemand, series: DemandSeriesPoint[], baseYear: number): SectorDemand {
   const hasNe = series.some((p) => p.fuels > 0 || p.gas > 0);
-  const { sMidYear: _m, nonElectric: _n, ...rest } = s;
-  void _m;
-  void _n;
+  const rest = omit(s, 'sMidYear', 'nonElectric');
   return {
     ...rest,
     baseEnergy: seriesAt(series, baseYear, 'electricity'),
@@ -251,8 +250,7 @@ export function applyDemandRows(
       const at = (c: SeriesCarrier) => seriesAt(total, baseYear, c);
       const share = (i: number, c: SeriesCarrier) => (at(c) > 0 ? seriesAt(series[i], baseYear, c) / at(c) : 0);
       const subSectors = subList.map((x, i) => {
-        const { growthRate: _g, ...rest } = x;
-        void _g;
+        const rest = omit(x, 'growthRate');
         return {
           ...rest,
           elecShare: share(i, 'electricity'),

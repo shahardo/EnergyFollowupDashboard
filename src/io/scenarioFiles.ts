@@ -1,4 +1,5 @@
 import { fileOpen, fileSave, type FileWithHandle } from 'browser-fs-access';
+import type { z } from 'zod';
 import {
   DemandFileSchema,
   SCHEMA_VERSION,
@@ -10,20 +11,21 @@ import {
   type SupplyScenario,
 } from '../schema';
 import { DemandFileSchemaV1, ProjectsFileSchemaV1, SCHEMA_VERSION_V1, SupplyFileSchemaV1 } from '../schema/v1';
+import { he } from '../i18n/he';
 import { assertFileSize } from './fileLimits';
 import { migrateDemandV1, migrateProjectsV1, migrateSupplyV1 } from './migrateV1';
 
 type Handle = FileSystemFileHandle | null;
 
-/** ה-handle של הקובץ האחרון שנפתח או נשמר, לכל סוג. רק בכרום ובאדג'. לא נשמר ב-localStorage. */
+/** The handle of the last file opened or saved, per kind (Chrome and Edge only). Never stored in localStorage. */
 const handles: Record<ScenarioKind, Handle> = { demand: null, supply: null, projects: null };
 
-/** שוכח את הקובץ של סוג מסוים (אחרי שכפול או איפוס), כך ש"שמור" הבא ישאל איפה לשמור. */
+/** Forgets a kind's file (after a duplicate or a reset), so the next "save" asks where to save. */
 export const clearHandle = (kind: ScenarioKind) => {
   handles[kind] = null;
 };
 
-/** ביטול של המשתמש בבוחר קבצים (לא שגיאה שצריך להציג). */
+/** The user cancelled the file picker (not an error to show). */
 export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
 
 /** The longest file name stem written (the rest is cut). */
@@ -45,8 +47,8 @@ export function safeFileStem(name: string, fallback = 'export'): string {
 }
 
 /**
- * בתוך iframe (למשל כ-Artifact ב-claude.ai) הדפדפן חוסם הורדות ואת File System Access API.
- * שם "שמור" מציג את ה-JSON להעתקה, ו"פתח" משתמש ב-<input type="file">, שעובד בכל מקום.
+ * Inside an iframe (the claude.ai Artifact, for example) the browser blocks downloads and the File System Access API.
+ * There "save" shows the JSON to copy, and "open" uses <input type="file">, which works everywhere.
  */
 export const isEmbedded = (() => {
   try {
@@ -58,19 +60,19 @@ export const isEmbedded = (() => {
 
 const extensionOf = (kind: ScenarioKind) => `.${kind}.json`;
 
-/** שם הקובץ המוצע לשמירת תרחיש: השם שלו והסיומת של הסוג (למשל ‎.demand.json). */
+/** The suggested file name of a scenario: its name and the kind's extension (such as .demand.json). */
 export const safeFileName = (name: string, kind: ScenarioKind) =>
   `${safeFileStem(name, 'scenario')}${extensionOf(kind)}`;
 
-/** התוכן של קובץ שמור מכל סוג. */
+/** The content of a saved file of any kind. */
 export type ScenarioData = DemandScenario | SupplyScenario | ProjectsData;
 
-/** הטקסט של קובץ שמור: המעטפת (גרסה, סוג, זמן שמירה) והנתונים, JSON מעוצב. */
+/** The text of a saved file: the envelope (version, kind, save time) and the data, as indented JSON. */
 export function serialize(kind: ScenarioKind, data: ScenarioData): string {
   return JSON.stringify({ schema: SCHEMA_VERSION, kind, savedAt: new Date().toISOString(), data }, null, 2);
 }
 
-/** "שמור" משתמש ב-handle הקיים אם יש; "שמור בשם" (saveAs = true) תמיד פותח בוחר קבצים. */
+/** "Save" uses the existing handle if there is one; "save as" (saveAs = true) always opens the file picker. */
 export async function saveScenario(kind: ScenarioKind, data: ScenarioData, saveAs: boolean): Promise<void> {
   const blob = new Blob([serialize(kind, data)], { type: 'application/json' });
   const handle = await fileSave(
@@ -81,57 +83,68 @@ export async function saveScenario(kind: ScenarioKind, data: ScenarioData, saveA
   handles[kind] = handle ?? null;
 }
 
-/** קובץ שנבדק: הסוג והנתונים. */
+/** A checked file: its kind and data. */
 export type ParsedFile =
   | { kind: 'demand'; data: DemandScenario }
   | { kind: 'supply'; data: SupplyScenario }
   | { kind: 'projects'; data: ProjectsData };
 
-/** שגיאה בקובץ (JSON לא תקין, גרסה או נתונים), עם הודעה בעברית. */
+/** A problem with a file (invalid JSON, version or data), with a Hebrew message. */
 export class ScenarioFileError extends Error {}
 
 const FILE_SCHEMAS = { demand: DemandFileSchema, supply: SupplyFileSchema, projects: ProjectsFileSchema } as const;
-const V1_SCHEMAS = { demand: DemandFileSchemaV1, supply: SupplyFileSchemaV1, projects: ProjectsFileSchemaV1 } as const;
-const V1_MIGRATE = { demand: migrateDemandV1, supply: migrateSupplyV1, projects: migrateProjectsV1 } as const;
+/** The shape every v1 file schema has: when it was saved, and its data (which a migration turns into v2). */
+type V1File<D> = z.ZodType<{ savedAt: string; data: D }, z.ZodTypeDef, unknown>;
+
+/** Checks a v1 file with its schema and returns it as a v2 file (SI units). Throws `ScenarioFileError` on a bad file. */
+function convertV1<D>(kind: ScenarioKind, file: V1File<D>, migrate: (data: D) => unknown): (json: unknown) => unknown {
+  return (json) => {
+    const r = file.safeParse(json);
+    if (!r.success) throw new ScenarioFileError(describe(r.error));
+    return { schema: SCHEMA_VERSION, kind, savedAt: r.data.savedAt, data: migrate(r.data.data) };
+  };
+}
+
+const V1_CONVERT = {
+  demand: convertV1('demand', DemandFileSchemaV1, migrateDemandV1),
+  supply: convertV1('supply', SupplyFileSchemaV1, migrateSupplyV1),
+  projects: convertV1('projects', ProjectsFileSchemaV1, migrateProjectsV1),
+} as const;
 
 /**
- * בודק את תוכן הקובץ עם Zod ומחזיר את סוגו. קובץ v1 מומר ל-v2 (SI); הנתונים הכלכליים החסרים בו
- * מושלמים אחר כך מהתרחיש המוכן (upgradeSupply). זורק ScenarioFileError עם הודעה בעברית.
+ * Checks a file's content with Zod and returns its kind. A v1 file is converted to v2 (SI); the economic data it lacks
+ * is filled in later from the preset scenario (upgradeSupply). Throws `ScenarioFileError` with a Hebrew message.
  */
 export function parseScenarioText(text: string): ParsedFile {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ScenarioFileError('הקובץ אינו JSON תקין.');
+    throw new ScenarioFileError(he.files.notJson);
   }
   const kind = (json as { kind?: unknown })?.kind;
   const schema = (json as { schema?: unknown })?.schema;
-  // קובץ מפורמט v1 (TWh / GW / אחוזים) מומר ל-v2 (SI) לפני הבדיקה.
+  // A v1 file (TWh / GW / percent) is converted to v2 (SI) before the check.
   if (schema === SCHEMA_VERSION_V1) {
-    if (kind === 'demand' || kind === 'supply' || kind === 'projects') {
-      const r = V1_SCHEMAS[kind].safeParse(json);
-      if (!r.success) throw new ScenarioFileError(describe(r.error));
-      json = { schema: SCHEMA_VERSION, kind, savedAt: r.data.savedAt, data: V1_MIGRATE[kind](r.data.data as never) };
-    }
+    if (kind === 'demand' || kind === 'supply' || kind === 'projects') json = V1_CONVERT[kind](json);
   } else if (schema !== SCHEMA_VERSION) {
-    throw new ScenarioFileError(`גרסת הקובץ לא נתמכת (${String(schema)}). הגרסה הנתמכת: ${SCHEMA_VERSION}.`);
+    throw new ScenarioFileError(he.files.unsupportedVersion(String(schema), SCHEMA_VERSION));
   }
   if (kind === 'demand' || kind === 'supply' || kind === 'projects') {
     const r = FILE_SCHEMAS[kind].safeParse(json);
     if (r.success) return { kind, data: r.data.data } as ParsedFile;
     throw new ScenarioFileError(describe(r.error));
   }
-  throw new ScenarioFileError(`סוג קובץ לא מוכר: ${String(kind)}. צפוי demand, supply או projects.`);
+  throw new ScenarioFileError(he.files.unknownKind(String(kind)));
 }
 
-/** ההודעה של הבעיה הראשונה שנמצאה, עם הנתיב שלה בקובץ. */
+/** The message of the first problem found, with its path in the file. */
 function describe(error: import('zod').ZodError): string {
   const first = error.issues[0];
-  return `הקובץ לא תקין: ${first.path.join('.') || '(שורש)'}: ${first.message}`;
+  return he.files.invalidFile(first.path.join('.') || he.files.rootPath, first.message);
 }
 
-/** rememberHandle = false כשטוענים קובץ להשוואה, כדי ש"שמור" ימשיך לשמור לקובץ של התרחיש הפעיל. */
+/** Reads a scenario file. `rememberHandle = false` for a file loaded for comparison, so "save" keeps saving to the active scenario's file. */
 export async function readScenarioFile(file: File | FileWithHandle, rememberHandle = true): Promise<ParsedFile> {
   assertFileSize(file.size);
   const parsed = parseScenarioText(await file.text());
@@ -181,13 +194,13 @@ export function pickFileWithInput(accept = '.json,application/json'): Promise<Fi
   });
 }
 
-/** פותח קובץ תרחיש: בוחר הקבצים של הדפדפן, או <input type="file"> בתוך iframe. */
+/** Opens a scenario file: the browser's file picker, or <input type="file"> inside an iframe. */
 export async function openScenario(rememberHandle = true): Promise<ParsedFile> {
   if (isEmbedded) return readScenarioFile(await pickFileWithInput(), rememberHandle);
   const file = await fileOpen({
     extensions: ['.json'],
     mimeTypes: ['application/json'],
-    description: 'קובץ תרחיש',
+    description: he.files.pickerDescription,
   });
   return readScenarioFile(file, rememberHandle);
 }

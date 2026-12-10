@@ -5,6 +5,7 @@ import { FUEL_COMMODITIES, sampleSystem } from '../data/lcoeSystem';
 import { isNoCarbon } from '../model/carbonShape';
 import type { CarbonPath } from '../model/lcoe';
 import { SystemOverridesSchema, type SystemOverrides } from '../schema';
+import { omit } from '../utils/omit';
 import { safeJSONStorage } from './safeStorage';
 
 /** Tolerance when a value is compared with the sample (a number typed back to the sample value is no override). */
@@ -34,8 +35,7 @@ interface ModelState {
 
 /** The overrides with `key` set, or removed when `value` is undefined. */
 function withKey<K extends keyof SystemOverrides>(o: SystemOverrides, key: K, value: SystemOverrides[K] | undefined): SystemOverrides {
-  const { [key]: _old, ...rest } = o;
-  void _old;
+  const rest = omit(o, key);
   return value === undefined ? rest : { ...rest, [key]: value };
 }
 
@@ -49,7 +49,10 @@ export function normalizeOverrides(o: SystemOverrides): SystemOverrides {
   if (out.carbonPrice && sampleSystem.emissionPenalty === 0 && isNoCarbon(out.carbonPrice)) out = withKey(out, 'carbonPrice', undefined);
   if (out.fuelPrices) {
     const samples = new Map(sampleSystem.fuels.map((f) => [f.commodity, f.price]));
-    const kept = Object.entries(out.fuelPrices).filter(([k, v]) => FUEL_COMMODITIES.has(k) && !same(v, samples.get(k) as number));
+    const kept = Object.entries(out.fuelPrices).filter(([k, v]) => {
+      const sample = samples.get(k);
+      return FUEL_COMMODITIES.has(k) && (sample === undefined || !same(v, sample));
+    });
     out = withKey(out, 'fuelPrices', kept.length ? Object.fromEntries(kept) : undefined);
   }
   if (out.fuelPricesEnd) {

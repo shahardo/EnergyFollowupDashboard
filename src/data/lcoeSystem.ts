@@ -1,13 +1,17 @@
 import { flatCarbon, type CarbonPath, type LcoeSystem } from '../model/lcoe';
+import { z } from 'zod';
 import type { SystemOverrides } from '../schema';
 import energySystem from './energySystem.json';
 
-const es = energySystem as unknown as {
-  discountRate: number;
-  reserveMargin: number;
-  emissionPenalty?: number;
-  fuelImports: { commodity: string; source: string; price: number }[];
-};
+/** The part of energySystem.json the LCOE reads, checked when the app loads. */
+const es = z
+  .object({
+    discountRate: z.number(),
+    reserveMargin: z.number(),
+    emissionPenalty: z.number().optional(),
+    fuelImports: z.array(z.object({ commodity: z.string(), source: z.string(), price: z.number() })),
+  })
+  .parse(energySystem);
 
 /** The sample system assumptions the LCOE uses: discount rate, fuel import prices and the flat `emissionPenalty` ($/kg). */
 export function defaultLcoeSystem(baseYear: number): LcoeSystem {

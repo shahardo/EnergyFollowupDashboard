@@ -1,3 +1,4 @@
+import { kpiYears } from '../model/kpis';
 import { toMt, toPct } from '../model/units';
 import {
   Box,
@@ -14,21 +15,20 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
-import { describeError } from '../api/errorText';
+import { notifyError } from '../utils/notify';
 import { latestOnly } from './optimize/latestOnly';
-import { describeRun, runLabel, statusText } from './optimize/runText';
+import { describeRun, isRunActive as active, runLabel, statusText } from './optimize/runText';
 import { useOsemosysSeries } from './optimize/useOsemosysSeries';
-import { isActive as active, sameRun, useRunPolling } from './optimize/useRunPolling';
+import { sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
 import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import type { ChartHandle } from '../components/charts/echartsCore';
-import { demandPresetColors, supplyPresetColors } from '../components/charts/palette';
+import { demandPresetColors, NEUTRAL_GRAY, supplyPresetColors } from '../components/charts/palette';
 import { ScenarioSelect } from '../components/plan/ScenarioSelect';
 import { DEMAND_PRESETS, SUPPLY_PRESETS } from '../data/baseline';
 import { GroupToggles } from '../components/charts/GroupToggles';
@@ -45,7 +45,7 @@ import { useUiStore } from '../store/uiStore';
 import { fmt, fmtPct } from '../utils/format';
 
 /** The scenario's own generation line on the generation chart (gray, next to the blue demand line). */
-const SCENARIO_LINE_COLOR = '#868e96';
+const SCENARIO_LINE_COLOR = NEUTRAL_GRAY;
 
 /** כל כמה זמן בודקים הרצה שעוד לא הסתיימה (מילישניות). */
 const POLL_MS = 3000;
@@ -81,7 +81,7 @@ export function OptimizePage() {
 
   const fail = (e: unknown) => {
     if (isAbortError(e)) return; // a request a newer one replaced, or the page closing: nothing to tell the user
-    notifications.show({ color: 'red', message: e instanceof ApiError && e.status === 401 ? describeError(e) : `${he.server.error} (${describeError(e)})` });
+    notifyError(e, { prefix: e instanceof ApiError && e.status === 401 ? undefined : he.server.error });
   };
 
   const refreshRuns = useCallback(() => api.listRuns().then(setRuns).catch(() => undefined), []);
@@ -101,7 +101,7 @@ export function OptimizePage() {
       const loaded = await api.getResult(r.id, { signal: req.signal }).catch((e: unknown) => {
         // A result that does not match the schema is reported (not drawn); a missing one (404) just shows "no result".
         if (e instanceof ApiError && e.status !== 404) {
-          notifications.show({ color: 'red', message: `${he.server.error} (${describeError(e)})` });
+          notifyError(e, { prefix: he.server.error });
         }
         return null;
       });
@@ -232,7 +232,7 @@ export function OptimizePage() {
     toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i])])]);
 
   // ── המדדים ──
-  const kpiYears = [...new Set([targetYear, demand.horizonYear])].filter((y) => years.includes(y));
+  const shownYears = kpiYears(targetYear, demand.horizonYear, years);
   /** The model's last year (a result with no years shows no cost cards). */
   const lastYear = result?.years.at(-1);
   const renewable = new Set(supply.sources.filter((s) => s.renewable).map((s) => s.key));
@@ -374,9 +374,9 @@ export function OptimizePage() {
             )}
             <KpiCard
               label={t.co2}
-              values={kpiYears.map((y) => ({ year: y, value: fmt(toMt(result.emissions.find((e) => e.year === y)?.co2 ?? 0), 1) }))}
+              values={shownYears.map((y) => ({ year: y, value: fmt(toMt(result.emissions.find((e) => e.year === y)?.co2 ?? 0), 1) }))}
             />
-            <KpiCard label={t.renewable} values={kpiYears.map((y) => ({ year: y, value: fmtPct(renewableShare(y)) }))} />
+            <KpiCard label={t.renewable} values={shownYears.map((y) => ({ year: y, value: fmtPct(renewableShare(y)) }))} />
           </SimpleGrid>
           {/* RTL: the first cell is the top right one. Total energy, electricity, capacity, emissions. */}
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">

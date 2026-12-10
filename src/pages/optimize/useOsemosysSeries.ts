@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import type { RunResult } from '../../api/client';
+import { FINAL_USE_KEY } from '../../api/schemas';
 import { useGroupBands } from '../../components/charts/GroupToggles';
-import { carrierColors, colorFor, sourceColors } from '../../components/charts/palette';
+import { carrierColors, colorFor, FINAL_USE_COLOR, NEUTRAL_GRAY, sourceColors } from '../../components/charts/palette';
 import { sourceCategoryGroups } from '../../components/plan/supplyGroups';
 import { energyFactor, energyUnitInfo } from '../../components/plan/unitSeries';
 import { sectorOfCommodity, topSectorOf } from '../../data/catalog';
@@ -17,14 +18,10 @@ import { useSeries } from '../../store/useSeries';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore } from '../../store/uiStore';
 
-/** The emissions key of the fuels burnt in final use (solve.py FINAL_USE_KEY). */
-const FINAL_USE = '_finalUse';
 /** Whether an emissions key is a final-use one (`_finalUse`, or `_finalUse:<fuel>` from the blends / direct gas). */
-const isFinalUse = (key: string) => key === FINAL_USE || key.startsWith(`${FINAL_USE}:`);
+const isFinalUse = (key: string) => key === FINAL_USE_KEY || key.startsWith(`${FINAL_USE_KEY}:`);
 /** The name of a final-use band: its fuel (oil products, clean fuels, hydrogen, direct gas), else the group's name. */
-const finalUseName = (key: string) => he.optimize.emissionsFuels[key.slice(FINAL_USE.length + 1)] ?? he.optimize.emissionsFinalUse;
-/** Its colour in the emissions chart (brown: no source uses it). */
-const FINAL_USE_COLOR = '#8d5524';
+const finalUseName = (key: string) => he.optimize.emissionsFuels[key.slice(FINAL_USE_KEY.length + 1)] ?? he.optimize.emissionsFinalUse;
 
 /**
  * Everything the optimisation tab's charts draw from a run's result: the dashboard's years, the model's series per source /
@@ -47,9 +44,9 @@ export function useOsemosysSeries(result: RunResult | null) {
   const labels = useMemo(() => new Map(supply.sources.map((s) => [s.key, s.label])), [supply.sources]);
   const order = useMemo(() => supply.sources.map((s) => s.key), [supply.sources]);
   const series = useCallback(
-    (rows: { year: number; source: string }[], value: (r: never) => number) => {
+    <T extends { year: number; source: string }>(rows: T[], value: (r: T) => number) => {
       if (!result) return [];
-      const by = new Map(rows.map((r) => [`${r.source}|${r.year}`, value(r as never)]));
+      const by = new Map(rows.map((r) => [`${r.source}|${r.year}`, value(r)]));
       return order
         .map((key, i) => ({
           key,
@@ -129,7 +126,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     if (!result) return [];
     if (!result.emissionsBySource) {
       const by = new Map(result.emissions.map((e) => [e.year, toMt(e.co2)]));
-      return [{ key: 'total', name: t.emissionsTotal, color: '#868e96', values: years.map((y) => by.get(y) ?? 0) }];
+      return [{ key: 'total', name: t.emissionsTotal, color: NEUTRAL_GRAY, values: years.map((y) => by.get(y) ?? 0) }];
     }
     const by = new Map(result.emissionsBySource.map((e) => [`${e.source}|${e.year}`, toMt(e.co2)]));
     // Final-use keys the server sent (`_finalUse:<fuel>`, or a plain `_finalUse` from an older run), in its order
@@ -161,7 +158,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     const fuels = emissions.filter((b) => isFinalUse(b.key));
     // The fuels burnt in final use are one group (expandable into oil products / clean fuels / hydrogen / gas)
     const finalUse = fuels.length
-      ? [{ key: `cat:${FINAL_USE}`, name: t.emissionsFinalUse, color: FINAL_USE_COLOR, children: fuels.map(({ key, name, values }) => ({ key, name, values })) }]
+      ? [{ key: `cat:${FINAL_USE_KEY}`, name: t.emissionsFinalUse, color: FINAL_USE_COLOR, children: fuels.map(({ key, name, values }) => ({ key, name, values })) }]
       : [];
     return [...sourceCategoryGroups(power), ...finalUse];
   }, [emissions, t]);

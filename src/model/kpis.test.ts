@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { baselineSupply } from '../data/baseline';
 import type { SupplyScenario } from '../schema';
-import { cumulativeGasBcm, gasFleet, peakGasFleet } from './kpis';
+import { cumulativeGasBcm, gasFleet, kpiYears, peakGasFleet } from './kpis';
 import { fuelRatios } from './fuel';
 import { computeSupply } from './supply';
 import { fromGW, J_PER_M3_GAS, M3_PER_BCM } from './units';
@@ -74,5 +74,18 @@ describe('cumulative gas use', () => {
     const yearly = years.map((y) => cumulativeGasBcm(scenario, power, [], y) - (y > 2025 ? cumulativeGasBcm(scenario, power, [], y - 1) : 0));
     const total = yearly.reduce((a, b) => a + b, 0);
     expect(cumulativeGasBcm(scenario, power, [], 2050)).toBeCloseTo(total, 9);
+  });
+});
+
+describe('kpiYears', () => {
+  it('is the target year and the horizon, ascending, once when they coincide', () => {
+    expect(kpiYears(2035, 2050)).toEqual([2035, 2050]);
+    expect(kpiYears(2050, 2035)).toEqual([2035, 2050]);
+    expect(kpiYears(2050, 2050)).toEqual([2050]);
+  });
+
+  it('leaves out a year the series does not have', () => {
+    expect(kpiYears(2035, 2050, [2025, 2050])).toEqual([2050]);
+    expect(kpiYears(2035, 2050, [])).toEqual([]);
   });
 });

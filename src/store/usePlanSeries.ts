@@ -10,35 +10,42 @@ import { useSupplyStore } from './supplyStore';
 import { useUiStore } from './uiStore';
 import { useSeries } from './useSeries';
 
-// מטמונים ברמת המודול (כמו useSeries): כל הרכיבים משתפים חישוב אחד.
+// Module-level memos (like useSeries): every component shares one computation. Each holds ONE entry, so each assumes
+// one caller pair (the active demand and supply scenarios); the key includes `demand` because the non-electric demand
+// reads it directly, not only through `totals`.
 let neCache: { points: DemandSeries['demandPoints']; value: NonElectricPoint[] } | null = null;
-let planCache: { totals: DemandSeries['totals']; supply: SupplyScenario; value: PlanSupply } | null = null;
-let limitedCache: { totals: DemandSeries['totals']; supply: SupplyScenario; value: LimitedSupply } | null = null;
+let planCache: { demand: DemandScenario; totals: DemandSeries['totals']; supply: SupplyScenario; value: PlanSupply } | null = null;
+let limitedCache: { demand: DemandScenario; totals: DemandSeries['totals']; supply: SupplyScenario; value: LimitedSupply } | null = null;
 
-/** הביקוש שאינו חשמל לפי מגזר ושנה (ברוטו), מהמטמון כשהביקוש לחשמל לא השתנה. */
+/** The non-electric demand by sector and year (gross), from the cache while the electricity demand is unchanged. */
 function nonElectricFor(demand: DemandScenario, series: DemandSeries): NonElectricPoint[] {
   if (neCache?.points !== series.demandPoints) neCache = { points: series.demandPoints, value: projectNonElectric(demand, series.demandPoints) };
   return neCache.value;
 }
 
-/** הביקוש שאינו חשמל (דלקים וגז ישיר) לפי מגזר ושנה, לפני התייעלות וחיסכון. */
+/** The non-electric demand (fuels and direct gas) by sector and year, before efficiency and saving. */
 export function useNonElectric(): NonElectricPoint[] {
   const demand = useDemandStore((s) => s.scenario);
   return nonElectricFor(demand, useSeries());
 }
 
 /**
- * האספקה של טאב תכנון התרחישים, מתרחיש ההיצע המשותף: מקורות החשמל (מקוצצים בביקוש נטו לחשמל),
- * והדלקים והגז הישיר לפי הביקוש שאינו חשמל (נטו). מחושב מחדש רק כשהביקוש או ההיצע משתנים.
+ * The supply of the plan tab, from the shared supply scenario: the electricity sources (cut at the net electricity
+ * demand), and the fuels and direct gas by the net non-electric demand. Recomputed only when the demand or supply changes;
+ * with `enabled` false (the limited mode shows its own supply) it computes nothing and returns null.
  */
-export function usePlanSupply(): PlanSupply {
+export function usePlanSupply(enabled?: true): PlanSupply;
+export function usePlanSupply(enabled: boolean): PlanSupply | null;
+export function usePlanSupply(enabled = true): PlanSupply | null {
   const demand = useDemandStore((s) => s.scenario);
   const supply = useSupplyStore((s) => s.scenario);
   const series = useSeries();
-  if (planCache?.totals !== series.totals || planCache.supply !== supply) {
+  if (!enabled) return null;
+  if (planCache?.demand !== demand || planCache.totals !== series.totals || planCache.supply !== supply) {
     const m = measureNonElectric(demand, nonElectricFor(demand, series), series.years);
     const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
     planCache = {
+      demand,
       totals: series.totals,
       supply,
       value: planSupply(supply, series.years, series.totals, fuels),
@@ -70,12 +77,13 @@ export function useLimitedSupply(enabled: boolean): LimitedSupply | null {
   const supply = useSupplyStore((s) => s.scenario);
   const series = useSeries();
   if (!enabled) return null;
-  if (limitedCache?.totals !== series.totals || limitedCache.supply !== supply) {
+  if (limitedCache?.demand !== demand || limitedCache.totals !== series.totals || limitedCache.supply !== supply) {
     const m = measureNonElectric(demand, nonElectricFor(demand, series), series.years);
     const fuels = series.years.map((year, i) => ({ year, fuels: m.fuels[i].netEnergy, gas: m.gas[i].netEnergy }));
     const filled = fillGas(supply, series.totals, { historyUntil: HISTORY_UNTIL });
     const plan = planSupply(filled.scenario, series.years, series.totals, fuels);
     limitedCache = {
+      demand,
       totals: series.totals,
       supply,
       value: {
@@ -108,8 +116,9 @@ export function useModeSupply(): ModeSupply {
   const limited = useUiStore((s) => s.supplyLimit === 'limited');
   const supply = useSupplyStore((s) => s.scenario);
   const series = useSeries();
-  const stored = usePlanSupply();
+  const stored = usePlanSupply(!limited);
   const lim = useLimitedSupply(limited);
   if (lim) return { limited: true, scenario: lim.scenario, points: lim.plan.electric, gap: lim.gap, plan: lim.plan, shortfall: lim.shortfall };
+  if (!stored) throw new Error('useModeSupply: the free mode computes the stored plan');
   return { limited: false, scenario: supply, points: series.supplyPoints, gap: series.gap, plan: stored, shortfall: [] };
 }

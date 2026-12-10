@@ -3,7 +3,7 @@ import { he } from '../../i18n/he';
 import type { RowIcon } from './RowLabel';
 
 /** The carbon price of a run in a few words: none, flat, or from one price to another ($/t). Old runs: their single price. */
-export function carbonText(s: RunParameters['system']): string {
+function carbonText(s: RunParameters['system']): string {
   const prices = s.carbonPrice ?? [s.emissionPenalty ?? 0];
   const paid = prices.filter((v) => v > 0);
   if (paid.length === 0) return '0';
@@ -48,7 +48,7 @@ export function formatNumber(v: number): string {
 export const cellText = (c: Cell): string => (c === null || c === '' ? '—' : typeof c === 'number' ? formatNumber(c) : c);
 
 /** שם טכנולוגיה לתצוגה: מקור, או מגזר · נשא. */
-export function techLabel(t: RunTechnology): string {
+function techLabel(t: RunTechnology): string {
   if (t.group === 'endUse' && t.carrier) return `${t.label} · ${he.plan.carriers[t.carrier]}`;
   return t.label;
 }

@@ -26,6 +26,10 @@ export const M2_PER_DUNAM = 1e3;
 export const M2_PER_KM2 = 1e6;
 /** J in a MWh (3.6e9): converts a cost per J to a cost per MWh. */
 export const J_PER_MWH = 3.6e9;
+/** W in a kW: converts a cost per W to a cost per kW. */
+export const W_PER_KW = 1e3;
+/** Converts kg CO₂eq per J to g per kWh (× 1000 g/kg × 3.6e6 J/kWh): an emission factor in the units people quote. */
+export const G_PER_KWH = 3.6e9;
 /** J in a MMBtu (gas prices are quoted per MMBtu), in a GJ, and in a kg of hydrogen (120 MJ/kg, lower heating value). */
 export const J_PER_MMBTU = 1.055056e9;
 export const J_PER_GJ = 1e9;

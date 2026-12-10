@@ -9,7 +9,8 @@ import { useSupplyStore } from './supplyStore';
 
 const OUTPUTS = sourceOutputs(catalog.sources);
 
-// Module-level memo on the scenario and the overrides, like useSeries: every caller shares one computation.
+// Module-level memo on the scenario and the overrides, like useSeries: every caller shares one computation. It holds
+// ONE entry, so it assumes one caller pair (the active supply scenario and the user's overrides).
 let cache: {
   supply: SupplyScenario;
   overrides: SystemOverrides;
