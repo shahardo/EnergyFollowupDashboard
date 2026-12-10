@@ -93,7 +93,10 @@ def source_co2(f: dict, energy: float) -> float:
 
 
 def fuel_ratios(points: list[dict], years: list[int], factor: Callable[[str], dict] = factor_of) -> list[dict]:
-    """יחסי ההמרה של תמהיל ההיצע בכל שנה (0 בשנה בלי היצע)."""
+    """Conversion ratios of the supply mix in every year (0 in a year with no supply).
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     sums: dict[int, dict] = {}
     for p in points:
         t = sums.setdefault(p["year"], {"energy": 0.0, "primary": 0.0, "gas": 0.0, "co2": 0.0})

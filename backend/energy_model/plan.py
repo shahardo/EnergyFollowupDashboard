@@ -13,7 +13,7 @@ from .core import (
     round_up_power,
     year_range,
 )
-from .data import BASE_YEAR, plan_presets
+from .data import PLAN_BASE_YEAR, PLAN_HORIZON_YEAR, plan_presets
 from .demand import apply_measures, series_at
 from .supply import compute_supply, interpolate_capacity
 
@@ -34,7 +34,7 @@ def is_rule_key(key: str) -> bool:
 
 
 def project_non_electric(demand: dict, demand_points: list[dict]) -> list[dict]:
-    """{year, sector, fuelsTWh, gasTWh}: בסיס בצמיחה שנתית, פחות הדלק שהחשמול מחליף (לא מתחת לאפס)."""
+    """{year, sector, fuels, gas}: בסיס בצמיחה שנתית, פחות הדלק שהחשמול מחליף (לא מתחת לאפס)."""
     elec = {f"{p['sector']}|{p['year']}": p["energy"] for p in demand_points}
     out = []
     b, h = demand["baseYear"], demand["horizonYear"]
@@ -117,7 +117,7 @@ def fuel_shares(year: int, rules: dict) -> dict:
 
 
 def fuel_supply_points(fuels: list[dict], rules: dict) -> list[dict]:
-    """מקורות הדלק לפי תמהיל השנה, בצורת נקודות היצע (gw ו-firmGW תמיד 0)."""
+    """מקורות הדלק לפי תמהיל השנה, בצורת נקודות היצע (power ו-firmPower תמיד 0)."""
     out = []
     for f in fuels:
         shares = fuel_shares(f["year"], rules)
@@ -196,9 +196,9 @@ def rules_from_plan_params(p: dict, base_year: int, horizon_year: int) -> dict:
 
 
 def scenario_years(s: dict) -> tuple[int, int]:
-    """A supply scenario's first year and its horizon (at least 2050), from its capacity points."""
+    """A supply scenario's first year and its horizon (at least PLAN_HORIZON_YEAR), from its capacity points."""
     years = [c["year"] for x in s["sources"] for c in x["capacity"]]
-    return (min(years) if years else BASE_YEAR), max([2050, *years])
+    return (min(years) if years else PLAN_BASE_YEAR), max([PLAN_HORIZON_YEAR, *years])
 
 
 def with_plan_params(s: dict, params: dict) -> dict:
@@ -361,15 +361,17 @@ def plan_supply(scenario: dict, years: list[int], electric: list[dict], fuels: l
     fuel_rules = fuel_rules_of(scenario["sources"])
     for year in years:
         d = elec_by_year.get(year, {"energy": 0.0, "peak": 0.0})
-        twh_left = d["energy"]
+        energy_left = d["energy"]
         peak_left = d["peak"]
         for key in keys:
             p = raw.get(f"{key}|{year}", {"year": year, "source": key, "power": 0.0, "energy": 0.0, "firmPower": 0.0})
-            twh = min(p["energy"], max(0.0, twh_left))
+            energy_taken = min(p["energy"], max(0.0, energy_left))
             firm = min(p["firmPower"], max(0.0, peak_left))
-            twh_left -= twh
+            energy_left -= energy_taken
             peak_left -= firm
-            out["electric"].append({"year": year, "source": key, "power": p["power"], "energy": twh, "firmPower": firm})
+            out["electric"].append(
+                {"year": year, "source": key, "power": p["power"], "energy": energy_taken, "firmPower": firm}
+            )
         f = fuel_by_year.get(year, {"fuels": 0.0, "gas": 0.0})
         out["fuels"].extend(fuel_supply_points([{"year": year, "energy": f["fuels"]}], fuel_rules))
         out["fuels"].append(

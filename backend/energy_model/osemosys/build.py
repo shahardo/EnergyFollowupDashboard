@@ -22,7 +22,7 @@ from functools import lru_cache
 from typing import Literal
 
 from ..core import linear_share
-from ..data import BASE_YEAR, catalog, read_json
+from ..data import PLAN_BASE_YEAR, catalog, read_json
 from ..demand import project_sub_sectors, sub_fuel_share
 from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
@@ -61,7 +61,7 @@ def energy_system() -> dict:
 
 
 def effective_system(
-    overrides: dict | None = None, base_year: int = BASE_YEAR, horizon_year: int | None = None
+    overrides: dict | None = None, base_year: int = PLAN_BASE_YEAR, horizon_year: int | None = None
 ) -> dict:
     """The system assumptions of a run: the sample values of energySystem.json with the request's overrides on top.
 

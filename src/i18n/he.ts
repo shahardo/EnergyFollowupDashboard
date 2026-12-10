@@ -2,6 +2,8 @@
  * All strings shown to the user (Hebrew, RTL). Numbers and units inside Hebrew text are wrapped in
  * U+2066…U+2069 (LTR isolate), so they display in the right order.
  */
+import presetNames from '../data/presetNames.json';
+
 export const he = {
   appTitle: 'משק האנרגיה: ביקוש, היצע ומעקב',
   /** Shown once when saved data in the browser was invalid and got repaired. */
@@ -395,14 +397,14 @@ export const he = {
     demandScenario: 'תרחיש ביקוש',
     supplyScenario: 'תרחיש היצע',
     demandPresets: {
-      low: { label: 'ביקוש נמוך', desc: 'צמיחה מתונה, התייעלות וחיסכון גבוהים' },
-      medium: { label: 'ביקוש בינוני', desc: 'המשך המגמות הנוכחיות' },
-      high: { label: 'ביקוש גבוה', desc: 'חשמול מהיר ודאטה-סנטרים, מעט התייעלות' },
+      low: { label: presetNames.demand.low, desc: 'צמיחה מתונה, התייעלות וחיסכון גבוהים' },
+      medium: { label: presetNames.demand.medium, desc: 'המשך המגמות הנוכחיות' },
+      high: { label: presetNames.demand.high, desc: 'חשמול מהיר ודאטה-סנטרים, מעט התייעלות' },
     },
     supplyPresets: {
-      reference: { label: 'תרחיש ייחוס', desc: 'המשך עסקים כרגיל: גז כבסיס, מעט מתחדשות' },
-      declared: { label: 'מדיניות מוצהרת', desc: 'היעדים הממשלתיים המוצהרים' },
-      tested: { label: 'מדיניות נבחנת', desc: 'אפס פליטות נטו: מתחדשות, אגירה ויבוא נקי' },
+      reference: { label: presetNames.supply.reference, desc: 'המשך עסקים כרגיל: גז כבסיס, מעט מתחדשות' },
+      declared: { label: presetNames.supply.declared, desc: 'היעדים הממשלתיים המוצהרים' },
+      tested: { label: presetNames.supply.tested, desc: 'אפס פליטות נטו: מתחדשות, אגירה ויבוא נקי' },
     },
     fittedTo: (demand: string) => `מותאם ל${demand}: הביקוש מסופק בכל שנה`,
     centerHint: (y: number) => `כל סליידר מתחיל בערך הבסיס, באמצע הציר. בצד: הביקוש של המגזר ב-${y}.`,

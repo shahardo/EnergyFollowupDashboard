@@ -1,12 +1,12 @@
 /**
  * בונה את תשעת תרחישי ההיצע המוכנים: לכל תרחיש ביקוש (נמוך / בינוני / גבוה) ולכל מדיניות
  * (ייחוס / מוצהרת / נבחנת), לוקח את תבנית המדיניות (src/data/policies/), כותב את מקורות הכללים לפי
- * כללי התכנון של המדיניות (planPresets: סולארי, סולארי 30% / 40%, יבוא חשמל, גיאותרמיה, היתוך), והגז
+ * כללי התכנון של המדיניות (planPresets: PV שדות / גגות / אגרו-סולאר, יבוא חשמל, גיאותרמיה, היתוך), והגז
  * משלים את מה שנשאר, כך שהביקוש נטו מסופק (אנרגיה ושיא) בכל שנה. שאר המקורות נשארים כמו בתבנית.
  * הרצה: npm run fit:supply  → כותב src/data/scenarios/supply-<demand>-<policy>.json
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { he } from '../src/i18n/he';
+import presetNames from '../src/data/presetNames.json';
 import { withChannelDefaults } from '../src/data/catalog';
 import { HISTORY_UNTIL } from '../src/data/history';
 import { planPresets, withPlanParams } from '../src/data/scenarioPlan';
@@ -43,7 +43,7 @@ function write(path: string, s: SupplyScenario) {
     '{',
     '  "schema": "energy-dashboard/v2",',
     '  "kind": "supply",',
-    '  "savedAt": "2026-11-10T00:00:00.000Z",',
+    `  "savedAt": "${presetNames.savedAt}",`,
     '  "data": {',
     ...lines,
     '    "sources": [',
@@ -65,7 +65,7 @@ function main() {
       file.data.sources = file.data.sources.map(withChannelDefaults);
       const policy = SupplyFileSchema.parse(file).data;
       const adjusted = applyRules(withPlanParams(policy, planPresets[pp]), demand.totals, { historyUntil: HISTORY_UNTIL });
-      const name = `${he.plan.supplyPresets[pp].label} · ${he.plan.demandPresets[dp].label} (ערכי דוגמה)`;
+      const name = `${presetNames.supply[pp]} · ${presetNames.demand[dp]} ${presetNames.sampleSuffix}`;
       const fitted: SupplyScenario = { ...adjusted, id: `preset-supply-${dp}-${pp}`, name, preset: pp, demandPreset: dp };
       write(`src/data/scenarios/supply-${dp}-${pp}.json`, fitted);
       const c = worstCoverage(demand, fitted);

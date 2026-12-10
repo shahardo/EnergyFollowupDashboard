@@ -35,7 +35,7 @@ def normalize_weights(w: dict) -> dict:
 
 
 def merit_score(score: dict, w: dict) -> float:
-    """Σ משקל × ציון (0..10); היישימות (0..100) מומרת ל-0..10."""
+    """Σ משקל × ציון (0..10); היישימות (שבר 0..1) מוכפלת ב-10 ל-0..10."""
     n = normalize_weights(w)
     total = n["feasibility"] * (score["feasibility"] * 10)
     for a in TRILEMMA_AXES:
@@ -75,7 +75,7 @@ def rank_sources(sources: list[dict], scores: dict, opts: dict, base_year: int) 
     return [{k: r[k] for k in ("key", "merit", "eligible", "retiring")} for r in rows]
 
 
-def existing_fleet(scenario: dict, base_year: int, retire: set[str], retire_by: int, max_gw: dict) -> dict:
+def existing_fleet(scenario: dict, base_year: int, retire: set[str], retire_by: int, max_power: dict) -> dict:
     """הצי הקיים: ההספק בשנת הבסיס (יורד לאפס עד retire_by למושבתים); התקרות של הכלי."""
     sources = []
     for s in scenario["sources"]:
@@ -89,7 +89,7 @@ def existing_fleet(scenario: dict, base_year: int, retire: set[str], retire_by: 
         else:
             cap = [{"year": base_year, "power": gw0}]
         nxt = {**s, "enabled": gw0 > 0, "capacity": cap}
-        c = max_gw.get(s["key"])
+        c = max_power.get(s["key"])
         if c is None:
             nxt.pop("maxPower", None)
         else:
@@ -127,17 +127,17 @@ def ideal_supply(demand: list[dict], scenario: dict, scores: dict, opts: dict) -
     supply = compute_supply(filled, years)
     shortfall = []
     for d in demand:
-        twh = 0.0
+        energy = 0.0
         firm = 0.0
         for p in supply:
             if p["year"] != d["year"]:
                 continue
-            twh += p["energy"]
+            energy += p["energy"]
             firm += p["firmPower"]
-        gap_twh = d["energy"] - twh
-        gap_gw = d["peak"] - firm
-        if gap_twh > SHORTFALL_ENERGY_EPS or gap_gw > SHORTFALL_POWER_EPS:
-            shortfall.append({"year": d["year"], "energy": max(0.0, gap_twh), "peak": max(0.0, gap_gw)})
+        gap_energy = d["energy"] - energy
+        gap_power = d["peak"] - firm
+        if gap_energy > SHORTFALL_ENERGY_EPS or gap_power > SHORTFALL_POWER_EPS:
+            shortfall.append({"year": d["year"], "energy": max(0.0, gap_energy), "peak": max(0.0, gap_power)})
     return {
         "scenario": filled,
         "ranking": ranking,
@@ -149,7 +149,10 @@ def ideal_supply(demand: list[dict], scenario: dict, scores: dict, opts: dict) -
 
 
 def mix_metrics(points: list[dict], scores: dict, factor=factor_of) -> list[dict]:
-    """ציון התמהיל (משוקלל באנרגיה) והפליטות (kg) בכל שנה; factor: מקדמי המקורות (factors_of)."""
+    """The energy-weighted mix score and the emissions (kg) in every year; factor: the sources' factors (factors_of).
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     by_year: dict[int, dict] = {}
     for p in points:
         t = by_year.setdefault(

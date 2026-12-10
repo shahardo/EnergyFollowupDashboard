@@ -81,7 +81,7 @@ src/
     units.ts             SI constants (SECONDS_PER_YEAR, J_PER_TWH, W_PER_GW, J_PER_TOE, KG_PER_MT, M3_PER_BCM, J_PER_M3_GAS),
                          energyOf (W × CF × SECONDS_PER_YEAR), display converters toTWh/fromTWh, toGW/fromGW, toMtoe, toBCM, toMt, toPct/fromPct
     years.ts             yearRange (re-exports SECONDS_PER_YEAR)
-    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower (never -0), roundEditedPower (the slider / anchor rows: 0.01 GW, but 1 MW under 0.1 GW so a MW-scale source keeps its size), round2, pchip (ignores non-finite points)
+    math.ts              clamp, linearShare (0..1 ramp), POWER_STEP (1e7 W = 0.01 GW), roundUpPower / roundPower (never -0), roundEditedPower (the slider / anchor rows: 0.01 GW, but 1 MW under 0.1 GW so a MW-scale source keeps its size), round2, lerpSeries (the one linear interpolator, explicit before-the-first-point mode; Python `lerp_series`) and sumByYear (the one per-year sum), pchip (ignores non-finite points)
     series.ts            computeDemandSeries (sectors → gross → measures → net) and computeSeries (+ supply, gap):
                          the whole chain, used by useSeries and the fit script
     demand.ts            sectorTWh, projectDemand, demandTotals, peakFromEnergy
@@ -213,7 +213,7 @@ src/
 backend/                 The Python server (see "Python backend" below)
   energy_model/          Python engine: core, demand, supply (+gap, series), fuel, plan (carriers + scenario rules), autofill,
                          priority, landuse, lcoe (1:1 ports of src/model), data (reads src/data JSON), schema (Pydantic mirror of Zod),
-                         jsjson (JSON.stringify-compatible writer), fit_presets
+                         jsjson (JSON.stringify-compatible writer), fit_presets, constants
   energy_model/          units (SI constants), migrate (v1 → v2 files, twin of src/io/migrateV1.ts)
   energy_model/osemosys/ build (the model from scenarios + catalog + energySystem.json), solve (results in SI; stage lines to stdout),
                          params (the model's parameters as tables, saved with each run), export
@@ -558,7 +558,7 @@ plain dicts in the JSON shape (camelCase); request bodies are validated with the
 demand, `planSupply`, `fuelRatios`, `autoAdjust` (as is, and on supply ×0.6 / ×1.5), `idealSupply` and `mixMetrics`;
 `npm run goldens` writes them, `goldens.test.ts` fails when they are stale (numbers compared within a relative 1e-12, because another Node / V8 version or platform gives different last digits), and `test_goldens.py` requires the Python
 engine to match within 1e-9. `zod-schema.json` (zod-to-json-schema) is compared field by field with the Pydantic models.
-Plan presets live in `src/data/planPresets.json` so both engines read them. JS rounding is kept (`js_round`, `round_up2`).
+Plan presets live in `src/data/planPresets.json` and the preset names + the saved-at stamp of the fitted files in `src/data/presetNames.json` (also read by `he.ts`), so both engines read them; `PLAN_BASE_YEAR` / `PLAN_HORIZON_YEAR` (2025 / 2050, in `data/scenarioPlan.ts` and `data.py`) are the planning window the rules were authored for. JS rounding is kept (`js_round`, `round_up2`).
 API: `/api/health`; compute (`/api/series`, `plan-supply`, `auto-adjust`, `apply-plan-rules`, `ideal-supply`);
 `/api/scenarios` (CRUD of `energy-dashboard/v2` envelopes; a v1 upload is converted by `migrate.py` and stored as v2); `/api/osemosys/model`, `/api/osemosys/runs` (submit, list,
 status with queue position and log tail, `GET …/runs/{id}/log?offset=N` (the log from a byte offset, ANSI codes stripped:

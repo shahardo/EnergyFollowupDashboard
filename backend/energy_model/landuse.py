@@ -19,7 +19,10 @@ def compute_land_use(scenario: SupplyScenario, years: list[int]) -> list[dict]:
     """{year, source, area} (m²) for every year of `years` and every source.
 
     Capacity keeps the footprint of the year it was built: the base-year fleet has the base-year footprint, every
-    increase in installed power adds its power × that year's footprint, and a decrease removes land in proportion."""
+    increase in installed power adds its power × that year's footprint, and a decrease removes land in proportion.
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     if not years:
         return []
     base, last = min(years), max(years)

@@ -146,7 +146,10 @@ def break_even_carbon(
 
 def lcoe_table(supply: dict, system: System, base_year: int, outputs: dict[str, str | None]) -> list[dict]:
     """One row per source of the scenario: LCOE, parts, running cost and break-even carbon price (against the cheapest
-    enabled firm source that emits CO₂), or `unavailable` (`noEnergy` for storage, `electricity` for green hydrogen)."""
+    enabled firm source that emits CO₂), or `unavailable` (`noEnergy` for storage, `electricity` for green hydrogen).
+
+    Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
+    """
     sources = supply["sources"]
     rows: list[dict] = []
     for s in sources:

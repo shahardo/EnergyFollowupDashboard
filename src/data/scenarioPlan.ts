@@ -12,13 +12,20 @@ import { withChannelDefaults } from './catalog';
 import presetsJson from './planPresets.json';
 import policyDeclared from './policies/supply-declared.json';
 
-const BASE_YEAR = 2025;
+/**
+ * The planning window the rules in `planPresets.json` were authored for. A supply scenario has no base year or horizon
+ * of its own, so `scenarioYears` takes its first capacity point and at least `PLAN_HORIZON_YEAR`, or the window itself.
+ */
+export const PLAN_BASE_YEAR = 2025;
+export const PLAN_HORIZON_YEAR = 2050;
+/** The fleet of PV fields (W) used when the declared template has no `solar` source: the base-year fleet, ~5.7 GW. */
+const FALLBACK_SOLAR_BASE_W = 5.7e9;
 const templateSolar = SupplyFileSchema.parse({
   ...policyDeclared,
   data: { ...policyDeclared.data, sources: policyDeclared.data.sources.map(withChannelDefaults) },
 }).data.sources.find((s) => s.key === 'solar');
 /** הסולארי המותקן בשנת הבסיס (W), מתבנית המדיניות (לא מהתרחישים שנבנים ממנה). */
-const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, BASE_YEAR) : 5.7e9;
+const solarBase = templateSolar ? interpolateCapacity(templateSolar.capacity, PLAN_BASE_YEAR) : FALLBACK_SOLAR_BASE_W;
 
 /**
  * כללי תכנון התרחישים לכל מדיניות היצע (ערכי דוגמה, planPresets.json): ייחוס = מעט מתחדשות ויבוא מאוחר,
@@ -39,7 +46,7 @@ export const defaultPlanParams: ScenarioPlanParams = planPresets.declared;
 /** The first and last year of a supply scenario, from its capacity points (the plan's base year and horizon). */
 export function scenarioYears(s: { sources: { capacity: { year: number }[] }[] }): { baseYear: number; horizonYear: number } {
   const years = s.sources.flatMap((x) => x.capacity.map((c) => c.year));
-  return { baseYear: years.length ? Math.min(...years) : BASE_YEAR, horizonYear: Math.max(2050, ...years) };
+  return { baseYear: years.length ? Math.min(...years) : PLAN_BASE_YEAR, horizonYear: Math.max(PLAN_HORIZON_YEAR, ...years) };
 }
 
 /**
