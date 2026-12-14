@@ -48,10 +48,12 @@ const GLYPHS: Record<string, ReactNode> = {
       <path d="M9 13h6l.7 3H8.3z" />
     </>
   ),
+  // Agro-PV: a tilted panel raised high on two posts, with crop sprouts growing on the ground beneath it
   solarAgro: (
     <>
-      <path d="M4 5h16l1.5 5h-19z" />
-      <path d="M7 10v6M17 10v6M3 20h18M9 20v-2.5M12 20v-3.5M15 20v-2.5" />
+      <path d="M3.5 10.5l3-6h14l-3 6zM5 7.5h14M13.5 4.5l-1.5 6" />
+      <path d="M6.5 10.5V21M17.5 10.5V21M3 21h18" />
+      <path d="M10 21v-3.5M10 17.5l-1.7-1.6M10 17.5l1.7-1.6M14 21v-3.5M14 17.5l-1.7-1.6M14 17.5l1.7-1.6" />
     </>
   ),
   csp: (

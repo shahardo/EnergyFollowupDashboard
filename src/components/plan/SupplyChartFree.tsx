@@ -17,6 +17,7 @@ import type { ChartHandle } from '../charts/echartsCore';
 import { colorFor, sourceColors } from '../charts/palette';
 import { EnergyUnitSelect } from '../charts/EnergyUnitSelect';
 import { StackedAreaChart } from '../charts/StackedAreaChart';
+import { demandBounds } from './demandBounds';
 import { supplyStack } from './supplyGroups';
 import { fuelValue, modeNote, supplyValue, unitInfo, useUnitFactor } from './unitSeries';
 
@@ -95,18 +96,26 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
     return supplyStack(supplyView, bands, fuels, gas, he.scenarioPlan.sources[GAS_DIRECT_KEY]!, expandedSet);
   }, [scenario, supplyPoints, valueOf, units, nonElecFuel, factors, supplyView, expandedSet]);
   // The gap isn't colored: it stays white, between the top of the stack and the demand line.
+  // Demand per carrier, cumulative: electricity, electricity + fuels, and total (+ direct gas), as in the limited mode.
+  const fuelsShown = nonElecFuel.size > 0;
+  const demandLines = useMemo(() => {
+    const elec = gap.map((g) => (gw ? toGW(g.peakDemand) : g.demandEnergy * factor(g.year)));
+    const sum = (keys: readonly string[]) =>
+      gap.map((_, i) => keys.reduce((a, key) => a + (nonElecFuel.get(key)?.[i] ?? 0), 0));
+    const fuels = sum(FUEL_KEYS);
+    const gas = sum([GAS_DIRECT_KEY]);
+    const withFuels = elec.map((v, i) => v + fuels[i]!);
+    return { elec, withFuels, total: withFuels.map((v, i) => v + gas[i]!) };
+  }, [gap, gw, factor, nonElecFuel]);
   const line = useMemo(
-    () => ({
-      name: t.netDemand,
-      values: gap.map((g, i) => {
-        if (gw) return toGW(g.peakDemand);
-        let fuel = 0;
-        for (const v of nonElecFuel.values()) fuel += v[i] ?? 0;
-        return g.demandEnergy * factor(g.year) + fuel;
-      }),
-    }),
-    [gap, gw, factor, t, nonElecFuel],
+    () =>
+      fuelsShown
+        ? { name: he.scenarioPlan.totalDemand, values: demandLines.total, tag: he.scenarioPlan.tags.total }
+        : { name: t.netDemand, values: demandLines.elec },
+    [fuelsShown, demandLines, t],
   );
+  // Dashed bounds: the electricity demand and electricity + fuels (only where fuels are shown: shaped like the limited mode).
+  const bounds = useMemo(() => (fuelsShown ? demandBounds(demandLines) : undefined), [fuelsShown, demandLines]);
   // The comparison scenario: its total supply each year, in the selected unit.
   const compare = useMemo(() => {
     if (!compareScenario) return undefined;
@@ -140,6 +149,7 @@ export function SupplyChartFree({ title, titleControls, controls }: Props) {
           stacked={stacked}
           line={line}
           lineSolid
+          bounds={bounds}
           compare={compare}
           unit={unit}
           unitMenu={units === 'toe' ? <EnergyUnitSelect /> : undefined}

@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
 import { notifyError } from '../utils/notify';
 import { latestOnly } from './optimize/latestOnly';
+import { cleanFuelShare, importedShare, yearCost } from './optimize/runKpis';
 import { describeRun, isRunActive as active, runLabel, statusText } from './optimize/runText';
 import { useOsemosysSeries } from './optimize/useOsemosysSeries';
 import { sameRun, useRunPolling } from './optimize/useRunPolling';
@@ -359,7 +360,11 @@ export function OptimizePage() {
       {result ? (
         // a render error in one run's charts must not remove the controls, history and log above
         <ErrorBoundary compact resetKey={run?.id}>
-          <SimpleGrid cols={{ base: 1, sm: result.carbonCharge ? 4 : 3 }} spacing="sm">
+          <SimpleGrid cols={{ base: 1, sm: result.carbonCharge ? 5 : 4 }} spacing="sm">
+            <KpiCard
+              label={`${t.yearCost} (${t.costUnit})`}
+              values={shownYears.map((y) => ({ year: y, value: fmt(yearCost(result, y) / 1e9, 1) }))}
+            />
             {lastYear !== undefined && (
               <KpiCard
                 label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
@@ -377,6 +382,16 @@ export function OptimizePage() {
               values={shownYears.map((y) => ({ year: y, value: fmt(toMt(result.emissions.find((e) => e.year === y)?.co2 ?? 0), 1) }))}
             />
             <KpiCard label={t.renewable} values={shownYears.map((y) => ({ year: y, value: fmtPct(renewableShare(y)) }))} />
+          </SimpleGrid>
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+            <KpiCard
+              label={t.cleanFuels}
+              values={shownYears.map((y) => ({ year: y, value: fmtPct(toPct(cleanFuelShare(result, y))) }))}
+            />
+            <KpiCard
+              label={t.imported}
+              values={shownYears.map((y) => ({ year: y, value: fmtPct(toPct(importedShare(result, supply.sources, y))) }))}
+            />
           </SimpleGrid>
           {/* RTL: the first cell is the top right one. Total energy, electricity, capacity, emissions. */}
           <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">

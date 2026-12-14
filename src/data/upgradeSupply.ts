@@ -10,7 +10,7 @@ const SPLIT_IMPORT = ['importElectricity', 'importFossil', 'importClean'];
 const REMOVED_SOURCES = ['solar30', 'solar40'];
 /** Earlier default labels of the solar channels and CSP: a saved source still carrying one is renamed to the catalogue's label. */
 const LEGACY_LABELS: Record<string, string[]> = {
-  solar: ['סולארי', 'סולארי (שדות וגגות)', 'פוטו-וולטאי – שדות'],
+  solar: ['סולארי', 'סולארי (שדות וגגות)', 'פוטו-וולטאי – שדות', 'PV שדות'],
   solarRooftop: ['סולארי על גגות (תוספת)', 'פוטו-וולטאי – גגות'],
   solarAgro: ['פוטו-וולטאי אגרו', 'פוטו-וולטאי – אגרי (אגרו-PV)'],
   csp: ['תרמו-סולארי עם אגירה (CSP)'],

@@ -156,7 +156,7 @@ src/
                          Disclosure.tsx also exports DisclosureHandle (bare triangle) and DisclosureToggle
     plan/                demandSeries.ts (useDemandChart: the demand chart's series for both tabs: sectors / carriers view, fuel scope),
                          demandGroups.ts (demandGroups, topSectors, demandGroupKeys), supplyGroups.ts (sourceCategoryGroups, categoryTotals,
-                         supplyCarrierGroups, supplyStack (the supply chart's stack, shared by the free and limited charts), supplyGroupKeys), DemandParams / SupplyParams (the grouped parameter panels),
+                         supplyCarrierGroups, supplyStack (the supply chart's stack, shared by the free and limited charts), supplyGroupKeys), demandBounds.ts (the dashed electricity / electricity + fuels bound lines, shared by both supply charts), DemandParams / SupplyParams (the grouped parameter panels),
                          SupplyColumn (the supply chart card with the free / limited switch: SupplyChartFree, SupplyChartLimited, ModeToggle; SupplyParams + FuelRows; CoveragePanel, ShortfallAlert), DemandColumn (chart + parameter panel each; the preset Select, ScenarioSelect.tsx, and the
                          view Select, ViewSelect.tsx (see "View selector"), sit in the
                          chart card's title row, between the title and CSV/PNG/טבלה, with a ScenarioSwatch instead of the chevron; ScenarioSelect's width is computed from its longest name, the open list is wider; ChartCard's header is a grid (`ChartCard.module.css`, the card is a container): title | controls | טבלה / CSV / PNG on one row, and when the card is too narrow (container query: 31rem, 39rem with `wideControls`, the supply card's switch + select) the controls drop to a row under the title + buttons, so the buttons never wrap alone),
@@ -487,7 +487,7 @@ each source delivers what its curve gives, the gap stays white; below the parame
 auto-adjust panel. **מוגבל** (`SupplyChartLimited`): each carrier is cut at its demand (`planSupply`: stacking order rule channels, then the
 other enabled sources, gas last; an electricity surplus over the demand is cut from **every source in proportion**, energy and firm power each by their own factor), the gas is **computed on the fly** by `fillGas` within the gas
 source's `maxBuildRate` (`useLimitedSupply`, module-level memo; not stored), dashed bound lines mark electricity demand and
-electricity + fuels in every energy mode (TWh/y, toe, bcm, co2; the solid total line is tagged "+ גז = כולל", the bounds "חשמל" / "+ דלקים"; in GW / GWeff only the electricity line, tagged "חשמל", since fuels have no installed power), a thin warning (`ShortfallAlert`) lists the
+electricity + fuels in the toe, bcm and co2 modes, in the free mode too (`demandBounds`; the solid total line is tagged "+ גז = כולל", the bounds "חשמל" / "+ דלקים"; in TWh/y, GW and GWeff only the electricity line, tagged "חשמל": TWh/y is the electricity unit group, and fuels have no installed power), a thin warning (`ShortfallAlert`) lists the
 years the build rate leaves uncovered, and a button writes the computed gas curve to the scenario (`applyAutoFill`, undoable).
 `useModeSupply()` gives the chart, the KPI cards and the panels the stored (free) or the limited supply. Both modes share the view
 selector, the policy menu, units, detail level, expand state and the shared Y scale. On an unedited preset both modes have the same
@@ -512,8 +512,7 @@ source with no rule has no share, and `upgradeSupply` / the server's `fill_missi
 time); `ScenarioPlanParams` survives only as the authoring input of the fit (`planPresets.json`, `withPlanParams`) and to read a legacy
 `SupplyScenario.planParams` in an old file or persisted state, which `upgradeSupply` converts and drops. See `docs/UNIFIED-SUPPLY-TAB-PLAN.md`
 (all three phases done). The solar channels are three PV channels (the old 30% / 40% panels `solar30` / `solar40` are gone; `upgradeSupply` drops them from
-old scenarios, and a legacy `planParams` / v1 file reads them as rooftop / agro-PV): PV fields (`solar`, "PV שדות"), rooftop PV (`solarRooftop`, "PV גגות")
-and agro-PV (`solarAgro`, "אגרו-סולאר", panels raised above crops), all with sample Gantt tasks (`upgradeSupply` renames a saved source
+old scenarios, and a legacy `planParams` / v1 file reads them as rooftop / agro-PV): ground-based PV (`solar`, "PV קרקעי", formerly "PV שדות"), agro-PV (`solarAgro`, "אגרו-סולאר", panels raised above crops) and rooftop PV (`solarRooftop`, "PV גגות"), in that order, all with sample Gantt tasks (`upgradeSupply` renames a saved source
 that still has an earlier default label). The existing thermo-solar fleet (`csp`, Ashalim) is on by default in every policy at a constant 240 MW. Declared defaults: PV fields (base + 1 GW/y), rooftop (from 2030,
 0.5 GW/y), agro-PV (from 2035, 0.5 GW/y), electricity import (1 GW in 2030, +1 every 5 years, 4 steps, linear between), deep geothermal (from 2035, slow: 10-year
 arc to 0.2 GW/y) and fusion (from 2040, 5-year arc to 0.5 GW/y); gas fills the rest. Fuels: clean fuels (from 2030, to 20% of fuel
@@ -644,8 +643,9 @@ generation `computeSupply` in gray, since the model makes the electricity its ow
 sources like the other charts, and the fuels burnt in final use are one expandable group `cat:_finalUse` whose items are the
 server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_key`); a run from before the split has a plain
 `_finalUse` band, and older ones draw their total; compare line: the active scenario's emissions from `usePlanSupply`, as the
-scenario-planning tab counts them); KPIs: discounted cost,
-CO₂ and renewable share at the target year and the horizon. **ניהול הרצות** (`RunsManager`, a modal next to the history
+scenario-planning tab counts them); KPIs (`pages/optimize/runKpis.ts`): the discounted cost of the single year and the total discounted cost, CO₂ and
+renewable share, then the clean-fuel share (clean-fuel + hydrogen imports out of those plus the fossil import) and the imported share (LNG, coal, fossil and clean fuels,
+hydrogen and electricity imports out of all fuel imports plus the electricity of sources that burn no fuel), all at the target year and the horizon. **ניהול הרצות** (`RunsManager`, a modal next to the history
 menu; a left-aligned row "ייצוא" + CSV / Excel icon buttons, then "ייבוא" + CSV / Excel icon buttons): rename runs (the names are staged and written by **שמירה**, **ביטול** discards them; the history menu shows the name first), tick rows and delete them with one trash can in the footer row below the divider (opposite Cancel / Save) (the rows are only hidden: **שמירה** asks, then deletes them on the server; **ביטול** restores them; active runs can't be ticked); the list (id, name, date, mode, status, seconds) exports as CSV or Excel (`io/runsTable.ts`, `io/xlsx.ts`; embedded: CSV text), and **טעינת CSV / ייבוא Excel** read names back by the id column and stage them like typed names (runs themselves can't be created from a file); if the run on display is deleted the newest one is shown. The ⚙ modal gets a **שמירה בשרת** card (save / pick / open /
 delete, token field) and auto-adjust runs on the server when it is up (else in the browser: same result).
 
@@ -718,13 +718,13 @@ delete, token field) and auto-adjust runs on the server when it is up (else in t
   (`sector:transport`) splits its layer into the sub-sectors (fuels stay one layer); old `transportExpanded` state migrates to it. Measures: low 10%/10%, medium 7%/7%, high 3%/3% (efficiency/saving, on top of the demand workbook's values). `upgradeDemand` runs on
   persisted state and `setScenario`: adds missing baseline sectors (baseline order) and gives a scenario without
   a `measures` field the baseline's (explicit values are kept).
-- **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, PV fields (`solar`),
-  rooftop PV, agro-PV, CSP, wind, deep geothermal, battery storage, pumped hydro, nuclear, fusion, electricity import,
+- **Supply sources** (every preset, the order of `catalog.json`): gas, LNG import, gas with CCS, coal, ground-based PV (`solar`),
+  agro-PV, rooftop PV, CSP, wind, deep geothermal, battery storage, pumped hydro, nuclear, fusion, electricity import,
   fossil-fuel import, clean-fuel import, hydrogen import, hydrogen power plants, green hydrogen, blue hydrogen, waste-to-energy,
   other. Together with the sectors they are the **union** of the dashboard's and the OSeMOSYS model's options (`catalog.json`;
   `catalog.test.ts` checks every preset matches it and every item has a colour, sample trilemma scores, a cap and Gantt tasks).
-  The newer ones start disabled (except in `tested`, which enables geothermal, the clean imports, gas CCS, rooftop solar,
-  pumped hydro and green hydrogen).
+  The newer ones start disabled, except pumped hydro and the fossil-fuel and clean-fuel imports (on in every policy, so the optimiser may use them), and in
+  `tested` also the hydrogen import, gas CCS, rooftop solar and green hydrogen; deep geothermal and fusion are off in every policy.
   `upgradeSupply` runs on persisted state and on `setScenario` (open/duplicate): it renames the legacy `import`
   source to `importElectricity` (keeping its values) and adds missing baseline sources, in baseline order.
 - Sector and source colours are fixed in `components/charts/palette.ts`; add new keys there.
