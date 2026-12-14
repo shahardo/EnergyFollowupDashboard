@@ -629,7 +629,7 @@ selection as the plan tabs' chart cards, so a choice on either tab shows on the 
 above the run controls, the **הנחות המודל** panel (a source-icon grid that turns sources on / off, and the technology table with LCOE; see `components/optimize/` and
 `docs/OPTIMISE-ASSUMPTIONS-PLAN.md`, phases 1 and 2: the "מערכת ומחירים" box (carbon price path, discount rate, reserve factor, fuel prices; `modelStore`) is sent with
 the run as `system`, saved with it ("פרמטרי ההרצה" has a per-year carbon-price table), and the LCOE column and the gear header follow it; with a carbon price the cost KPI is
-labelled "בלי מחיר הפחמן" and a fourth card shows the discounted carbon charge; phase 3 (the "not chosen" list, run-list label suffix) is not built); the source gear on the plan
+labelled "בלי מחיר הפחמן" (the carbon charge has no card of its own); phase 3 (the "not chosen" list, run-list label suffix) is not built); the source gear on the plan
 tab has a header line with the source's LCOE, running cost, capacity credit and status chips;
 under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: opened when a run is submitted and kept open while it is active or if it failed, collapsed when it ends successfully (`OptimizePage.logOpen`, set in `show`); reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
@@ -643,7 +643,7 @@ generation `computeSupply` in gray, since the model makes the electricity its ow
 sources like the other charts, and the fuels burnt in final use are one expandable group `cat:_finalUse` whose items are the
 server's `_finalUse:OilProducts / CleanFuel / Hydrogen / gas` keys (`final_use_key`); a run from before the split has a plain
 `_finalUse` band, and older ones draw their total; compare line: the active scenario's emissions from `usePlanSupply`, as the
-scenario-planning tab counts them); KPIs (`pages/optimize/runKpis.ts`): the discounted cost of the single year and the total discounted cost, CO₂ and
+scenario-planning tab counts them); six KPIs (`pages/optimize/runKpis.ts`, all in one row on a wide screen, wrapping on narrow ones): the discounted cost of the single year and the total discounted cost, CO₂ and
 renewable share, then the clean-fuel share (clean-fuel + hydrogen imports out of those plus the fossil import) and the imported share (LNG, coal, fossil and clean fuels,
 hydrogen and electricity imports out of all fuel imports plus the electricity of sources that burn no fuel), all at the target year and the horizon. **ניהול הרצות** (`RunsManager`, a modal next to the history
 menu; a left-aligned row "ייצוא" + CSV / Excel icon buttons, then "ייבוא" + CSV / Excel icon buttons): rename runs (the names are staged and written by **שמירה**, **ביטול** discards them; the history menu shows the name first), tick rows and delete them with one trash can in the footer row below the divider (opposite Cancel / Save) (the rows are only hidden: **שמירה** asks, then deletes them on the server; **ביטול** restores them; active runs can't be ticked); the list (id, name, date, mode, status, seconds) exports as CSV or Excel (`io/runsTable.ts`, `io/xlsx.ts`; embedded: CSV text), and **טעינת CSV / ייבוא Excel** read names back by the id column and stage them like typed names (runs themselves can't be created from a file); if the run on display is deleted the newest one is shown. The ⚙ modal gets a **שמירה בשרת** card (save / pick / open /
