@@ -307,9 +307,8 @@ export const he = {
     endUseNote: (history: number) =>
       `בחימום ובתחבורה המודל בוחר את הנשא (משאבת חום מול דוד, רכב חשמלי מול רכב דלק). חשמל נותן אותו שירות בפחות אנרגיה סופית (פי 2.5–3), ולכן כשהמודל מחשמל יותר מהתרחיש, האנרגיה הסופית שלו יורדת מתחת לזו של התרחיש. בשאר המגזרים כל נשא נשאר כמו בתרחיש. השנים עד ⁦${history}⁩ הן היסטוריה: התמהיל וההספק בהן הם של התרחיש, ואחריהן המעבר בין נשאים והבנייה בכל שנה מוגבלים.`,
     cost: 'עלות מהוונת כוללת',
-    /** The cost KPI when a carbon price is on: the carbon charge is shown on its own card. */
+    /** The cost KPI when a carbon price is on: the cost is reported without the carbon charge. */
     costExclCarbon: 'עלות מהוונת (בלי מחיר הפחמן)',
-    carbonCharge: 'מחיר הפחמן מהוון',
     /** The discounted cost of a single year (shown for the target year and the horizon). */
     yearCost: 'עלות מהוונת בשנה',
     /** Share of the fuels (clean-fuel and hydrogen imports out of all fuel imports). */

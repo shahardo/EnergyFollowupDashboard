@@ -360,8 +360,8 @@ export function OptimizePage() {
       {result ? (
         // a render error in one run's charts must not remove the controls, history and log above
         <ErrorBoundary compact resetKey={run?.id}>
-          {/* all the KPI cards in one row on a wide screen (6 cards, 7 with a carbon charge); they wrap on narrow ones */}
-          <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: result.carbonCharge ? 7 : 6 }} spacing="sm">
+          {/* the six KPI cards in one row on a wide screen; they wrap on narrow ones */}
+          <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 6 }} spacing="sm">
             <KpiCard
               label={`${t.yearCost} (${t.costUnit})`}
               values={shownYears.map((y) => ({ year: y, value: fmt(yearCost(result, y) / 1e9, 1) }))}
@@ -370,12 +370,6 @@ export function OptimizePage() {
               <KpiCard
                 label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
                 values={[{ year: lastYear, value: fmt(result.objective / 1e9, 1) }]}
-              />
-            )}
-            {lastYear !== undefined && !!result.carbonCharge && (
-              <KpiCard
-                label={`${t.carbonCharge} (${t.costUnit})`}
-                values={[{ year: lastYear, value: fmt(result.carbonCharge / 1e9, 1) }]}
               />
             )}
             <KpiCard
