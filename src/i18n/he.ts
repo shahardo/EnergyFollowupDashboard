@@ -310,6 +310,12 @@ export const he = {
     /** The cost KPI when a carbon price is on: the carbon charge is shown on its own card. */
     costExclCarbon: 'עלות מהוונת (בלי מחיר הפחמן)',
     carbonCharge: 'מחיר הפחמן מהוון',
+    /** The discounted cost of a single year (shown for the target year and the horizon). */
+    yearCost: 'עלות מהוונת בשנה',
+    /** Share of the fuels (clean-fuel and hydrogen imports out of all fuel imports). */
+    cleanFuels: 'דלקים נקיים מהדלקים',
+    /** Share of the supplied energy that is imported (fuels, hydrogen and electricity). */
+    imported: 'אנרגיה מיובאת מההיצע',
     costUnit: 'מיליארד $',
     co2: 'פליטות CO₂ (Mt)',
     renewable: 'מתחדשות מייצור החשמל',
@@ -457,7 +463,7 @@ export const he = {
     electricity: 'חשמל',
     fuels: 'דלקים',
     sources: {
-      solar: 'PV שדות',
+      solar: 'PV קרקעי',
       solarRooftop: 'PV גגות',
       solarAgro: 'אגרו-סולאר',
       importElectricity: 'יבוא חשמל',

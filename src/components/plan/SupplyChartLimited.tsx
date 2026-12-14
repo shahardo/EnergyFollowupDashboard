@@ -13,9 +13,10 @@ import { useSeries } from '../../store/useSeries';
 import { isPowerUnits, useUiStore } from '../../store/uiStore';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
-import { carrierColors, colorFor, sourceColors } from '../charts/palette';
+import { colorFor, sourceColors } from '../charts/palette';
 import { EnergyUnitSelect } from '../charts/EnergyUnitSelect';
 import { StackedAreaChart } from '../charts/StackedAreaChart';
+import { demandBounds } from './demandBounds';
 import { supplyStack } from './supplyGroups';
 import { fuelValue, modeNote, supplyValue, unitInfo, useUnitFactor } from './unitSeries';
 
@@ -103,7 +104,6 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
   // Clear bounds per carrier: electricity, and above it electricity + fuels; the total line is also the gas bound (direct
   // gas is the top band), so gas has no line of its own. A line that coincides with the one below it isn't drawn.
   // In the power units the only line is the electricity demand, labelled as such.
-  const carriersShown = !noFuels;
   const line = useMemo(
     () =>
       noFuels
@@ -111,15 +111,7 @@ export function SupplyChartLimited({ title, titleControls, controls }: Props) {
         : { name: t.totalDemand, values: demandLines.total, tag: t.tags.total },
     [demandLines, t, noFuels],
   );
-  const bounds = useMemo(() => {
-    if (!carriersShown) return undefined;
-    const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) < 1e-6);
-    const out = [{ name: t.electricDemand, values: demandLines.elec, color: carrierColors.electricity, tag: t.tags.electric }];
-    if (!same(demandLines.withFuels, demandLines.elec) && !same(demandLines.withFuels, demandLines.total)) {
-      out.push({ name: t.electricFuelDemand, values: demandLines.withFuels, color: carrierColors.fuels, tag: t.tags.fuels });
-    }
-    return out;
-  }, [carriersShown, demandLines, t]);
+  const bounds = useMemo(() => (noFuels ? undefined : demandBounds(demandLines)), [noFuels, demandLines]);
 
   // The comparison scenario: its total supply each year (as it stores it), in the selected unit.
   const compare = useMemo(() => {
