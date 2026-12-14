@@ -70,8 +70,10 @@ const GLYPHS: Record<string, ReactNode> = {
   ),
   geothermal: (
     <>
-      <path d="M8 10c-1.5-1.5 1.5-2.5 0-4.5M12 10c-1.5-1.5 1.5-2.5 0-4.5M16 10c-1.5-1.5 1.5-2.5 0-4.5M3 13h18" />
-      <path d="M12 13v8M10 21h4" />
+      {/* deep geothermal: steam over a borehole that runs down into hot rock (heat waves) */}
+      <path d="M3 8h18M10.5 8v7M13.5 8v7" />
+      <path d="M12 5.2c-1-1 1-1.7 0-3.2" />
+      <path d="M4 17.5q2-1.8 4 0t4 0 4 0 4 0M4 21q2-1.8 4 0t4 0 4 0 4 0" />
     </>
   ),
   storage: (
