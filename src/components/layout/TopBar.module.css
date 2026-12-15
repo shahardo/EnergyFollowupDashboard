@@ -43,16 +43,17 @@
     color: var(--accent);
     font-weight: 600;
     background: var(--page);
-    padding-block: 8px 8px;
-    margin-bottom: -1px;
-    /* the accent bar on top, and a paper-coloured line that hides the bar's bottom hairline under the tab */
+    /* The tab reaches 2px past the bar's hairline (and is painted 2px further by the shadow), so fractional device
+       pixels (browser zoom 125% / 150%) cannot leave a seam between the tab and the page. */
+    padding-block: 8px 10px;
+    margin-bottom: -2px;
     box-shadow:
       inset 0 3px 0 var(--accent),
-      0 1px 0 var(--page);
+      0 2px 0 var(--page);
     z-index: 1;
 
     @media (max-width: $mantine-breakpoint-sm) {
-      padding-block: 6px 6px;
+      padding-block: 6px 8px;
     }
   }
 
