@@ -11,14 +11,26 @@ export interface ChartHandle {
 export function themeColors(dark: boolean) {
   return {
     /** Axis and legend text. */
-    text: dark ? '#c9c9c9' : '#495057',
+    text: dark ? '#9aa3ad' : '#6b7580',
     /** Text inside boxes. */
-    boxText: dark ? '#f1f3f5' : '#212529',
+    boxText: dark ? '#e8eaed' : '#1f2a33',
     /** Grid lines. */
-    grid: dark ? '#373a40' : '#e9ecef',
+    grid: dark ? '#33383e' : '#edeae2',
     /** The card background (also the opaque background of the PNG). */
-    bg: dark ? '#242424' : '#ffffff',
+    bg: dark ? '#1f2226' : '#ffffff',
   };
+}
+
+/** Tooltip chrome shared by the charts: white, hairline border, soft shadow (the content is each chart's own). */
+export function tooltipStyle(dark: boolean) {
+  return {
+    backgroundColor: dark ? '#1f2226' : '#ffffff',
+    borderColor: dark ? '#33383e' : '#e6e2d9',
+    borderWidth: 1,
+    padding: [8, 10],
+    textStyle: { color: dark ? '#e8eaed' : '#1f2a33', fontSize: 12 },
+    extraCssText: 'box-shadow:0 4px 16px rgba(31,42,51,0.12);border-radius:8px;',
+  } as const;
 }
 
 /** Base settings for every chart: a transparent background, a short animation, the page's font. */

@@ -2,6 +2,7 @@ import { he } from '../../../i18n/he';
 import { PROJECT_STATUSES, expectedProgress, formatDate } from '../../../model/projects';
 import { toPct } from '../../../model/units';
 import { escapeHtml, fmt } from '../../../utils/format';
+import { tooltipStyle } from '../echartsCore';
 import { statusColors, type GanttCtx, type GanttRow } from './ganttTypes';
 
 /**
@@ -11,6 +12,7 @@ import { statusColors, type GanttCtx, type GanttRow } from './ganttTypes';
 export function buildTooltip(c: GanttCtx) {
   const { groups, sourceLabel, targetYear, asOf } = c;
   return {
+    ...tooltipStyle(c.dark),
     trigger: 'item' as const,
     confine: true,
     formatter: (params: { seriesId: string; dataIndex: number; data: GanttRow }) => {

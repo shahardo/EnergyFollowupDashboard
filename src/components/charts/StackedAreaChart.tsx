@@ -7,7 +7,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 import ReactEChartsCore from 'echarts-for-react/lib/core';
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { escapeHtml } from '../../utils/format';
-import { BASE_OPTION, pageFont, textWidth, themeColors, useChartPng, type ChartHandle } from './echartsCore';
+import { BASE_OPTION, pageFont, textWidth, themeColors, tooltipStyle, useChartPng, type ChartHandle } from './echartsCore';
 import { pickHovered, stackBands, type HoverBand, type HoverLine } from './hover';
 import { legendTextCap, splitLegend } from './legend';
 import { pattern } from './patterns';
@@ -307,6 +307,7 @@ export const StackedAreaChart = forwardRef<ChartHandle, Props>(function StackedA
     return {
       ...BASE_OPTION,
       tooltip: {
+        ...tooltipStyle(dark),
         trigger: 'axis',
         // The series names come from files: neutralised before they enter the tooltip HTML.
         // The row of the series under the pointer is bold in full (and updates without rebuilding the tooltip, see onMove).

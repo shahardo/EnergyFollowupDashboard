@@ -55,7 +55,7 @@ and should be set as the default in the repo settings.
 
 React 19 + TypeScript 6 + Vite 8 (rolldown) · Mantine 9 (UI, RTL via `DirectionProvider`) · ECharts 6
 (`echarts-for-react`, tree-shaken through `echarts/core`) · Zustand 5 with `persist` · Zod 4 ·
-`browser-fs-access` · React Router 7 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest 5 · ESLint 10 · `@types/node` (a direct devDependency, for the tests' `node:fs`: as an optional peer of vite / vitest it is not installed everywhere, which broke `tsc -b` on Windows).
+`browser-fs-access` · React Router 7 (`HashRouter`) · ExcelJS (demand workbooks; loaded on demand, its own chunk) · Vitest 5 · ESLint 10 · `@fontsource-variable/heebo` (the UI font, bundled: no Google Fonts request, works in the Artifact) · `@types/node` (a direct devDependency, for the tests' `node:fs`: as an optional peer of vite / vitest it is not installed everywhere, which broke `tsc -b` on Windows).
 Backend: Python 3.12 · FastAPI + uvicorn · Pydantic 2 · tz-osemosys 0.4.1 (linopy) + HiGHS (`highspy`) ·
 google-cloud-storage (state mirror) · pytest + ruff. Docker (one image: Node build stage → Python runtime, port `$PORT`, default 7860) on Google Cloud Run.
 
@@ -130,6 +130,11 @@ src/
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
                          same module-level memo: each cache holds one entry, so it assumes one caller pair, the active scenarios; `usePlanSupply(false)` / `useLimitedSupply(false)` compute nothing,
                          so a mode computes only its own supply)
+  theme/                 The "Paper & Ink" light theme: `tokens.css` (CSS variables `--page` warm paper, `--surface`, `--surface-sunken`, `--hairline`, `--ink`,
+                         `--ink-dimmed`, `--accent` deep teal, `--accent-tint`, `--track`, shadows; the dark scheme maps the same names; `--page-tint` is an alias of
+                         `--page`), `theme.ts` (the Mantine `createTheme`: `accent` palette, Heebo, radii, one card shadow, Paper / Button / Select / Modal defaults, the
+                         slider class names). CSS modules use these variables, not Mantine grays or hex; chart chrome (`themeColors`, `tooltipStyle` in `echartsCore.ts`)
+                         follows the same values. Data colours (`palette.ts`) are unchanged.
   utils/format.ts        fmt, fmtPct, ltr (LTR isolate), escapeHtml (for ECharts tooltip HTML); notify.ts (`notifyError`: the one red-notification helper, text from `describeError`); omit.ts (typed `omit(obj, ...keys)`)
   io/                    scenarioFiles.ts (save/open/validate, isAbort, safeFileStem/safeFileName), useScenarioActions.ts (UI wiring),
                          demandWorkbook.ts (the demand-model workbook format: row → sector rules `targetOf`, `applyDemandRows`,
@@ -149,7 +154,7 @@ src/
                          useSharedScale (charts with the same unit inside one provider share the Y-axis top)
     controls/            CenteredSlider (+ .module.css, useSingleGear: one open panel per list; the row's ⋯ three-dots button (horizontal when closed, rotating to vertical when open), a light-gray rounded rectangle, opens a very light gray outlined panel with Collapse's gradual transition; while open the button is the panel's square corner tab, and the panel is pulled up 4px (`.details` margin-top) so its top outline lies under the button: no seam), ParamTabs (+ .module.css: the tabs of that panel, real outlined tabs on one line; a single tab means no tab bar), inputs.tsx (numOr, ColorSquare),
                          Disclosure (+ .module.css: a collapsible section behind a rotating-triangle handle),
-                         Slider.module.css (global slider style),
+                         Slider.module.css (global slider style: flat 4px track, accent fill, round white thumb with an accent ring),
                          SectorDetails (panel content, in tabs: ביקוש (base value, curve, efficiency, load factor), תתי-מגזרים (sub-sector growth) and, for sectors whose carrier mix the model chooses, שימוש סופי (the end-use technologies per carrier); tabs with nothing in them are left out), SourceDetails (panel content, in four tabs: הספק (the installed GW at 2025, 30, … 50: a fixed row per 5-year year, `setAnchorSmooth` on edit: sets that year and re-derives the stored anchors between the visible years by a monotone cubic (PCHIP, `pchip` in math.ts: no overshoot) through the six values (UI helper, not in the Python engine); dimmed when interpolated; no add / remove), פרמטר (CF, credit, cap, retire / start years), כלכלה (economics, also for OSeMOSYS) and טרילמה (scores and feasibility): every per-channel parameter), AutoFillPanel, ProjectEditor,
                          GroupCell (+ .module.css: a group row (half width, `HalfRow`) with its items indented below in two columns; SummaryRow: a row without
                          a slider); GroupLevelControl (a panel's collapse-all / expand-all dots), DetailDot;
@@ -165,8 +170,8 @@ src/
     trilemma/            TrilemmaCard (inline SVG: 3 axes, 25/50/75/100% grid, score triangle, "יישימות:" + bar),
                          PyramidCard (3D pyramid: the score triangle as base, height = feasibility, ticked height axis),
                          parts.tsx (shared: GRID, pts, strokes, CardHeader, AxisLabel, FeasibilityLine), trilemma.module.css
-    layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left; on phones the tabs
-                         drop to their own row; the active tab is tinted --page-tint and merges into the page; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
+    layout/              TopBar (+ .module.css: one row = title, tabs, controls at the far left on a white bar with a hairline; on phones the tabs
+                         drop to their own row; the active tab is plain text with a 2px accent underline; a tab click navigates inside a React transition, highlights the clicked tab at once and puts `body.busy` (wait cursor) while the new page renders; `controls/busy.ts` `withBusyCursor(fn, minMs?)` does the same for the scenario menus, the ⋯ panels, the Disclosure sections / group triangles, the detail-level dots, the units buttons, the energy-unit menu, the supply channel enable checkboxes and the free / limited switch: cursor on, `BUSY_LEAD_MS` (70 ms) so the browser shows it before the render blocks the thread, then the change under `flushSync`, and the cursor stays on at least `BUSY_MIN_MS` (250 ms); Collapse openers pass `minMs = COLLAPSE_MS`),
                          UnitsControl (+ .module.css: units grouped אנרגיה | חשמל | גז | פליטות), ActionsModal (+ `actionParts.tsx`: ActionHeader / Card / PairRow, and `ServerCard.tsx`: the server card) (⚙: save/open/compare/duplicate/reset cards), icons (inline SVG),
                          KpiCard, ExportDialog, ConfirmBody (the confirm dialog body for reset / delete), ErrorBoundary (+ errorReset.ts: the fallback for a render error: Hebrew message, reload, and
                          "reset saved data" with an inline confirm that removes `PERSISTED_KEYS` (every persisted store key and its `/backup`, except the api token; a test checks the list against the
@@ -374,7 +379,7 @@ are persisted and shared by every tab (every chart), so picking a view in one ch
 matching chart elsewhere too; there is no separate "תצוגה" control in the top bar.
 
 **Units** (`uiStore.units`, default `toe`, top-bar `UnitsControl`, plan tab; charts only, CSV/sliders/KPIs stay TWh/GW): a radio group in one
-light embossed panel (`.embossed` in `TopBar.module.css`, also on the "פירוט" control) holding four embossed group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
+light embossed panel (`.embossed` in `TopBar.module.css`, now a flat white box with a hairline, also on the "פירוט" control) holding four group boxes, each with its caption inside above its buttons, right to left: **אנרגיה** (שעט"ן, orange), **חשמל** (TWh/y, GW, GWeff, blue), **גז**
 (BCM, teal), **פליטות** (tCO₂eq, grape); captions and button text use the category colour (`--unit-*` in `UnitsControl.module.css`).
 `twh` energy, `gw` installed GW vs. peak, `gweff` effective (firm) GW = installed × capacity credit vs. peak (`isPowerUnits` in `uiStore` covers both), `toe` final energy in million שעט"ן (Mtoe), `bcm` gas burnt for power and `co2`
 lifecycle emissions in million tCO₂eq (each source's `emissionFactor`, kg per J, IPCC AR5 medians as sample values; `DEFAULT_EMISSION` in
