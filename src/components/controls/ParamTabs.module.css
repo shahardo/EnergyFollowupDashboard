@@ -1,7 +1,7 @@
 /* Panel colours, shared with CenteredSlider.module.css (.panel, .burger) */
 .list {
-  --panel-bg: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7));
-  --panel-line: light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  --panel-bg: var(--surface-sunken);
+  --panel-line: var(--hairline);
   flex-wrap: nowrap;
   gap: 2px;
 }

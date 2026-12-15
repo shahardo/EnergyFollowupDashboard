@@ -1,0 +1,40 @@
+/* "Paper & Ink" tokens: a warm paper page, white surfaces, one hairline colour, one accent. The CSS modules read these
+   instead of picking grays from Mantine's palette; the dark scheme maps the same names to dark values. */
+:root {
+  --page: #f7f5f0;
+  --surface: #ffffff;
+  --surface-sunken: #fbfaf7;
+  --hairline: #e6e2d9;
+  --ink: #1f2a33;
+  --ink-dimmed: #6b7580;
+  --accent: #0f6e6e;
+  --accent-hover: #0b5757;
+  --accent-tint: #e4f1f0;
+  --track: #e3dfd5;
+  --tab-idle: #efece4;
+  --shadow-card: 0 1px 2px rgba(31, 42, 51, 0.05), 0 4px 16px rgba(31, 42, 51, 0.04);
+  --shadow-thumb: 0 1px 3px rgba(31, 42, 51, 0.22);
+  /* The old name, kept as an alias so older rules keep working */
+  --page-tint: var(--page);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --page: #17191c;
+  --surface: #1f2226;
+  --surface-sunken: #1a1d20;
+  --hairline: #33383e;
+  --ink: #e8eaed;
+  --ink-dimmed: #9aa3ad;
+  --accent: #3fb5ae;
+  --accent-hover: #5cc6bf;
+  --accent-tint: #1f3a3b;
+  --track: #353a40;
+  --tab-idle: #25282c;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+  background: var(--page);
+}

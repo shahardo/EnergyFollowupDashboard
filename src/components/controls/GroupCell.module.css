@@ -3,7 +3,7 @@
 .children {
   margin-inline-start: 7px;
   padding-inline-start: 31px;
-  border-inline-start: 2px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-inline-start: 2px solid var(--hairline);
 }
 
 .summary {

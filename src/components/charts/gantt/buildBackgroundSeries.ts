@@ -3,7 +3,7 @@ import type { GanttCtx, Api, Params } from './ganttTypes';
 /** Alternating background per source, so several lanes of one source read as one group (series 0, silent). */
 export function buildBackgroundSeries(c: GanttCtx) {
   const { groups, min, grid, gutter, dark } = c;
-  const band = dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  const band = dark ? 'rgba(255,255,255,0.07)' : 'rgba(31,42,51,0.045)';
   return {
     type: 'custom',
     silent: true,
