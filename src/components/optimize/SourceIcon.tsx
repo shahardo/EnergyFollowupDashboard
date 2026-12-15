@@ -70,11 +70,10 @@ const GLYPHS: Record<string, ReactNode> = {
   ),
   geothermal: (
     <>
-      {/* deep geothermal: the Earth cut open (a quarter out of the circle) with a heat dome and steam, and a power bolt below */}
-      <path d="M12 2a10 10 0 1 0 10 10H12z" />
-      <path d="M12 8.5a3.5 3.5 0 0 1 3.5 3.5" />
-      <path d="M15 7.8c-.9-1 .9-1.5 0-3.1M17.6 7.8c-.9-1 .9-1.5 0-3.1M20.2 7.8c-.9-1 .9-1.5 0-3.1" />
-      <path d="M10 13.7L6.6 17.3h3L7.5 19.6" />
+      {/* deep geothermal: the Earth cut open (a quarter out of the globe) showing its core, with a power bolt beside it */}
+      <path d="M9.8 5A8.6 8.6 0 1 0 18.4 13.6H9.8V5z" />
+      <path d="M9.8 9.4a4.2 4.2 0 0 1 4.2 4.2" strokeWidth={1.4} />
+      <path d="M19.5 1.8l-3.2 4.3h3.4l-3.2 4.4" />
     </>
   ),
   storage: (
