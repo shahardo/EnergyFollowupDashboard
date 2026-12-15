@@ -13,7 +13,7 @@
 
 .tab {
   position: relative;
-  padding: 9px 20px;
+  padding: 5px 18px;
   white-space: nowrap;
   font-size: var(--mantine-font-size-md);
   font-weight: 500;
@@ -30,7 +30,7 @@
     color 120ms;
 
   @media (max-width: $mantine-breakpoint-sm) {
-    padding: 7px 9px;
+    padding: 4px 9px;
     font-size: var(--mantine-font-size-sm);
   }
 
@@ -43,7 +43,7 @@
     color: var(--accent);
     font-weight: 600;
     background: var(--page);
-    padding-block: 12px 12px;
+    padding-block: 8px 8px;
     margin-bottom: -1px;
     /* the accent bar on top, and a paper-coloured line that hides the bar's bottom hairline under the tab */
     box-shadow:
@@ -52,7 +52,7 @@
     z-index: 1;
 
     @media (max-width: $mantine-breakpoint-sm) {
-      padding-block: 10px 10px;
+      padding-block: 6px 6px;
     }
   }
 
