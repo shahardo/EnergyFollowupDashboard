@@ -101,7 +101,7 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       // A fuel import / blend technology is drawn with its fuel's source icon (the fuels table knows each commodity's source)
       const fuelSource = new Map(p.fuels.map((f) => [f.commodity, f.source]));
       const rowIcons = shown.map((x): RowIcon => {
-        if (x.group === 'supply') return { kind: 'source', key: x.source ?? null };
+        if (x.group === 'supply' || x.source) return { kind: 'source', key: x.source ?? null };
         if (x.group === 'endUse') return { kind: 'sector', key: x.sector ?? null };
         return { kind: 'source', key: fuelSource.get(x.id.split('_').slice(1).join('_')) ?? null };
       });

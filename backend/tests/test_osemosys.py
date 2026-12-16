@@ -350,3 +350,54 @@ def test_final_use_emissions_key_by_fuel():
     assert final_use_key("BLD_Hydrogen") == "_finalUse:Hydrogen"
     assert final_use_key("USE_residential_GAS") == "_finalUse:gas"
     assert final_use_key("IMP_Coal") == "_finalUse"
+
+
+# ---------- electricity import: ceiling, build rate and output ramp ----------
+IMPORT = "importElectricity"
+HIGH_CARBON = {"carbonPrice": {"points": [{"year": 2025, "price": 0.12}]}}  # makes import attractive against gas
+
+
+def _import_rows(r):
+    cap = {c["year"]: c["power"] / 1e9 for c in r["capacity"] if c["source"] == IMPORT}
+    out = {p["year"]: p["electricity"] / 1e15 for p in r["production"] if p["source"] == IMPORT}
+    return cap, out
+
+
+@pytest.mark.parametrize("mode", ["free", "capped", "follow"])
+def test_electricity_import_obeys_potential_build_rate_and_output_ramp(mode):
+    from energy_model.osemosys.build import output_ramp
+    from energy_model.osemosys.solve import run
+
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    src = next(x for x in s["sources"] if x["key"] == IMPORT)
+    cat = next(x for x in catalog()["sources"] if x["key"] == IMPORT)
+    potential = (src.get("maxPower") or cat["potentialGW"] * 1e9) / 1e9
+    rate = output_ramp(src, cat)
+    r = run(d, s, mode, system=HIGH_CARBON)
+    assert r["status"] == "optimal"
+    cap, out = _import_rows(r)
+    years = sorted(cap)
+    for a, b in zip(years, years[1:], strict=False):
+        if b > history_until():
+            assert cap[b] - cap[a] <= src["maxBuildRate"] / 1e9 + 1e-6, (mode, b)
+            assert out.get(b, 0) - out.get(a, 0) <= rate + 1e-6, (mode, b)
+    assert max(cap.values()) <= potential + 1e-6, mode
+    assert max(out.values()) > 0, mode  # at this carbon price the import is really used
+
+
+def test_electricity_import_is_listed_in_the_import_group_at_90_dollars_per_mwh():
+    from energy_model.osemosys.params import parameters
+
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    row = next(t for t in parameters(d, s, "free")["technologies"] if t["id"] == f"PWR_{IMPORT}")
+    assert row["group"] == "import" and row["source"] == IMPORT
+    src = next(x for x in s["sources"] if x["key"] == IMPORT)
+    assert src["variableCost"] * 3.6e9 == pytest.approx(90)
+
+
+def test_output_ramp_needs_the_tz_osemosys_internals():
+    from energy_model.osemosys.build import build_model
+
+    m = build_model(demand_preset("medium"), supply_preset("medium", "declared"), "free")
+    assert hasattr(m, "_m") and "TotalTechnologyAnnualActivity" in m._linear_expressions
+    assert any(name.startswith(f"RAMP_PWR_{IMPORT}_") for name in m._m.constraints)

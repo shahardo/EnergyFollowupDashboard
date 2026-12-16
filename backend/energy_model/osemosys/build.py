@@ -232,6 +232,13 @@ def history_until() -> int:
     return int(energy_system().get("historyUntil") or 0)
 
 
+#: Sources whose maximum potential is a ceiling in every run mode, not only in `capped`.
+LIMITED_IN_EVERY_MODE = frozenset({"importElectricity"})
+
+#: Sources whose yearly output may rise by at most the energy of one year's maximum build (see `limit_output_ramp`).
+RAMPED_OUTPUT = frozenset({"importElectricity"})
+
+
 def max_annual_build(src: dict) -> float:
     """The most new capacity of a source per year (GW): its own `maxBuildRate`, else `energySystem.maxAnnualBuild`."""
     value = src.get("maxBuildRate")
@@ -392,8 +399,16 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
     if not src["enabled"]:
         t["capacity_gross_max"] = _flat(0.0, years)
         return t
-    if mode == "capped" and src.get("maxPower") is not None:
-        t["capacity_gross_max"] = _flat(src["maxPower"] / W_PER_GW, years)
+    ceiling = src.get("maxPower")
+    if src["key"] in LIMITED_IN_EVERY_MODE:
+        # The potential is a physical limit of the interconnectors: it holds in every run mode (the scenario's own cap,
+        # else the catalogue's sample potential)
+        if ceiling is None and cat.get("potentialGW") is not None:
+            ceiling = cat["potentialGW"] * W_PER_GW
+    elif mode != "capped":
+        ceiling = None
+    if ceiling is not None:
+        t["capacity_gross_max"] = _flat(ceiling / W_PER_GW, years)
     if mode == "follow":
         t["capacity_gross_min"] = {str(y): source_capacity(src, y) / W_PER_GW for y in years}
         if "capacity_gross_max" in t:  # follow + תקרה: התקרה לא מתחת לעקומה
@@ -508,4 +523,42 @@ def build_model(demand: dict, supply: dict, run_mode: RunMode = "free", system: 
     """A tz-osemosys model ready to solve."""
     from tz.osemosys import Model
 
-    return Model(**build_model_dict(demand, supply, run_mode, system))
+    model = Model(**build_model_dict(demand, supply, run_mode, system))
+    limit_output_ramp(model, supply, model_years(demand))
+    return model
+
+
+def output_ramp(src: dict, cat: dict) -> float:
+    """The most a source's yearly output (PJ) may rise from one year to the next: one year's maximum build
+    (`max_annual_build`, GW) running at the availability the model gives it (a dispatchable source: at least
+    `dispatchableAvailability`)."""
+    es = energy_system()
+    availability = max(es["dispatchableAvailability"], src["capacityFactor"])
+    return max_annual_build(src) * availability * PJ_PER_GW_YEAR
+
+
+def limit_output_ramp(model, supply: dict, years: list[int]) -> None:
+    """Adds `output[y] - output[y-1] <= output_ramp` for the `RAMPED_OUTPUT` sources, for every year after the history.
+
+    A source can idle for years (import capacity is cheap firm capacity for the reserve margin) and then run at full
+    capacity in one year; its capacity grows by at most `maxBuildRate` a year, but nothing else limits how fast its
+    output may rise. tz-osemosys has no parameter for this, so the constraint is added to the linopy model through its
+    private `_m` / `_linear_expressions` (tz-osemosys is pinned in constraints.txt; a test fails when they change).
+    The exported osemosys_israel YAML (`export.py`) cannot carry it.
+    """
+    cat = {s["key"]: s for s in catalog()["sources"]}
+    first = max(years[0], history_until()) + 1
+    model._build()
+    activity = model._linear_expressions["TotalTechnologyAnnualActivity"]
+    for src in supply["sources"]:
+        key = src["key"]
+        if key not in RAMPED_OUTPUT or key not in cat or not src["enabled"] or max_annual_build(src) >= UNBOUNDED:
+            continue
+        rate = output_ramp(src, cat[key])
+        tech = activity.sel(TECHNOLOGY=cat[key]["technology"])
+        for y in years:
+            if y >= first and y - 1 in years:
+                model._m.add_constraints(
+                    tech.sel(YEAR=y) - tech.sel(YEAR=y - 1) <= rate,
+                    name=f"RAMP_{cat[key]['technology']}_{y}",
+                )
