@@ -195,6 +195,14 @@ export const he = {
     reconnect: 'התחברות מחדש',
     /** The poll of the run itself (status, queue position) gave up. */
     pollStalled: (reason: string) => `המעקב אחרי ההרצה נעצר אחרי כמה כשלונות (${reason}).`,
+    results: {
+      title: 'תוצאות ההרצה',
+      hint: 'ההספק המותקן, החשמל שיוצר והפליטות של כל מקור, לפי שנה: אותם נתונים כמו בגרפים. הטבלה מציגה כל חמש שנים (קובץ ה-CSV מכיל את כל השנים).',
+      measures: { capacity: 'הספק מותקן (GW)', production: 'חשמל שיוצר (TWh)', emissions: 'פליטות (Mt CO₂eq)' },
+      allYears: 'כל השנים',
+      fewerYears: 'כל חמש שנים',
+      total: 'סה"כ',
+    },
     params: {
       title: 'פרמטרי ההרצה',
       hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה. טבלאות לפי שנה מציגות כל חמש שנים (קובץ ה-CSV מכיל את כולן).',

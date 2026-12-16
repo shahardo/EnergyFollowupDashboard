@@ -15,7 +15,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
 import { notifyError } from '../utils/notify';
 import { latestOnly } from './optimize/latestOnly';
@@ -228,6 +228,12 @@ export function OptimizePage() {
     energyInfo,
   } = useOsemosysSeries(result);
 
+  /** The results panel's series: the same ones the charts draw (the emissions of an old run are its one total band). */
+  const resultTables = useMemo(
+    () => (result ? { years, series: { capacity, production, emissions } } : null),
+    [result, years, capacity, production, emissions],
+  );
+
   /** A CSV table of the series: a row per year, a column per source. */
   const tableCsv = (rows: { name: string; values: number[] }[]) =>
     toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i]!)])]);
@@ -352,7 +358,13 @@ export function OptimizePage() {
                 </Button>
               </Group>
             )}
-            <RunPanel run={run} statusText={statusText(run)} logOpened={logOpen} onToggleLog={() => setLogOpen((o) => !o)} />
+            <RunPanel
+              run={run}
+              statusText={statusText(run)}
+              logOpened={logOpen}
+              onToggleLog={() => setLogOpen((o) => !o)}
+              results={resultTables}
+            />
           </Box>
         )}
       </Paper>
