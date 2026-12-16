@@ -309,19 +309,44 @@ def test_every_preset_solves_in_every_mode(level, policy):
         assert r["objective"] > 0
 
 
+# Free until 2034, then $0.3/kg: import capacity built from 2030 sits idle and would switch on within a year or two
+SUDDEN_CARBON = {"carbonPrice": {"points": [{"year": 2034, "price": 0.0}, {"year": 2035, "price": 0.3}]}}
+
+
 def test_export_loads_and_solves_to_the_same_objective(tmp_path):
     from tz.osemosys import Model
 
-    from energy_model.osemosys.build import build_model
     from energy_model.osemosys.export import export
 
     path = export("medium", "declared", tmp_path, "free")
     assert path.name == "israel_energy_model.yaml" and (path.parent / "README.md").exists()
-    direct = build_model(demand_preset("medium"), supply_preset("medium", "declared"), "free")
+    # The export has no output ramp (a custom constraint, see the README), so compare with the model without it:
+    # the test then checks the export itself and does not depend on the ramp being slack on this preset.
+    direct = Model(**build_model_dict(demand_preset("medium"), supply_preset("medium", "declared"), "free"))
     loaded = Model.from_yaml(str(path))
     assert direct.solve(solver_name="highs")[0] == "ok"
     assert loaded.solve(solver_name="highs")[0] == "ok"
     assert float(loaded.objective) == pytest.approx(float(direct.objective), rel=1e-6)
+    assert "RAMP_" not in path.read_text(encoding="utf-8")
+    assert "Not exported" in (path.parent / "README.md").read_text(encoding="utf-8")
+
+
+def test_the_output_ramp_makes_a_difference_that_the_export_does_not_carry(tmp_path):
+    """When a carbon price makes idle import capacity attractive all at once, the ramp binds: the built model costs more
+    than the exported one, which has no ramp."""
+    from tz.osemosys import Model
+
+    from energy_model.osemosys.build import build_model, build_model_dict
+    from energy_model.osemosys.export import export
+
+    d, s = demand_preset("medium"), supply_preset("medium", "declared")
+    with_ramp = build_model(d, s, "free", SUDDEN_CARBON)
+    without = Model(**build_model_dict(d, s, "free", SUDDEN_CARBON))
+    exported = Model.from_yaml(str(export("medium", "declared", tmp_path, "free", SUDDEN_CARBON)))
+    for m in (with_ramp, without, exported):
+        assert m.solve(solver_name="highs")[0] == "ok"
+    assert float(exported.objective) == pytest.approx(float(without.objective), rel=1e-6)
+    assert float(with_ramp.objective) > float(without.objective) * (1 + 1e-6)
 
 
 def test_parameters_cover_the_whole_model():
