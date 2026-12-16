@@ -188,6 +188,7 @@ export const he = {
     /** One word per status, for the run list. */
     statusWord: { queued: 'בתור', running: 'רצה', done: 'הסתיימה', failed: 'נכשלה', cancelled: 'בוטלה' } as Record<string, string>,
     runPanelTitle: 'ההרצה',
+    demoBanner: 'מצב דמה: אין חיבור לשרת, וההרצות והתוצאות בטאב הזה הן נתוני דוגמה לדיבוג (לא תוצאות אמיתיות).',
     log: 'פלט הפותר',
     logEmpty: 'עוד אין פלט…',
     /** Shown when reading the log keeps failing: what happened, and the button that starts reading again. */
@@ -546,6 +547,9 @@ export const he = {
     copySuffix: ' (עותק)',
     actions: 'שמירה, פתיחה ופעולות',
     actionsSubtitle: 'קובצי התרחיש נשמרים במחשב שלכם, בפורמט JSON',
+    demoOption: 'הצגת טאב האופטימיזציה גם בלי שרת (נתוני דמה)',
+    demoOptionDesc: 'לצורכי דיבוג בלבד: הטאב מציג הרצות לדוגמה, ואין חיבור לשרת.',
+    demoOptionOnline: 'השרת זמין, ולכן הטאב מציג הרצות אמיתיות. האפשרות תיכנס לתוקף כשאין שרת.',
     current: 'פתוחים עכשיו:',
     demandShort: 'ביקוש',
     supplyShort: 'היצע',

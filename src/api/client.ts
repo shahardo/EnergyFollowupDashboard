@@ -180,6 +180,17 @@ async function call<T = unknown>(
 const post = <T = unknown>(path: string, schema: Schema<T> | undefined, body: unknown, timeoutMs?: number, signal?: AbortSignal) =>
   call<T>(path, schema, { method: 'POST', body: JSON.stringify(body) }, timeoutMs, signal);
 
+/** Whether the optimisation-run calls answer from the demo data instead of the server (see `setDemoApi`). */
+let demoApi = false;
+
+/** Switches the optimisation-run calls to the demo data (debugging the optimisation tab without a server) or back to the server. */
+export function setDemoApi(on: boolean): void {
+  demoApi = on;
+}
+
+/** The demo answers, loaded on first use (their own chunk, with the sample run's data). */
+const loadDemo = async () => (await import('./demo')).demo;
+
 /** The server's operations. */
 export const api = {
   /**
@@ -216,23 +227,38 @@ export const api = {
       name?: string;
     },
     o: CallOptions = {},
-  ) => post('/api/osemosys/runs', RunSchema, req, SUBMIT_TIMEOUT_MS, o.signal),
+  ) => (demoApi ? loadDemo().then((d) => d.submitRun(req)) : post('/api/osemosys/runs', RunSchema, req, SUBMIT_TIMEOUT_MS, o.signal)),
   /** The latest runs, newest first (the server's default is 20; up to 500). */
   listRuns: (limit?: number, o: CallOptions = {}) =>
-    call(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`, z.array(RunSchema), {}, undefined, o.signal),
+    demoApi
+      ? loadDemo().then((d) => d.listRuns(limit))
+      : call(`/api/osemosys/runs${limit ? `?limit=${limit}` : ''}`, z.array(RunSchema), {}, undefined, o.signal),
   getRun: (id: string, o: CallOptions = {}) =>
-    call(`/api/osemosys/runs/${encodeURIComponent(id)}`, RunSchema, {}, undefined, o.signal),
+    demoApi
+      ? loadDemo().then((d) => d.getRun(id))
+      : call(`/api/osemosys/runs/${encodeURIComponent(id)}`, RunSchema, {}, undefined, o.signal),
   /** The solver output from byte offset (live follow). */
   getLog: (id: string, offset = 0) =>
-    call(`/api/osemosys/runs/${encodeURIComponent(id)}/log?offset=${offset}`, RunLogSchema),
+    demoApi
+      ? loadDemo().then((d) => d.getLog(id, offset))
+      : call(`/api/osemosys/runs/${encodeURIComponent(id)}/log?offset=${offset}`, RunLogSchema),
   /** The parameters saved with the run. */
-  getParameters: (id: string) => call(`/api/osemosys/runs/${encodeURIComponent(id)}/parameters`, RunParametersSchema),
+  getParameters: (id: string) =>
+    demoApi
+      ? loadDemo().then((d) => d.getParameters(id))
+      : call(`/api/osemosys/runs/${encodeURIComponent(id)}/parameters`, RunParametersSchema),
   getResult: (id: string, o: CallOptions = {}) =>
-    call(`/api/osemosys/runs/${encodeURIComponent(id)}/result`, RunResultSchema, {}, undefined, o.signal),
-  cancelRun: (id: string) => post(`/api/osemosys/runs/${encodeURIComponent(id)}/cancel`, undefined, {}),
+    demoApi
+      ? loadDemo().then((d) => d.getResult(id))
+      : call(`/api/osemosys/runs/${encodeURIComponent(id)}/result`, RunResultSchema, {}, undefined, o.signal),
+  cancelRun: (id: string) =>
+    demoApi ? loadDemo().then((d) => d.cancelRun()) : post(`/api/osemosys/runs/${encodeURIComponent(id)}/cancel`, undefined, {}),
   /** Renames a run (an empty name removes it). */
   renameRun: (id: string, name: string) =>
-    call(`/api/osemosys/runs/${encodeURIComponent(id)}`, RunSchema, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    demoApi
+      ? loadDemo().then((d) => d.renameRun(id, name))
+      : call(`/api/osemosys/runs/${encodeURIComponent(id)}`, RunSchema, { method: 'PATCH', body: JSON.stringify({ name }) }),
   /** Deletes a finished run with its result, log and parameters. */
-  deleteRun: (id: string) => call(`/api/osemosys/runs/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
+  deleteRun: (id: string) =>
+    demoApi ? loadDemo().then((d) => d.deleteRun(id)) : call(`/api/osemosys/runs/${encodeURIComponent(id)}`, undefined, { method: 'DELETE' }),
 };

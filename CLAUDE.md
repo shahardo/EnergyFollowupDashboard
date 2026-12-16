@@ -215,7 +215,12 @@ src/
                          splits only the new chunk, `\r`-rewritten lines at their last state; RunLog has its own backoff and reconnect button); OptimizePage's show / open / history Select go through
                          one `latestOnly`, and the submit watch and request end with the page
   store/linkStores.ts    linkStores(): the explicit demand → supply preset link (idempotent, returns an unlink function)
-  store/apiStore.ts      Server status (checked once on load), the run token (persisted)
+  store/apiStore.ts      Server status (checked once on load), the run token and the `demo` option (persisted); `isDemoActive` = the option is on and the server is not online
+  api/demo.ts            Demo data for debugging the optimisation tab without a server (own chunk, loaded on demand): the same calls as the server's run routes (list, get, log from an
+                         offset, parameters, result, submit (ends at once), cancel, rename, delete) answered from a small in-memory list of runs (done, done with a carbon price, failed), built
+                         from the trimmed real-solve fixtures in `api/fixtures/` stretched to every year 2025..2050 (`expandRows`); `client.ts` `setDemoApi` switches the run calls to it
+                         (`apiStore.syncDemo`); the ⚙ modal's last checkbox "הצגת טאב האופטימיזציה גם בלי שרת (נתוני דמה)" sets `apiStore.demo`, the tab and its route show, and the page
+                         has a yellow banner saying the data is sample data
   pages/optimize/useOsemosysSeries.ts the optimisation tab's derived series (per source / carrier, groups, bands, the scenario's comparison lines); runText.ts (statusText, describeRun, runLabel)
   pages/OptimizePage.tsx The "אופטימיזציה" tab (/optimize, only when the server answers)
 backend/                 The Python server (see "Python backend" below)

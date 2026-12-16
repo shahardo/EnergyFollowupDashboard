@@ -1,6 +1,7 @@
 import { kpiYears } from '../model/kpis';
 import { toMt, toPct } from '../model/units';
 import {
+  Alert,
   Box,
   Button,
   Center,
@@ -18,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
 import { notifyError } from '../utils/notify';
+import { isDemoActive, useApiStore } from '../store/apiStore';
 import { latestOnly } from './optimize/latestOnly';
 import { cleanFuelShare, importedShare, yearCost } from './optimize/runKpis';
 import { describeRun, isRunActive as active, runLabel, statusText } from './optimize/runText';
@@ -54,7 +56,8 @@ const POLL_MS = 3000;
 const WATCH_MS = 1000;
 /**
  * The optimisation tab: sends the active demand and supply to an OSeMOSYS run on the server, follows the run, and shows the result
- * (power and generation by source, cost, emissions) against the active scenario. Shown only when the server is available.
+ * (power and generation by source, cost, emissions) against the active scenario. Shown only when the server is available, or in the
+ * debugging demo mode (`apiStore.demo`: sample runs from `api/demo.ts`, with a banner).
  */
 export function OptimizePage() {
   const demand = useDemandStore((s) => s.scenario);
@@ -65,6 +68,7 @@ export function OptimizePage() {
   const selectSupply = useSupplyStore((s) => s.select);
   const targetYear = useUiStore((s) => s.targetYear);
   const overrides = useModelStore((s) => s.overrides);
+  const demoMode = useApiStore(isDemoActive);
   const [mode, setMode] = useState<RunMode>('follow');
   const [runs, setRuns] = useState<Run[]>([]);
   const [run, setRun] = useState<Run | null>(null);
@@ -268,6 +272,11 @@ export function OptimizePage() {
 
   return (
     <Stack gap="md">
+      {demoMode && (
+        <Alert color="yellow" variant="light" py="xs">
+          {t.demoBanner}
+        </Alert>
+      )}
       <Paper withBorder p="md" radius="md">
         <Title order={2} fz="lg" mb={4}>
           {t.title}
