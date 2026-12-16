@@ -28,6 +28,7 @@ import { sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
+import { CARRIER_KEY } from '../components/optimize/resultTables';
 import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import type { ChartHandle } from '../components/charts/echartsCore';
@@ -232,11 +233,12 @@ export function OptimizePage() {
     energyInfo,
   } = useOsemosysSeries(result);
 
-  /** The results panel's series: the same ones the charts draw (the emissions of an old run are its one total band). */
-  const resultTables = useMemo(
-    () => (result ? { years, series: { capacity, production, emissions } } : null),
-    [result, years, capacity, production, emissions],
-  );
+  /** The results panel's series: the same ones the charts draw (the emissions of an old run are its one total band; final energy is a row per carrier, in the page's energy unit). */
+  const resultTables = useMemo(() => {
+    if (!result) return null;
+    const finalEnergy = endUse.map((e) => ({ key: `${CARRIER_KEY}${e.name}`, name: e.name, values: e.values }));
+    return { years, series: { capacity, production, emissions, finalEnergy }, energyUnit: energyInfo.unit };
+  }, [result, years, capacity, production, emissions, endUse, energyInfo.unit]);
 
   /** A CSV table of the series: a row per year, a column per source. */
   const tableCsv = (rows: { name: string; values: number[] }[]) =>

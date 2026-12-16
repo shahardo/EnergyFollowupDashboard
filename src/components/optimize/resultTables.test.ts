@@ -27,6 +27,12 @@ describe('resultTable', () => {
     expect(t.head.slice(1)).toEqual(['2025', '2030', '2031']);
   });
 
+  it('titles the final-energy table with its unit and gives carrier rows a generic icon', () => {
+    const t = resultTable([{ key: 'carrier:חשמל', name: 'חשמל', values: [1, 2] }], [2025, 2050], 'finalEnergy', false, 'Mtoe');
+    expect(t.head[0]).toBe('אנרגיה סופית (Mtoe)');
+    expect(t.rowIcons![0]).toEqual({ kind: 'sector', key: null });
+  });
+
   it('gives final-use rows no source icon', () => {
     const t = resultTable([{ key: '_finalUse:Hydrogen', name: 'מימן', values: [1] }], [2025], 'emissions', false);
     expect(t.rowIcons![0]).toEqual({ kind: 'source', key: null });

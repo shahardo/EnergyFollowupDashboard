@@ -9,7 +9,7 @@ import { Disclosure } from '../controls/Disclosure';
 import { ParamTableView } from './ParamTableView';
 import { resultTable, type ResultMeasure, type ResultSeries } from './resultTables';
 
-const MEASURES: ResultMeasure[] = ['capacity', 'production', 'emissions'];
+const MEASURES: ResultMeasure[] = ['capacity', 'production', 'emissions', 'finalEnergy'];
 
 /**
  * The run's results as tables, a third panel under the solver output and the parameters: installed power (GW), electricity
@@ -19,10 +19,13 @@ const MEASURES: ResultMeasure[] = ['capacity', 'production', 'emissions'];
 export function RunResultsPanel({
   years,
   series,
+  energyUnit,
   runId,
 }: {
   years: number[];
   series: Record<ResultMeasure, ResultSeries[]>;
+  /** The unit of the final-energy table (the page's total-energy unit). */
+  energyUnit: string;
   runId: string;
 }) {
   const t = he.optimize.results;
@@ -30,11 +33,17 @@ export function RunResultsPanel({
   const [measure, setMeasure] = useState<ResultMeasure>('capacity');
   const [allYears, setAllYears] = useState(false);
 
-  const table = useMemo(() => resultTable(series[measure], years, measure, allYears), [series, years, measure, allYears]);
+  // A run from before the end-use mix was saved has no final-energy rows: that table is left out
+  const measures = MEASURES.filter((m) => m !== 'finalEnergy' || series.finalEnergy.length > 0);
+  const shown = measures.includes(measure) ? measure : 'capacity';
+  const table = useMemo(
+    () => resultTable(series[shown], years, shown, allYears, energyUnit),
+    [series, years, shown, allYears, energyUnit],
+  );
 
   const csv = () => {
-    const full = resultTable(series[measure], years, measure, true);
-    downloadText(`osemosys-${runId}-${measure}.csv`, toCsv([full.head, ...full.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
+    const full = resultTable(series[shown], years, shown, true, energyUnit);
+    downloadText(`osemosys-${runId}-${shown}.csv`, toCsv([full.head, ...full.rows.map((r) => r.map((c) => c ?? ''))]), 'text/csv').catch(
       (e) => notifyError(e),
     );
   };
@@ -47,9 +56,9 @@ export function RunResultsPanel({
       <Group gap="sm" mb="xs" wrap="wrap">
         <SegmentedControl
           size="xs"
-          value={measure}
+          value={shown}
           onChange={(v) => setMeasure(v as ResultMeasure)}
-          data={MEASURES.map((m) => ({ value: m, label: t.measures[m] }))}
+          data={measures.map((m) => ({ value: m, label: m === 'finalEnergy' ? `${t.measures[m]} (${energyUnit})` : t.measures[m] }))}
         />
         <Button size="compact-xs" variant="default" onClick={() => setAllYears((a) => !a)} aria-pressed={allYears}>
           {allYears ? t.fewerYears : t.allYears}

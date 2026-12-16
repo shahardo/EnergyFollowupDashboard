@@ -26,7 +26,7 @@ export function RunPanel({
   logOpened: boolean;
   onToggleLog: () => void;
   /** The finished run's per-source series (display units) and years; null while there is no result. */
-  results: { years: number[]; series: Record<ResultMeasure, ResultSeries[]> } | null;
+  results: { years: number[]; series: Record<ResultMeasure, ResultSeries[]>; energyUnit: string } | null;
 }) {
   const t = he.optimize;
   return (
@@ -42,7 +42,7 @@ export function RunPanel({
       <Stack gap={2} mt={4}>
         <RunLog runId={run.id} status={run.status} opened={logOpened} onToggle={onToggleLog} />
         <RunParametersPanel runId={run.id} />
-        {results && <RunResultsPanel runId={run.id} years={results.years} series={results.series} />}
+        {results && <RunResultsPanel runId={run.id} years={results.years} series={results.series} energyUnit={results.energyUnit} />}
       </Stack>
     </Paper>
   );
