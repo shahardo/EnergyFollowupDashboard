@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..lcoe import fuel_price_at
+from ..units import M3_PER_BCM
 from .build import (
     CARRIER_TAG,
     UNBOUNDED,
@@ -165,6 +166,9 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
             "reserveMargin": max(m["reserve_margin"].values()),
             # The carbon price per model year, M$/Mt = $/t (a path, not one number)
             "carbonPrice": [float(penalty.get(str(y), 0.0)) for y in years],
+            # The natural-gas limits of the run, in BCM per year / BCM over the model period (None = no limit)
+            "gasAnnualMax": None if eff["gasAnnualMax"] is None else eff["gasAnnualMax"] / M3_PER_BCM,
+            "gasTotalMax": None if eff["gasTotalMax"] is None else eff["gasTotalMax"] / M3_PER_BCM,
             "technologies": len(m["technologies"]),
             "commodities": len(m["commodities"]),
         },

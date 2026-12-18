@@ -38,6 +38,19 @@ describe('system workbook', () => {
     expect(back.fuelPricesEnd?.[gas]).toBeCloseTo(o.fuelPricesEnd![gas]!, 12);
   });
 
+  it('writes the natural-gas limits in BCM, empty when there is none, and reads them back', () => {
+    const rows = systemRows({ gasAnnualMax: 7.5e9, gasTotalMax: 4e11 }, 2025, 2050);
+    expect(rows.find((r) => r[1] === 'gasAnnualMax')).toEqual([expect.any(String), 'gasAnnualMax', '', 7.5, 'BCM/y']);
+    expect(rows.find((r) => r[1] === 'gasTotalMax')).toEqual([expect.any(String), 'gasTotalMax', '', 400, 'BCM']);
+    expect(read({ gasAnnualMax: 7.5e9, gasTotalMax: 4e11 })).toEqual({ gasAnnualMax: 7.5e9, gasTotalMax: 4e11 });
+    // no limit: an empty cell, which reads back as no override and is not counted as an unknown row
+    const none = systemRows({}, 2025, 2050).find((r) => r[1] === 'gasTotalMax');
+    expect(none?.[3]).toBe('');
+    const r = parseSystemRows(systemRows({}, 2025, 2050));
+    expect(r).toMatchObject({ ok: true, ignored: 0 });
+    expect(read({ gasAnnualMax: 0 })).toEqual({ gasAnnualMax: 0 }); // a cap of 0 is a limit, not "empty"
+  });
+
   it('skips unknown keys and fuels and counts them', () => {
     const rows = [
       ['פרמטר', 'מזהה', 'פריט', 'ערך', 'יחידה'],

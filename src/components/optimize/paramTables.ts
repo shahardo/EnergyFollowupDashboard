@@ -72,6 +72,9 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           [k.discountRate, `${+(s.discountRate * 100).toFixed(2)}%`],
           [k.reserveMargin, s.reserveMargin],
           [k.carbonPrice, carbonText(s)],
+          // The natural-gas limits are listed only when the run has them
+          ...(s.gasAnnualMax != null ? [[k.gasAnnualMax, s.gasAnnualMax] as Cell[]] : []),
+          ...(s.gasTotalMax != null ? [[k.gasTotalMax, s.gasTotalMax] as Cell[]] : []),
           [k.technologies, s.technologies],
           [k.commodities, s.commodities],
         ],

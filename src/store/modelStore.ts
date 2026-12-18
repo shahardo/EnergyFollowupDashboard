@@ -14,7 +14,7 @@ const EPS = 1e-12;
 export const NO_OVERRIDES: SystemOverrides = Object.freeze({}) as SystemOverrides;
 
 /**
- * The model assumptions the user changed (optimisation tab): discount rate, reserve factor, carbon price path, fuel prices.
+ * The model assumptions the user changed (optimisation tab): discount rate, reserve factor, carbon price path, fuel prices, the natural-gas limits (yearly cap, total reserve: no sample value, no limit).
  * It holds only the differences from the sample values in `energySystem.json`, so "reset" is `clear()` and a changed
  * sample still reaches anyone who didn't override it. The overrides go in the run request; they are model settings, not
  * scenario content (never in scenario files).
@@ -29,6 +29,10 @@ interface ModelState {
   setFuelPrice: (commodity: string, price: number | undefined) => void;
   /** Sets one fuel's import price in the horizon year ($/J); equal to its base-year price, or undefined, removes it. */
   setFuelPriceEnd: (commodity: string, price: number | undefined) => void;
+  /** Sets the yearly cap on natural-gas use (m³ per year); undefined removes the limit. */
+  setGasAnnualMax: (v: number | undefined) => void;
+  /** Sets the total natural gas available from the base year on (m³); undefined removes the limit. */
+  setGasTotalMax: (v: number | undefined) => void;
   /** Replaces every override at once (an imported file); values equal to the sample are dropped. */
   setOverrides: (o: SystemOverrides) => void;
   /** Back to the sample values. */
@@ -99,6 +103,8 @@ export const useModelStore = create<ModelState>()(
           else prices[commodity] = price;
           return { overrides: next(s.overrides, withKey(s.overrides, 'fuelPricesEnd', prices)) };
         }),
+      setGasAnnualMax: (v) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'gasAnnualMax', v)) })),
+      setGasTotalMax: (v) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'gasTotalMax', v)) })),
       setOverrides: (o) => set((s) => ({ overrides: next(s.overrides, o) })),
       clear: () => set({ overrides: NO_OVERRIDES }),
     }),

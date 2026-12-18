@@ -135,6 +135,9 @@ export const RunParametersSchema = z.object({
     carbonPrice: z.array(num).optional(),
     /** The single carbon price ($/t CO₂) of a run made before the price became a path. */
     emissionPenalty: num.optional(),
+    /** The natural-gas limits of the run: BCM per year, and BCM over the model period (null / missing = no limit). */
+    gasAnnualMax: nullableNum.optional(),
+    gasTotalMax: nullableNum.optional(),
     technologies: num,
     commodities: num,
   }),

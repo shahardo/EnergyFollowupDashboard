@@ -885,6 +885,14 @@
           "type": "number",
           "minimum": 0
         }
+      },
+      "gasAnnualMax": {
+        "type": "number",
+        "minimum": 0
+      },
+      "gasTotalMax": {
+        "type": "number",
+        "minimum": 0
       }
     }
   },
