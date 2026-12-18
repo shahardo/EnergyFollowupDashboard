@@ -85,7 +85,8 @@ function Shell() {
   // The server is optional: check once whether it is available (adds the optimisation tab and saving to the server).
   const apiStatus = useApiStore((s) => s.status);
   // The route exists during the check too, so a direct link to #/optimize does not switch to another tab before the server answers.
-  const optimizeRoute = apiStatus !== 'offline';
+  const demo = useApiStore((s) => s.demo);
+  const optimizeRoute = apiStatus !== 'offline' || demo;
   useEffect(() => {
     void useApiStore.getState().check();
   }, []);

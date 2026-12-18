@@ -37,7 +37,7 @@ export function TopBar() {
     if (!pending) return;
     return holdBusyCursor();
   }, [pending]);
-  const apiOnline = useApiStore((s) => s.status === 'online');
+  const showOptimize = useApiStore((s) => s.status === 'online' || s.demo);
 
   const detail = useUiStore((s) => s.detail);
   const setDetail = useUiStore((s) => s.setDetail);
@@ -78,7 +78,7 @@ export function TopBar() {
           <Tabs.Tab value="priority">{he.tabs.priority}</Tabs.Tab>
           <Tabs.Tab value="tracking">{he.tabs.tracking}</Tabs.Tab>
           <Tabs.Tab value="trilemma">{he.tabs.trilemma}</Tabs.Tab>
-          {apiOnline && <Tabs.Tab value="optimize">{he.tabs.optimize}</Tabs.Tab>}
+          {showOptimize && <Tabs.Tab value="optimize">{he.tabs.optimize}</Tabs.Tab>}
         </Tabs.List>
       </Tabs>
       <Group gap="xs" wrap="wrap" align="flex-end" className={classes.controls}>

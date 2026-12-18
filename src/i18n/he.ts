@@ -160,6 +160,23 @@ export const he = {
       differs: 'שונה מערך הדוגמה',
       reset: 'שחזר לערך הדוגמה',
       resetAll: 'שחזר ברירות מחדל',
+      /** Export / import of this box's values (a sheet of name, key, item, value, unit). */
+      file: {
+        exportExcel: 'ייצוא ל-Excel: מערכת ומחירים וטבלת הטכנולוגיות',
+        importExcel: 'ייבוא מ-Excel: מערכת ומחירים וטבלת הטכנולוגיות',
+        sheet: 'מערכת ומחירים',
+        techSheet: 'טכנולוגיות',
+        techHead: { name: 'מקור', key: 'מזהה', enabled: 'פעיל' },
+        loadedTech: (sources: number, ignored: number, badCells: number) =>
+          `טבלת הטכנולוגיות: עודכנו ${sources} מקורות${ignored ? `, ${ignored} שורות עם מזהה לא מוכר דולגו` : ''}${badCells ? `, ${badCells} תאים לא תקינים דולגו` : ''}.`,
+        head: { name: 'פרמטר', key: 'מזהה', item: 'פריט', value: 'ערך', unit: 'יחידה' },
+        exported: 'מערכת ומחירים יוצאו לקובץ',
+        loaded: (rows: number, ignored: number) =>
+          `נטענו ${rows} ערכים${ignored ? ` (${ignored} שורות לא מוכרות דולגו)` : ''}. ערכים השווים לערכי הדוגמה אינם נחשבים שינוי.`,
+        noColumns: 'בקובץ לא נמצא גיליון של מערכת ומחירים או של טכנולוגיות.',
+        invalid: 'ערך בקובץ מחוץ לטווח המותר (למשל שיעור היוון מעל 30%), ולכן לא נטען דבר.',
+        error: 'לא ניתן לקרוא את הקובץ',
+      },
     },
     gearHeader: (lcoe: string, running: string, credit: string) =>
       `LCOE ${lcoe} · עלות שולית ${running} $/MWh · קרדיט ${credit}`,
@@ -188,6 +205,7 @@ export const he = {
     /** One word per status, for the run list. */
     statusWord: { queued: 'בתור', running: 'רצה', done: 'הסתיימה', failed: 'נכשלה', cancelled: 'בוטלה' } as Record<string, string>,
     runPanelTitle: 'ההרצה',
+    demoBanner: 'מצב דמה: אין חיבור לשרת, וההרצות והתוצאות בטאב הזה הן נתוני דוגמה לדיבוג (לא תוצאות אמיתיות).',
     log: 'פלט הפותר',
     logEmpty: 'עוד אין פלט…',
     /** Shown when reading the log keeps failing: what happened, and the button that starts reading again. */
@@ -195,6 +213,14 @@ export const he = {
     reconnect: 'התחברות מחדש',
     /** The poll of the run itself (status, queue position) gave up. */
     pollStalled: (reason: string) => `המעקב אחרי ההרצה נעצר אחרי כמה כשלונות (${reason}).`,
+    results: {
+      title: 'תוצאות ההרצה',
+      hint: 'ההספק המותקן, החשמל שיוצר והפליטות של כל מקור, והאנרגיה הסופית לפי נשא, לפי שנה: אותם נתונים כמו בגרפים. הטבלה מציגה כל שנה חמישית (קובץ ה-CSV מכיל את כל השנים).',
+      measures: { capacity: 'הספק מותקן (GW)', production: 'חשמל שיוצר (TWh)', emissions: 'פליטות (Mt CO₂eq)', finalEnergy: 'אנרגיה סופית' },
+      allYears: 'כל השנים',
+      fewerYears: 'כל שנה חמישית',
+      total: 'סה"כ',
+    },
     params: {
       title: 'פרמטרי ההרצה',
       hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה. טבלאות לפי שנה מציגות כל חמש שנים (קובץ ה-CSV מכיל את כולן).',
@@ -538,6 +564,9 @@ export const he = {
     copySuffix: ' (עותק)',
     actions: 'שמירה, פתיחה ופעולות',
     actionsSubtitle: 'קובצי התרחיש נשמרים במחשב שלכם, בפורמט JSON',
+    demoOption: 'הצגת טאב האופטימיזציה גם בלי שרת (נתוני דמה)',
+    demoOptionDesc: 'לצורכי דיבוג בלבד: הטאב מציג הרצות לדוגמה, ואין חיבור לשרת.',
+    demoOptionOnline: 'השרת זמין, ולכן הטאב מציג הרצות אמיתיות. האפשרות תיכנס לתוקף כשאין שרת.',
     current: 'פתוחים עכשיו:',
     demandShort: 'ביקוש',
     supplyShort: 'היצע',

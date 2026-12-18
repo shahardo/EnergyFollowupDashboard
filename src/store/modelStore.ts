@@ -29,6 +29,8 @@ interface ModelState {
   setFuelPrice: (commodity: string, price: number | undefined) => void;
   /** Sets one fuel's import price in the horizon year ($/J); equal to its base-year price, or undefined, removes it. */
   setFuelPriceEnd: (commodity: string, price: number | undefined) => void;
+  /** Replaces every override at once (an imported file); values equal to the sample are dropped. */
+  setOverrides: (o: SystemOverrides) => void;
   /** Back to the sample values. */
   clear: () => void;
 }
@@ -97,6 +99,7 @@ export const useModelStore = create<ModelState>()(
           else prices[commodity] = price;
           return { overrides: next(s.overrides, withKey(s.overrides, 'fuelPricesEnd', prices)) };
         }),
+      setOverrides: (o) => set((s) => ({ overrides: next(s.overrides, o) })),
       clear: () => set({ overrides: NO_OVERRIDES }),
     }),
     {

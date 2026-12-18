@@ -1,6 +1,7 @@
 import { kpiYears } from '../model/kpis';
 import { toMt, toPct } from '../model/units';
 import {
+  Alert,
   Box,
   Button,
   Center,
@@ -15,9 +16,10 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type RunResult } from '../api/client';
 import { notifyError } from '../utils/notify';
+import { isDemoActive, useApiStore } from '../store/apiStore';
 import { latestOnly } from './optimize/latestOnly';
 import { cleanFuelShare, importedShare, yearCost } from './optimize/runKpis';
 import { describeRun, isRunActive as active, runLabel, statusText } from './optimize/runText';
@@ -26,6 +28,7 @@ import { sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
+import { CARRIER_KEY } from '../components/optimize/resultTables';
 import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import type { ChartHandle } from '../components/charts/echartsCore';
@@ -54,7 +57,8 @@ const POLL_MS = 3000;
 const WATCH_MS = 1000;
 /**
  * The optimisation tab: sends the active demand and supply to an OSeMOSYS run on the server, follows the run, and shows the result
- * (power and generation by source, cost, emissions) against the active scenario. Shown only when the server is available.
+ * (power and generation by source, cost, emissions) against the active scenario. Shown only when the server is available, or in the
+ * debugging demo mode (`apiStore.demo`: sample runs from `api/demo.ts`, with a banner).
  */
 export function OptimizePage() {
   const demand = useDemandStore((s) => s.scenario);
@@ -65,6 +69,7 @@ export function OptimizePage() {
   const selectSupply = useSupplyStore((s) => s.select);
   const targetYear = useUiStore((s) => s.targetYear);
   const overrides = useModelStore((s) => s.overrides);
+  const demoMode = useApiStore(isDemoActive);
   const [mode, setMode] = useState<RunMode>('follow');
   const [runs, setRuns] = useState<Run[]>([]);
   const [run, setRun] = useState<Run | null>(null);
@@ -228,6 +233,13 @@ export function OptimizePage() {
     energyInfo,
   } = useOsemosysSeries(result);
 
+  /** The results panel's series: the same ones the charts draw (the emissions of an old run are its one total band; final energy is a row per carrier, in the page's energy unit). */
+  const resultTables = useMemo(() => {
+    if (!result) return null;
+    const finalEnergy = endUse.map((e) => ({ key: `${CARRIER_KEY}${e.name}`, name: e.name, values: e.values }));
+    return { years, series: { capacity, production, emissions, finalEnergy }, energyUnit: energyInfo.unit };
+  }, [result, years, capacity, production, emissions, endUse, energyInfo.unit]);
+
   /** A CSV table of the series: a row per year, a column per source. */
   const tableCsv = (rows: { name: string; values: number[] }[]) =>
     toCsv([[he.supply.year, ...rows.map((s) => s.name)], ...years.map((y, i) => [y, ...rows.map((s) => s.values[i]!)])]);
@@ -262,6 +274,11 @@ export function OptimizePage() {
 
   return (
     <Stack gap="md">
+      {demoMode && (
+        <Alert color="yellow" variant="light" py="xs">
+          {t.demoBanner}
+        </Alert>
+      )}
       <Paper withBorder p="md" radius="md">
         <Title order={2} fz="lg" mb={4}>
           {t.title}
@@ -352,7 +369,13 @@ export function OptimizePage() {
                 </Button>
               </Group>
             )}
-            <RunPanel run={run} statusText={statusText(run)} logOpened={logOpen} onToggleLog={() => setLogOpen((o) => !o)} />
+            <RunPanel
+              run={run}
+              statusText={statusText(run)}
+              logOpened={logOpen}
+              onToggleLog={() => setLogOpen((o) => !o)}
+              results={resultTables}
+            />
           </Box>
         )}
       </Paper>

@@ -4,7 +4,7 @@ import { COLLAPSE_MS, withBusyCursor } from './busy';
 import classes from './Disclosure.module.css';
 
 /** Runs a toggle under the wait cursor, held through the Collapse animation. */
-const busy = (fn: () => void) => () => withBusyCursor(fn, COLLAPSE_MS);
+const busy = (fn: () => void, ms: number) => () => withBusyCursor(fn, ms);
 
 interface Props {
   label: ReactNode;
@@ -12,6 +12,8 @@ interface Props {
   onToggle: () => void;
   /** Extra content in the handle row (for example a counter), after the title. */
   extra?: ReactNode;
+  /** The animation's length (ms; default `COLLAPSE_MS`); the wait cursor is held that long. */
+  durationMs?: number;
   children: ReactNode;
 }
 
@@ -43,7 +45,7 @@ export function DisclosureHandle({
   return (
     <UnstyledButton
       className={`${classes.handle} ${classes.bare}`}
-      onClick={busy(onToggle)}
+      onClick={busy(onToggle, COLLAPSE_MS)}
       aria-expanded={opened}
       aria-label={label}
       title={label}
@@ -54,9 +56,19 @@ export function DisclosureHandle({
 }
 
 /** A handle with a triangle and a label that toggles something elsewhere (e.g. a group in a chart). */
-export function DisclosureToggle({ label, opened, onToggle }: { label: ReactNode; opened: boolean; onToggle: () => void }) {
+export function DisclosureToggle({
+  label,
+  opened,
+  onToggle,
+  durationMs = COLLAPSE_MS,
+}: {
+  label: ReactNode;
+  opened: boolean;
+  onToggle: () => void;
+  durationMs?: number;
+}) {
   return (
-    <UnstyledButton className={classes.handle} onClick={busy(onToggle)} aria-expanded={opened}>
+    <UnstyledButton className={classes.handle} onClick={busy(onToggle, durationMs)} aria-expanded={opened}>
       <Triangle />
       {label}
     </UnstyledButton>
@@ -64,16 +76,16 @@ export function DisclosureToggle({ label, opened, onToggle }: { label: ReactNode
 }
 
 /** A collapsible section: a handle with a rotating triangle and a title, and the content in a Collapse. */
-export function Disclosure({ label, opened, onToggle, extra, children }: Props) {
+export function Disclosure({ label, opened, onToggle, extra, durationMs = COLLAPSE_MS, children }: Props) {
   const id = useId();
   return (
     <div>
-      <UnstyledButton className={classes.handle} onClick={busy(onToggle)} aria-expanded={opened} aria-controls={id}>
+      <UnstyledButton className={classes.handle} onClick={busy(onToggle, durationMs)} aria-expanded={opened} aria-controls={id}>
         <Triangle />
         <span>{label}</span>
         {extra}
       </UnstyledButton>
-      <Collapse expanded={opened} id={id} transitionDuration={COLLAPSE_MS}>
+      <Collapse expanded={opened} id={id} transitionDuration={durationMs}>
         {children}
       </Collapse>
     </div>
