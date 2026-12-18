@@ -27,7 +27,7 @@ from ..demand import project_sub_sectors, sub_fuel_share
 from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
 from ..supply import compute_demand_series, source_capacity
-from ..units import SECONDS_PER_YEAR
+from ..units import J_PER_M3_GAS, SECONDS_PER_YEAR
 
 RunMode = Literal["free", "capped", "follow"]
 
@@ -52,6 +52,9 @@ UNBOUNDED = 1e6
 #: The carriers of the end-use technologies, and the commodity each consumes.
 CARRIERS = {"electricity": "Electricity", "fuels": "Fuels", "gas": "NaturalGas"}
 CARRIER_TAG = {"electricity": "ELEC", "fuels": "FUEL", "gas": "GAS"}
+#: The imported commodity that the gas limits of a run (`gasAnnualMax`, `gasTotalMax`) apply to: the domestic /
+#: pipeline natural gas, burnt for power and used directly (LNG is a separate, unlimited import).
+GAS_COMMODITY = "NaturalGas"
 
 
 @lru_cache
@@ -67,7 +70,9 @@ def effective_system(
 
     {discountRate, reserveMargin, carbonPrice: {points} ($/kg; the sample `emissionPenalty` as a flat path from
     `base_year`), fuelPrices: {commodity: $/J} in the base year, fuelPaths: {commodity: {points}} ($/J) for the fuels
-    whose horizon-year price (`fuelPricesEnd`) differs: linear from the base-year price to `horizon_year`}. One
+    whose horizon-year price (`fuelPricesEnd`) differs: linear from the base-year price to `horizon_year`,
+    gasAnnualMax: m³ of natural gas per year or None, gasTotalMax: m³ over the whole model period (base year on) or
+    None; None = no limit}. One
     function for the model, its saved parameters and the export, so a run, its parameters and the exported YAML agree.
     Fuel prices of commodities that aren't imported are ignored.
     """
@@ -86,6 +91,8 @@ def effective_system(
         "carbonPrice": carbon,
         "fuelPrices": prices,
         "fuelPaths": paths,
+        "gasAnnualMax": o.get("gasAnnualMax"),
+        "gasTotalMax": o.get("gasTotalMax"),
     }
 
 
@@ -325,9 +332,12 @@ def _end_use(final: dict[str, dict], years: list[int]) -> tuple[list[dict], dict
     return techs, demands
 
 
-def _import_limit(f: dict, years: list[int]) -> dict[str, float] | None:
-    """activity_annual_max (PJ) of a fuel import: 0 before its earliestYear, then its activityAnnualMax (J/y) if any."""
+def _import_limit(f: dict, years: list[int], run_cap: float | None = None) -> dict[str, float] | None:
+    """activity_annual_max (PJ) of a fuel import: 0 before its earliestYear, then the lower of its activityAnnualMax
+    (J/y) and the run's cap `run_cap` (J/y), if any."""
     cap = f.get("activityAnnualMax")
+    if run_cap is not None:
+        cap = run_cap if cap is None else min(cap, run_cap)
     limit = _from_year(f.get("earliestYear"), years)
     if cap is None:
         return limit
@@ -350,9 +360,17 @@ def _fuels(years: list[int], system: dict) -> list[dict]:
             "capacity_activity_unit_ratio": PJ_PER_GW_YEAR,
             "operating_modes": [_mode({}, {c: 1.0}, cost=cost)],
         }
-        limit = _import_limit(f, years)
+        # The run's gas limits (m³) apply to the natural-gas import only; with the file's own limits the lower one holds
+        run_annual = run_total = None
+        if c == GAS_COMMODITY:
+            run_annual = None if system["gasAnnualMax"] is None else system["gasAnnualMax"] * J_PER_M3_GAS
+            run_total = None if system["gasTotalMax"] is None else system["gasTotalMax"] * J_PER_M3_GAS
+        limit = _import_limit(f, years, run_annual)
         if limit:
             t["activity_annual_max"] = limit
+        totals = [x for x in (f.get("activityTotalMax"), run_total) if x is not None]  # J over the model period
+        if totals:
+            t["activity_total_max"] = {es["region"]: min(totals) / J_PER_PJ}
         techs.append(t)
     for commodity, b in _without_comments(es["fuelBlends"]).items():
         techs.append(

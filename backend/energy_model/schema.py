@@ -269,6 +269,8 @@ class SystemOverrides(Model):
     carbonPrice: CarbonPrice | None = None
     fuelPrices: dict[str, FiniteNonNeg] | None = None
     fuelPricesEnd: dict[str, FiniteNonNeg] | None = None
+    gasAnnualMax: FiniteNonNeg | None = None
+    gasTotalMax: FiniteNonNeg | None = None
 
 
 # ---------- tracking ----------

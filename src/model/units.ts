@@ -62,6 +62,8 @@ export const toMtoe = (j: number): number => j / J_PER_TOE / 1e6;
 export const toPJ = (j: number): number => j / J_PER_PJ;
 /** m³ → BCM. */
 export const toBCM = (m3: number): number => m3 / M3_PER_BCM;
+/** BCM → m³. */
+export const fromBCM = (bcm: number): number => bcm * M3_PER_BCM;
 /** kg → million tonnes (Mt). */
 export const toMt = (kg: number): number => kg / KG_PER_MT;
 /** Area: m² → km². */

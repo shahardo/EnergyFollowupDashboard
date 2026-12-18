@@ -326,6 +326,16 @@ export const SystemOverridesSchema = z.object({
    * without an entry keeps its base-year price throughout.
    */
   fuelPricesEnd: z.record(z.string(), z.number().nonnegative().finite()).optional(),
+  /**
+   * The most natural gas the model may use in one year (m³ per year, SI; the UI shows BCM/y), for power and for direct
+   * use. Missing = no limit. Applies to the natural-gas import (LNG is a separate import).
+   */
+  gasAnnualMax: z.number().nonnegative().finite().optional(),
+  /**
+   * The total natural gas available over the whole model period, from the base year on (m³, SI; the UI shows BCM):
+   * a finite reserve the model rations across the years. Missing = no limit.
+   */
+  gasTotalMax: z.number().nonnegative().finite().optional(),
 });
 
 // ---------- tracking ----------

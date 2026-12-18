@@ -51,6 +51,20 @@ describe('model store', () => {
     expect(normalizeOverrides({ fuelPricesEnd: { Unobtainium: 1 } })).toEqual({});
   });
 
+  it('the natural-gas limits are overrides until removed, go with the run, and survive a reload of the saved state', () => {
+    st().setGasAnnualMax(8e9);
+    st().setGasTotalMax(3e11);
+    expect(st().overrides).toEqual({ gasAnnualMax: 8e9, gasTotalMax: 3e11 });
+    expect(overridesForRun(st().overrides)).toEqual({ gasAnnualMax: 8e9, gasTotalMax: 3e11 });
+    const saved = JSON.parse(JSON.stringify({ overrides: st().overrides }));
+    st().clear();
+    const merged = useModelStore.persist.getOptions().merge!(saved, st()) as ReturnType<typeof st>;
+    expect(merged.overrides).toEqual({ gasAnnualMax: 8e9, gasTotalMax: 3e11 });
+    st().setGasAnnualMax(undefined);
+    st().setGasTotalMax(undefined);
+    expect(st().overrides).toBe(NO_OVERRIDES);
+  });
+
   it('clear() resets every override', () => {
     st().setReserveMargin(1.2);
     st().setCarbonPrice(flatCarbon(0.05, 2025));

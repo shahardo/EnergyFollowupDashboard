@@ -10,7 +10,7 @@ import { isAbort, isEmbedded, pickFileWithInput } from '../../io/scenarioFiles';
 import { parseSystemRows, systemRows } from '../../io/systemWorkbook';
 import { parseTechnologyRows, technologyRows } from '../../io/technologyWorkbook';
 import { readSheets, writeSheets, XLSX_MIME } from '../../io/xlsx';
-import { fromPct, toPct } from '../../model/units';
+import { fromBCM, fromPct, toBCM, toPct } from '../../model/units';
 import { useDemandStore } from '../../store/demandStore';
 import { useModelStore } from '../../store/modelStore';
 import { useSupplyStore } from '../../store/supplyStore';
@@ -204,6 +204,51 @@ function FuelPrices() {
   );
 }
 
+/** The natural-gas limits: a yearly cap (BCM/y) and the total available from the base year (BCM); empty = no limit. */
+function GasLimits() {
+  const t = he.assumptions.system.gas;
+  const baseYear = useDemandStore((s) => s.scenario.baseYear);
+  const overrides = useModelStore((s) => s.overrides);
+  const setGasAnnualMax = useModelStore((s) => s.setGasAnnualMax);
+  const setGasTotalMax = useModelStore((s) => s.setGasTotalMax);
+  const annual = overrides.gasAnnualMax;
+  const total = overrides.gasTotalMax;
+  return (
+    <Panel title={t.title} tip={t.hint}>
+      <Group gap="md" align="flex-end" wrap="nowrap">
+        <Overridable differs={annual !== undefined} onReset={() => setGasAnnualMax(undefined)}>
+          <DraftNumber
+            label={`${t.annual} (${t.annualUnit})`}
+            value={annual === undefined ? undefined : Number(toBCM(annual).toPrecision(6))}
+            onValue={(v) => setGasAnnualMax(v === undefined ? undefined : fromBCM(v))}
+            min={0}
+            max={1000}
+            step={1}
+            decimals={2}
+            w={110}
+            allowEmpty
+            placeholder={t.none}
+          />
+        </Overridable>
+        <Overridable differs={total !== undefined} onReset={() => setGasTotalMax(undefined)}>
+          <DraftNumber
+            label={`${t.total(baseYear)} (${t.totalUnit})`}
+            value={total === undefined ? undefined : Number(toBCM(total).toPrecision(6))}
+            onValue={(v) => setGasTotalMax(v === undefined ? undefined : fromBCM(v))}
+            min={0}
+            max={100000}
+            step={50}
+            decimals={1}
+            w={130}
+            allowEmpty
+            placeholder={t.none}
+          />
+        </Overridable>
+      </Group>
+    </Panel>
+  );
+}
+
 /**
  * "System and prices" (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 6.1): the carbon price path, the discount rate, the planning
  * reserve factor and the fuel import prices of an optimisation run. They are the sample values of `energySystem.json`
@@ -243,39 +288,42 @@ export function SystemBox() {
             <Panel title={t.carbon} tip={t.carbonHint}>
               <CarbonPriceEditor />
             </Panel>
-            <Panel title={t.systemParams}>
-              <Group gap="md" align="flex-end" wrap="nowrap">
-                <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
-                  <DraftNumber
-                    label={t.discountRate}
-                    value={Number(toPct(rate).toPrecision(6))}
-                    onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
-                    min={0}
-                    max={30}
-                    step={0.5}
-                    decimals={2}
-                    w={80}
-                    suffix=" %"
-                  />
-                </Overridable>
-                <Tooltip label={t.reserveHint} multiline w={260} withArrow>
-                  <Box>
-                    <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
-                      <DraftNumber
-                        label={t.reserveMargin}
-                        value={Number(reserve.toPrecision(6))}
-                        onValue={(v) => setReserveMargin(v)}
-                        min={1}
-                        max={3}
-                        step={0.05}
-                        decimals={2}
-                        w={80}
-                      />
-                    </Overridable>
-                  </Box>
-                </Tooltip>
-              </Group>
-            </Panel>
+            <Group gap="sm" align="stretch" wrap="wrap">
+              <Panel title={t.systemParams}>
+                <Group gap="md" align="flex-end" wrap="nowrap">
+                  <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
+                    <DraftNumber
+                      label={t.discountRate}
+                      value={Number(toPct(rate).toPrecision(6))}
+                      onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
+                      min={0}
+                      max={30}
+                      step={0.5}
+                      decimals={2}
+                      w={80}
+                      suffix=" %"
+                    />
+                  </Overridable>
+                  <Tooltip label={t.reserveHint} multiline w={260} withArrow>
+                    <Box>
+                      <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
+                        <DraftNumber
+                          label={t.reserveMargin}
+                          value={Number(reserve.toPrecision(6))}
+                          onValue={(v) => setReserveMargin(v)}
+                          min={1}
+                          max={3}
+                          step={0.05}
+                          decimals={2}
+                          w={80}
+                        />
+                      </Overridable>
+                    </Box>
+                  </Tooltip>
+                </Group>
+              </Panel>
+              <GasLimits />
+            </Group>
           </Stack>
           <FuelPrices />
         </Group>
