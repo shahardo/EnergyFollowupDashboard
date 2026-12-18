@@ -160,6 +160,23 @@ export const he = {
       differs: 'שונה מערך הדוגמה',
       reset: 'שחזר לערך הדוגמה',
       resetAll: 'שחזר ברירות מחדל',
+      /** Export / import of this box's values (a sheet of name, key, item, value, unit). */
+      file: {
+        exportExcel: 'ייצוא ל-Excel: מערכת ומחירים וטבלת הטכנולוגיות',
+        importExcel: 'ייבוא מ-Excel: מערכת ומחירים וטבלת הטכנולוגיות',
+        sheet: 'מערכת ומחירים',
+        techSheet: 'טכנולוגיות',
+        techHead: { name: 'מקור', key: 'מזהה', enabled: 'פעיל' },
+        loadedTech: (sources: number, ignored: number, badCells: number) =>
+          `טבלת הטכנולוגיות: עודכנו ${sources} מקורות${ignored ? `, ${ignored} שורות עם מזהה לא מוכר דולגו` : ''}${badCells ? `, ${badCells} תאים לא תקינים דולגו` : ''}.`,
+        head: { name: 'פרמטר', key: 'מזהה', item: 'פריט', value: 'ערך', unit: 'יחידה' },
+        exported: 'מערכת ומחירים יוצאו לקובץ',
+        loaded: (rows: number, ignored: number) =>
+          `נטענו ${rows} ערכים${ignored ? ` (${ignored} שורות לא מוכרות דולגו)` : ''}. ערכים השווים לערכי הדוגמה אינם נחשבים שינוי.`,
+        noColumns: 'בקובץ לא נמצא גיליון של מערכת ומחירים או של טכנולוגיות.',
+        invalid: 'ערך בקובץ מחוץ לטווח המותר (למשל שיעור היוון מעל 30%), ולכן לא נטען דבר.',
+        error: 'לא ניתן לקרוא את הקובץ',
+      },
     },
     gearHeader: (lcoe: string, running: string, credit: string) =>
       `LCOE ${lcoe} · עלות שולית ${running} $/MWh · קרדיט ${credit}`,
