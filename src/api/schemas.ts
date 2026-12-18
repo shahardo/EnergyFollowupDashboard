@@ -73,6 +73,14 @@ export const RunResultSchema = z.object({
   emissionsBySource: z.array(z.object({ year: num, source: z.string(), co2: num })).optional(),
   /** Discounted cost ($) per year. */
   cost: z.array(z.object({ year: num, discountedCost: num })),
+  /**
+   * The discounted cost ($) per year by component: capital, fixed and variable operating cost, fuel imports, the salvage credit (negative,
+   * booked in the plant's build year) and the discounted carbon charge. The first five add up to that year's `discountedCost`.
+   * Missing in older runs.
+   */
+  costBreakdown: z
+    .array(z.object({ year: num, capital: num, fixed: num, variable: num, fuel: num, salvage: num, carbon: num }))
+    .optional(),
   /** The total discounted system cost ($), without the carbon charge. */
   objective: num,
   /** The discounted carbon charge ($; 0 without a carbon price). Missing in older runs. */

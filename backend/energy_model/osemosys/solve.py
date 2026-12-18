@@ -64,6 +64,47 @@ def _carbon_charge(co2_mt: dict[int, float], system: dict | None, years: list[in
     return {y: co2_mt.get(y, 0.0) * penalty.get(str(y), 0.0) / (1 + rate) ** (y - years[0] + 0.5) for y in years}
 
 
+#: The technologies that import a fuel: their variable cost is the fuel bill, reported apart from other variable costs.
+FUEL_IMPORT_PREFIX = "IMP_"
+
+
+def _cost_breakdown(solution, years: list[int], charge: dict[int, float]) -> list[dict[str, Any]]:
+    """The discounted cost of each year ($) split by component, from the solver's own cost expressions.
+
+    capital = capital investment in the build year (CAPEX x new capacity, discounted to the base year); fixed = fixed
+    O&M on the whole fleet; variable = variable O&M of every technology except the fuel imports; fuel = the fuel
+    imports' variable cost; salvage = the credit for plants whose life runs past the horizon (negative; booked in the
+    plant's build year). They add up to the year's `discountedCost`. `carbon` is the discounted carbon charge, which
+    that cost leaves out.
+    """
+
+    def total(name: str, keep) -> dict[int, float]:
+        da = solution[name]
+        techs = [str(t) for t in da.coords["TECHNOLOGY"].values if keep(str(t))]
+        return _series(da.sel(TECHNOLOGY=techs)) if techs else dict.fromkeys(years, 0.0)
+
+    anything = lambda _t: True  # noqa: E731
+    is_fuel = lambda t: t.startswith(FUEL_IMPORT_PREFIX)  # noqa: E731
+    not_fuel = lambda t: not is_fuel(t)  # noqa: E731
+    capital = total("DiscountedCapitalInvestment", anything)
+    fixed = total("DiscountedFixedOperatingCost", anything)
+    variable = total("DiscountedVariableOperatingCost", not_fuel)
+    fuel = total("DiscountedVariableOperatingCost", is_fuel)
+    salvage = total("DiscountedSalvageValue", anything)
+    return [
+        {
+            "year": y,
+            "capital": capital.get(y, 0.0) * USD_PER_MUSD,
+            "fixed": fixed.get(y, 0.0) * USD_PER_MUSD,
+            "variable": variable.get(y, 0.0) * USD_PER_MUSD,
+            "fuel": fuel.get(y, 0.0) * USD_PER_MUSD,
+            "salvage": -salvage.get(y, 0.0) * USD_PER_MUSD,
+            "carbon": charge.get(y, 0.0) * USD_PER_MUSD,
+        }
+        for y in years
+    ]
+
+
 def summarize(solution, demand: dict, system: dict | None = None) -> dict[str, Any]:
     """The results of a solution, in SI (`system` = the run's overrides, needed for the carbon charge)."""
     cap = solution["GrossCapacity"]
@@ -142,6 +183,7 @@ def summarize(solution, demand: dict, system: dict | None = None) -> dict[str, A
         "emissions": [{"year": y, "co2": co2.get(y, 0.0) * KG_PER_MT} for y in years],
         "emissionsBySource": emissions_by_source,
         "cost": [{"year": y, "discountedCost": cost.get(y, 0.0) * USD_PER_MUSD} for y in years],
+        "costBreakdown": _cost_breakdown(solution, years, charge),
         "objective": float(sum(cost.values())) * USD_PER_MUSD,
         "carbonCharge": float(sum(charge.values())) * USD_PER_MUSD,
     }

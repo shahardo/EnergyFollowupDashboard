@@ -1009,5 +1009,34 @@
   }
  ],
  "objective": 771360082341.4637,
- "carbonCharge": 0.0
+ "carbonCharge": 0.0,
+ "costBreakdown": [
+  {
+   "year": 2025,
+   "capital": 0.0,
+   "fixed": 14793488002.8797,
+   "variable": 200000000.0,
+   "fuel": 11800000000.0,
+   "salvage": 0.0,
+   "carbon": 0.0
+  },
+  {
+   "year": 2026,
+   "capital": 39962134045.79036,
+   "fixed": 15000000000.0,
+   "variable": 200000000.0,
+   "fuel": 11000000000.0,
+   "salvage": -4600000000.0,
+   "carbon": 0.0
+  },
+  {
+   "year": 2050,
+   "capital": 9835398815.37988,
+   "fixed": 3900000000.0,
+   "variable": 80000000.0,
+   "fuel": 2300000000.0,
+   "salvage": -8700000000.0,
+   "carbon": 0.0
+  }
+ ]
 }

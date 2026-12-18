@@ -75,6 +75,7 @@ export function demoResult(emissionsScale = 1): RunResult {
     emissions: co2(f.emissions),
     emissionsBySource: f.emissionsBySource ? co2(f.emissionsBySource) : undefined,
     cost: expandRows(f.cost, DEMO_YEARS),
+    costBreakdown: f.costBreakdown ? expandRows(f.costBreakdown, DEMO_YEARS) : undefined,
   });
 }
 

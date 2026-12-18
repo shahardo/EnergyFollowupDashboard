@@ -93,3 +93,20 @@ describe('the client validates what it receives', () => {
     await expect(api.autoAdjust(baselineDemand, baselineSupply)).rejects.toBeInstanceOf(ApiError);
   });
 });
+
+describe('RunResultSchema cost breakdown', () => {
+  it("parses the fixture breakdown, which adds up to each year's cost", () => {
+    const r = RunResultSchema.parse(result);
+    expect(r.costBreakdown).toHaveLength(r.cost.length);
+    for (const [i, c] of r.cost.entries()) {
+      const b = r.costBreakdown![i]!;
+      expect(b.capital + b.fixed + b.variable + b.fuel + b.salvage).toBeCloseTo(c.discountedCost, -2);
+    }
+  });
+
+  it('accepts a result without one (an older run)', () => {
+    const older: Record<string, unknown> = copy(result);
+    delete older.costBreakdown;
+    expect(RunResultSchema.parse(older).costBreakdown).toBeUndefined();
+  });
+});

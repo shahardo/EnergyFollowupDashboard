@@ -28,7 +28,7 @@ import { sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
-import { CARRIER_KEY } from '../components/optimize/resultTables';
+import { CARRIER_KEY, costSeries } from '../components/optimize/resultTables';
 import { RunsManager } from '../components/optimize/RunsManager';
 import { EnergyUnitSelect } from '../components/charts/EnergyUnitSelect';
 import type { ChartHandle } from '../components/charts/echartsCore';
@@ -237,7 +237,7 @@ export function OptimizePage() {
   const resultTables = useMemo(() => {
     if (!result) return null;
     const finalEnergy = endUse.map((e) => ({ key: `${CARRIER_KEY}${e.name}`, name: e.name, values: e.values }));
-    return { years, series: { capacity, production, emissions, finalEnergy }, energyUnit: energyInfo.unit };
+    return { years, series: { capacity, production, emissions, finalEnergy, cost: costSeries(result.costBreakdown) }, energyUnit: energyInfo.unit };
   }, [result, years, capacity, production, emissions, endUse, energyInfo.unit]);
 
   /** A CSV table of the series: a row per year, a column per source. */

@@ -5,10 +5,16 @@ import { DISPLAY_YEAR_STEP, yearIndices } from './paramTables';
 import type { RowIcon } from './RowLabel';
 
 /** The measures of the run-results panel. */
-export type ResultMeasure = 'capacity' | 'production' | 'emissions' | 'finalEnergy';
+export type ResultMeasure = 'capacity' | 'production' | 'emissions' | 'finalEnergy' | 'cost';
 
 /** The key prefix of a final-energy row (an energy carrier, not a supply source). */
 export const CARRIER_KEY = 'carrier:';
+
+/** The key prefix of a cost row (a cost component, not a supply source). */
+export const COST_KEY = 'cost:';
+
+/** The cost components in table order (the fields of `RunResult.costBreakdown`). */
+export const COST_COMPONENTS = ['capital', 'fixed', 'variable', 'fuel', 'salvage', 'carbon'] as const;
 
 /** One row of a result table: a source (or fuel group) with its value in each of the model's dashboard years. */
 export interface ResultSeries {
@@ -39,7 +45,7 @@ export function resultTable(
   const rowIcons = [
     ...series.map(
       (s): RowIcon =>
-        s.key.startsWith(CARRIER_KEY)
+        s.key.startsWith(CARRIER_KEY) || s.key.startsWith(COST_KEY)
           ? { kind: 'sector', key: null }
           : { kind: 'source', key: s.key.startsWith(FINAL_USE_KEY) || s.key === 'total' ? null : s.key },
     ),
@@ -47,4 +53,19 @@ export function resultTable(
   ];
   const title = measure === 'finalEnergy' ? `${t.measures[measure]} (${energyUnit})` : t.measures[measure];
   return { head: [title, ...keep.map((i) => String(years[i]))], rows, rowIcons };
+}
+
+/**
+ * The cost table's rows: one per component, in billions of $ (discounted), from the run's `costBreakdown` (undefined for an older run:
+ * no rows). The carbon row is left out of a run with no carbon charge. All rows add up to the solver's total including the carbon charge.
+ */
+export function costSeries(
+  breakdown: Record<'year' | (typeof COST_COMPONENTS)[number], number>[] | undefined,
+): ResultSeries[] {
+  if (!breakdown?.length) return [];
+  return COST_COMPONENTS.filter((c) => c !== 'carbon' || breakdown.some((r) => r.carbon !== 0)).map((c) => ({
+    key: `${COST_KEY}${c}`,
+    name: he.optimize.results.costComponents[c],
+    values: breakdown.map((r) => r[c] / 1e9),
+  }));
 }

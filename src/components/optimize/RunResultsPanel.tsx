@@ -9,7 +9,7 @@ import { Disclosure } from '../controls/Disclosure';
 import { ParamTableView } from './ParamTableView';
 import { resultTable, type ResultMeasure, type ResultSeries } from './resultTables';
 
-const MEASURES: ResultMeasure[] = ['capacity', 'production', 'emissions', 'finalEnergy'];
+const MEASURES: ResultMeasure[] = ['capacity', 'production', 'emissions', 'finalEnergy', 'cost'];
 
 /**
  * The run's results as tables, a third panel under the solver output and the parameters: installed power (GW), electricity
@@ -33,8 +33,8 @@ export function RunResultsPanel({
   const [measure, setMeasure] = useState<ResultMeasure>('capacity');
   const [allYears, setAllYears] = useState(false);
 
-  // A run from before the end-use mix was saved has no final-energy rows: that table is left out
-  const measures = MEASURES.filter((m) => m !== 'finalEnergy' || series.finalEnergy.length > 0);
+  // A run from before the end-use mix / the cost breakdown was saved has no such rows: that table is left out
+  const measures = MEASURES.filter((m) => (m !== 'finalEnergy' && m !== 'cost') || series[m].length > 0);
   const shown = measures.includes(measure) ? measure : 'capacity';
   const table = useMemo(
     () => resultTable(series[shown], years, shown, allYears, energyUnit),
