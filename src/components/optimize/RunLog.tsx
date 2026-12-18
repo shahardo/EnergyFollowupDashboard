@@ -6,6 +6,7 @@ import { he } from '../../i18n/he';
 import { isActiveStatus } from '../../pages/optimize/runText';
 import { retryDelay, shouldGiveUp } from '../../pages/optimize/backoff';
 import { appendLog, logText } from '../../pages/optimize/logLines';
+import { PANEL_COLLAPSE_MS } from '../controls/busy';
 import { Disclosure } from '../controls/Disclosure';
 
 /** How often the output of an active run is read (ms). */
@@ -88,7 +89,7 @@ export function RunLog({
   }, [text, opened]);
 
   return (
-    <Disclosure label={he.optimize.log} opened={opened} onToggle={onToggle}>
+    <Disclosure label={he.optimize.log} opened={opened} onToggle={onToggle} durationMs={PANEL_COLLAPSE_MS}>
       {stalled !== null && (
         <Group gap="xs" mt={4}>
           <Text size="xs" c="red">

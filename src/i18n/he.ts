@@ -188,6 +188,7 @@ export const he = {
     /** One word per status, for the run list. */
     statusWord: { queued: 'בתור', running: 'רצה', done: 'הסתיימה', failed: 'נכשלה', cancelled: 'בוטלה' } as Record<string, string>,
     runPanelTitle: 'ההרצה',
+    demoBanner: 'מצב דמה: אין חיבור לשרת, וההרצות והתוצאות בטאב הזה הן נתוני דוגמה לדיבוג (לא תוצאות אמיתיות).',
     log: 'פלט הפותר',
     logEmpty: 'עוד אין פלט…',
     /** Shown when reading the log keeps failing: what happened, and the button that starts reading again. */
@@ -195,6 +196,14 @@ export const he = {
     reconnect: 'התחברות מחדש',
     /** The poll of the run itself (status, queue position) gave up. */
     pollStalled: (reason: string) => `המעקב אחרי ההרצה נעצר אחרי כמה כשלונות (${reason}).`,
+    results: {
+      title: 'תוצאות ההרצה',
+      hint: 'ההספק המותקן, החשמל שיוצר והפליטות של כל מקור, והאנרגיה הסופית לפי נשא, לפי שנה: אותם נתונים כמו בגרפים. הטבלה מציגה כל שנה חמישית (קובץ ה-CSV מכיל את כל השנים).',
+      measures: { capacity: 'הספק מותקן (GW)', production: 'חשמל שיוצר (TWh)', emissions: 'פליטות (Mt CO₂eq)', finalEnergy: 'אנרגיה סופית' },
+      allYears: 'כל השנים',
+      fewerYears: 'כל שנה חמישית',
+      total: 'סה"כ',
+    },
     params: {
       title: 'פרמטרי ההרצה',
       hint: 'מה שהמודל קיבל בהרצה הזו, ביחידות המודל (PJ, GW, מיליוני $). נשמר עם ההרצה. ערכי דוגמה. טבלאות לפי שנה מציגות כל חמש שנים (קובץ ה-CSV מכיל את כולן).',
@@ -538,6 +547,9 @@ export const he = {
     copySuffix: ' (עותק)',
     actions: 'שמירה, פתיחה ופעולות',
     actionsSubtitle: 'קובצי התרחיש נשמרים במחשב שלכם, בפורמט JSON',
+    demoOption: 'הצגת טאב האופטימיזציה גם בלי שרת (נתוני דמה)',
+    demoOptionDesc: 'לצורכי דיבוג בלבד: הטאב מציג הרצות לדוגמה, ואין חיבור לשרת.',
+    demoOptionOnline: 'השרת זמין, ולכן הטאב מציג הרצות אמיתיות. האפשרות תיכנס לתוקף כשאין שרת.',
     current: 'פתוחים עכשיו:',
     demandShort: 'ביקוש',
     supplyShort: 'היצע',

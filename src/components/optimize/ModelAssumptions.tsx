@@ -7,7 +7,7 @@ import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
 import { NEUTRAL_GRAY, sourceColors } from '../charts/palette';
-import { COLLAPSE_MS, withBusyCursor } from '../controls/busy';
+import { PANEL_COLLAPSE_MS, withBusyCursor } from '../controls/busy';
 import { DisclosureToggle } from '../controls/Disclosure';
 import classes from './ModelAssumptions.module.css';
 import { SourceIcon } from './SourceIcon';
@@ -74,9 +74,10 @@ export function ModelAssumptions() {
         }
         opened={opened}
         onToggle={() => setOpened((o) => !o)}
+        durationMs={PANEL_COLLAPSE_MS}
       />
       <SourceGrid />
-      <Collapse expanded={opened} transitionDuration={COLLAPSE_MS}>
+      <Collapse expanded={opened} transitionDuration={PANEL_COLLAPSE_MS}>
         <Stack gap="xs" mt="sm">
           <Text size="xs" c="dimmed">
             {t.intro}

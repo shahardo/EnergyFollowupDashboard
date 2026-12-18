@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Checkbox,
   Divider,
   Group,
   Modal,
@@ -52,6 +53,8 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const clearCompare = useCompareStore((s) => s.clear);
   const compareNames = [compareDemand?.name, compareSupply?.name].filter(Boolean).join(' · ');
   const apiOnline = useApiStore((s) => s.status === 'online');
+  const demo = useApiStore((s) => s.demo);
+  const setDemo = useApiStore((s) => s.setDemo);
 
   /** Closes the window and runs the action in the same click, so the file picker works. */
   const run = (fn: () => void) => () => {
@@ -226,6 +229,15 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
             )}
           </Group>
         </Group>
+
+        <Divider />
+        <Checkbox
+          size="xs"
+          label={t.demoOption}
+          description={apiOnline ? t.demoOptionOnline : t.demoOptionDesc}
+          checked={demo}
+          onChange={(e) => setDemo(e.currentTarget.checked)}
+        />
       </Stack>
     </Modal>
   );

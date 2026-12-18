@@ -6,6 +6,9 @@ let active = 0;
 /** Duration of the Collapse animations (ms): the wait cursor is held that long when a collapsible opens or closes. */
 export const COLLAPSE_MS = 250;
 
+/** The slower Collapse animation (ms) of the optimisation tab's panels (solver output, parameters, results, assumptions). */
+export const PANEL_COLLAPSE_MS = 450;
+
 /**
  * Time the cursor is on before the change itself runs (ms). The render blocks the main thread, and the browser updates the
  * cursor of a stationary mouse on a timer a few tens of ms after the style change, so without this lead the cursor would
