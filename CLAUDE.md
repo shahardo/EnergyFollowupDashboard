@@ -613,7 +613,7 @@ over `reserveMarginRampYears` (5), since build is capped. Switching end-use flee
 runs at most its `capacityFactor` over a year (OSeMOSYS `availability_factor`; full capacity within a timeslice, for the
 peak), so an existing fleet sized for the peak (gas boilers at 0.3) can't triple its yearly use and take another carrier's
 share without new build;
-disabled sources can't be built; `capped` adds `maxPower` as `capacity_gross_max`; `follow` puts the dashboard curve in
+disabled sources can't be built; `capped` adds `maxPower` as `capacity_gross_max`, and electricity import (`LIMITED_IN_EVERY_MODE`) is capped by its `maxPower`, else the catalogue's `potentialGW`, in every mode; its yearly output may rise by at most one year's maximum build at its availability (`limit_output_ramp` in `build.py`: a linopy constraint added through tz-osemosys's private `_m` / `_linear_expressions`, so the exported osemosys_israel YAML does not carry it (the export README says so, and the export-parity test compares with the ramp-free `Model(**build_model_dict(...))`; the ramp binds only when idle import capacity becomes attractive at once, e.g. a carbon price that jumps in 2035, and a test shows the objective then differs)); `follow` puts the dashboard curve in
 `capacity_gross_min` (the base year stays the fleet; a curve that rises before `earliestYear` moves that limit back). **Fuels:** `IMP_<commodity>` imports priced per J (some from an
 earliest year); the end-use `Fuels` carrier comes from `BLD_OilProducts` / `BLD_CleanFuel` / `BLD_Hydrogen` with combustion
 emissions (equal to `FINAL_EMISSION_FACTOR` in `fuel.ts`; tested). A fuel import may carry `activityAnnualMax` (J/y): free
@@ -644,7 +644,7 @@ tab has a header line with the source's LCOE, running cost, capacity credit and 
 under the status two `Disclosure` sections (rotating-triangle handles): **פלט הפותר** (`RunLog`: opened when a run is submitted and kept open while it is active or if it failed, collapsed when it ends successfully (`OptimizePage.logOpen`, set in `show`); reads
 only the new log bytes every second, a `\r`-rewritten progress line shows its last state, auto-scrolls unless scrolled up; the child
 process is line-buffered and `solve.run` prints stage lines, since building the model is otherwise silent) and **פרמטרי ההרצה**
-(`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group) / fuels tables, CSV); four charts in
+(`RunParametersPanel`: loaded when opened; system / demand / technologies (filtered by group; electricity import is in the "יבוא" group with the fuel imports, `IMPORT_SOURCES` in `params.py`) / fuels tables, CSV); four charts in
 a 2×2 grid, top right to bottom left: **final energy by carrier** (the model's end-use choice, in the total-energy unit with
 its axis menu; compare line: the dashboard's final energy; the model's total sits below it when it electrifies more, since electricity
 needs 2.5–3× less final energy for the same useful energy; the footer says so), **electricity generation** by source (TWh; compare lines: the scenario's net electricity demand in blue and its uncurtailed
@@ -943,6 +943,8 @@ solve: nuclear is not built at $0 or 0.4× its break-even price against gas and 
 `carbonShape.test.ts`, `paramTables.test.ts`. Differences from the plan: the shapes live in `carbonShape.ts` (not `lcoe.ts`, which has a Python twin), the preview is an inline SVG
 (not ECharts), a path's years are validated to 2000..2100 (not to the model's years: a point beyond the horizon is harmless), and the gear header shows the LCOE at the saved carbon
 price without the "change" link. Phase 3 (post-run "not chosen" list, run-list label suffix, break-even hints) is in the plan and not started.
+
+**Electricity import in OSeMOSYS: done.** Ceiling in every run mode, output-rise limit, listed under the import group, sample opex 90 $/MWh (2.5e-8 $/J).
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

@@ -37,6 +37,15 @@ const params: RunParameters = {
 };
 
 describe('paramTables', () => {
+  it('an imported electricity source is listed under the import group, with its source icon', () => {
+    const imp = { ...params.technologies[0]!, id: 'PWR_importElectricity', group: 'import', label: 'יבוא חשמל', source: 'importElectricity' } as const;
+    const withImport: RunParameters = { ...params, technologies: [...params.technologies, imp] };
+    expect(paramTable(withImport, 'technologies', 'supply').rows).toHaveLength(1);
+    const shown = paramTable(withImport, 'technologies', 'import');
+    expect(shown.rows).toHaveLength(1);
+    expect(shown.rowIcons).toEqual([{ kind: 'source', key: 'importElectricity' }]);
+  });
+
   it('demand has a column per year and a total row', () => {
     const t = paramTable(params, 'demand');
     expect(t.head.slice(1)).toEqual(['2025', '2026']);

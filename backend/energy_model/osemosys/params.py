@@ -21,6 +21,9 @@ from .build import (
 #: A technology's group, by the prefix of its id.
 GROUPS = {"PWR_": "supply", "H2_": "supply", "STO_": "supply", "USE_": "endUse", "IMP_": "import", "BLD_": "blend"}
 
+#: Supply sources that are imports: listed in the "import" group, with the other imports, not under supply.
+IMPORT_SOURCES = frozenset({"importElectricity"})
+
 
 def _values(x: Any) -> list[float]:
     """הערכים של פרמטר (מספר, {שנה: ערך} או {אזור: {שנה: ערך}})."""
@@ -98,8 +101,10 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
         tid = t["id"]
         group = next((g for p, g in GROUPS.items() if tid.startswith(p)), "other")
         mode = t["operating_modes"][0]
+        if group == "supply" and tid.split("_", 1)[1] in IMPORT_SOURCES:
+            group = "import"
         row: dict[str, Any] = {"id": tid, "group": group}
-        if group == "supply":
+        if group == "supply" or tid.startswith("PWR_"):
             key = tid.split("_", 1)[1]
             row.update(source=key, label=source_label.get(key, key))
         elif group == "endUse":
