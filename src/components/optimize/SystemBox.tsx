@@ -1,23 +1,97 @@
 import { ActionIcon, Box, Button, Group, Paper, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import type { ReactNode } from 'react';
+import { FUEL_UNITS } from '../../data/fuelUnits';
 import { FUEL_COMMODITIES, sampleSystem } from '../../data/lcoeSystem';
 import { he } from '../../i18n/he';
-import { fromPct, J_PER_BARREL, J_PER_KG_H2, J_PER_MMBTU, J_PER_TONNE_COAL, toPct } from '../../model/units';
+import { downloadBlob } from '../../io/download';
+import { assertFileSize, FileTooLargeError } from '../../io/fileLimits';
+import { isAbort, isEmbedded, pickFileWithInput } from '../../io/scenarioFiles';
+import { parseSystemRows, systemRows } from '../../io/systemWorkbook';
+import { parseTechnologyRows, technologyRows } from '../../io/technologyWorkbook';
+import { readSheets, writeSheets, XLSX_MIME } from '../../io/xlsx';
+import { fromPct, toPct } from '../../model/units';
 import { useDemandStore } from '../../store/demandStore';
 import { useModelStore } from '../../store/modelStore';
+import { useSupplyStore } from '../../store/supplyStore';
+import { notifyError } from '../../utils/notify';
+import { ExcelExportIcon, ExcelImportIcon } from '../layout/icons';
 import { CarbonPriceEditor } from './CarbonPriceEditor';
 import { DraftNumber } from './DraftNumber';
 
-/** How a fuel's price is shown: display = $/J × factor, in the unit people quote it in (gas: MMBtu, coal: ton, liquid fuels: barrel). */
-const FUEL_UNITS: Record<string, { factor: number; unit: string }> = {
-  NaturalGas: { factor: J_PER_MMBTU, unit: '$/MMBtu' },
-  LNG: { factor: J_PER_MMBTU, unit: '$/MMBtu' },
-  Coal: { factor: J_PER_TONNE_COAL, unit: '$/ton' },
-  FuelOil: { factor: J_PER_BARREL, unit: '$/barrel' },
-  OilProducts: { factor: J_PER_BARREL, unit: '$/barrel' },
-  CleanFuel: { factor: J_PER_BARREL, unit: '$/barrel' },
-  Hydrogen: { factor: J_PER_KG_H2, unit: '$/kg' },
-};
+/**
+ * The box's Excel buttons: export the "system and prices" values and the technology table as two sheets, and import a
+ * workbook back (each sheet is recognised by its columns; the system sheet is a full snapshot of the overrides, the
+ * technology sheet changes only the source fields that differ). Disabled when embedded (the Artifact can't download or
+ * open files, and the optimisation tab needs the server anyway).
+ */
+function SystemFileButtons() {
+  const t = he.assumptions.system.file;
+  const overrides = useModelStore((s) => s.overrides);
+  const setOverrides = useModelStore((s) => s.setOverrides);
+  const baseYear = useDemandStore((s) => s.scenario.baseYear);
+  const horizon = useDemandStore((s) => s.scenario.horizonYear);
+  const sources = useSupplyStore((s) => s.scenario.sources);
+  const updateSources = useSupplyStore((s) => s.updateSources);
+
+  const exportExcel = async () => {
+    try {
+      const system = systemRows(overrides, baseYear, horizon);
+      const techs = technologyRows(sources);
+      const sheets = [
+        { name: t.sheet, rows: system },
+        { name: t.techSheet, rows: techs },
+      ];
+      await downloadBlob(await writeSheets(sheets), 'model-assumptions.xlsx');
+    } catch (e) {
+      notifyError(e);
+    }
+  };
+
+  const importExcel = async () => {
+    try {
+      const file = await pickFileWithInput(`.xlsx,${XLSX_MIME}`);
+      assertFileSize(file.size);
+      const sheets = await readSheets(await file.arrayBuffer());
+      const system = sheets.map(parseSystemRows);
+      const techs = sheets.map((rows) => parseTechnologyRows(rows, sources));
+      const sys = system.find((r) => r.ok);
+      const tech = techs.find((r) => r.ok);
+      if (sys?.ok) {
+        setOverrides(sys.overrides);
+        notifications.show({ color: 'teal', message: t.loaded(sys.rows, sys.ignored) });
+      } else if (system.some((r) => !r.ok && r.reason === 'invalid')) {
+        notifications.show({ color: 'red', message: t.invalid });
+      }
+      if (tech?.ok) {
+        if (tech.changed) updateSources(tech.patches);
+        notifications.show({ color: 'teal', message: t.loadedTech(tech.changed, tech.ignored, tech.badCells) });
+      }
+      if (!sys?.ok && !tech?.ok && !system.some((r) => !r.ok && r.reason === 'invalid')) {
+        notifications.show({ color: 'red', message: t.noColumns });
+      }
+    } catch (e) {
+      if (!isAbort(e)) {
+        notifications.show({ color: 'red', message: e instanceof FileTooLargeError ? e.message : t.error });
+      }
+    }
+  };
+
+  return (
+    <Group gap={4} wrap="nowrap">
+      <Tooltip label={t.exportExcel}>
+        <ActionIcon size="md" variant="light" color="green" aria-label={t.exportExcel} onClick={exportExcel} disabled={isEmbedded}>
+          <ExcelExportIcon size={18} />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={t.importExcel}>
+        <ActionIcon size="md" variant="light" color="green" aria-label={t.importExcel} onClick={importExcel} disabled={isEmbedded}>
+          <ExcelImportIcon size={18} />
+        </ActionIcon>
+      </Tooltip>
+    </Group>
+  );
+}
 
 /** A field with the marker and the reset of a value that differs from the sample. */
 function Overridable({ differs, onReset, children }: { differs: boolean; onReset: () => void; children: React.ReactNode }) {
@@ -157,9 +231,12 @@ export function SystemBox() {
               {t.intro}
             </Text>
           </Group>
-          <Button size="compact-xs" variant="default" onClick={clear} disabled={Object.keys(overrides).length === 0}>
-            {t.resetAll}
-          </Button>
+          <Group gap="xs" wrap="nowrap">
+            <SystemFileButtons />
+            <Button size="compact-xs" variant="default" onClick={clear} disabled={Object.keys(overrides).length === 0}>
+              {t.resetAll}
+            </Button>
+          </Group>
         </Group>
         <Group gap="sm" align="flex-start" wrap="wrap">
           <Stack gap="sm" style={{ flex: '1 1 380px', minWidth: 0 }}>

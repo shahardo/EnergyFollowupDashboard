@@ -38,14 +38,20 @@ export async function readSheets(data: ArrayBuffer): Promise<unknown[][][]> {
   });
 }
 
-/** A one-sheet workbook (.xlsx bytes): the first row is the bold, frozen header. */
-export async function writeSheet(sheetName: string, rows: (string | number | null)[][]): Promise<Blob> {
+/** A workbook (.xlsx bytes) with one sheet per entry: each sheet's first row is the bold, frozen header. */
+export async function writeSheets(sheets: { name: string; rows: (string | number | null)[][] }[]): Promise<Blob> {
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(sheetName);
-  ws.addRows(rows);
-  ws.getRow(1).font = { bold: true };
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  for (const { name, rows } of sheets) {
+    const ws = wb.addWorksheet(name);
+    ws.addRows(rows);
+    ws.getRow(1).font = { bold: true };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  }
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: XLSX_MIME });
 }
+
+/** A one-sheet workbook (.xlsx bytes): the first row is the bold, frozen header. */
+export const writeSheet = (sheetName: string, rows: (string | number | null)[][]): Promise<Blob> =>
+  writeSheets([{ name: sheetName, rows }]);

@@ -2,9 +2,10 @@ import { Box, Checkbox, Chip, Group, NumberInput, Stack, Table, Text, Tooltip } 
 import { useMemo, useState, type ReactNode } from 'react';
 import { sourceColors } from '../charts/palette';
 import { categoryOf, sourceCategories } from '../../data/catalog';
+import { TECH_FIELDS, type TechField as NumField } from '../../data/technologyFields';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
-import { toGW, toUsdPerMWh, toUsdPerTonne, W_PER_KW } from '../../model/units';
+import { toUsdPerTonne } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
@@ -13,10 +14,6 @@ import { SourceIcon } from './SourceIcon';
 import { SourceStatus } from './SourceStatus';
 import type { LcoeRow } from '../../model/lcoe';
 
-const MWH = toUsdPerMWh(1);
-
-type NumField = 'capitalCost' | 'fixedCost' | 'variableCost' | 'operatingLife' | 'earliestYear' | 'capacityFactor' | 'capacityCredit' | 'maxPower' | 'maxBuildRate';
-
 /** Categories this table folds into "other": the long-lead firm sources it lists together with the waste plant. */
 const FOLDED_INTO_OTHER = new Set(['nuclear', 'fusion', 'geothermal']);
 
@@ -24,19 +21,6 @@ const FOLDED_INTO_OTHER = new Set(['nuclear', 'fusion', 'geothermal']);
 const tableCategory = (key: string): string => {
   const cat = categoryOf(key);
   return FOLDED_INTO_OTHER.has(cat) ? 'other' : cat;
-};
-
-/** How a field is shown: display = SI × scale; `integer` for years. */
-const FIELDS: Record<NumField, { scale: number; integer?: boolean; max?: number; step: number; decimals: number }> = {
-  earliestYear: { scale: 1, integer: true, step: 1, decimals: 0 },
-  capitalCost: { scale: W_PER_KW, step: 50, decimals: 0 },
-  fixedCost: { scale: W_PER_KW, step: 1, decimals: 1 },
-  variableCost: { scale: MWH, step: 0.5, decimals: 1 },
-  operatingLife: { scale: 1, integer: true, step: 1, decimals: 0 },
-  capacityFactor: { scale: 100, step: 1, decimals: 0, max: 100 },
-  capacityCredit: { scale: 100, step: 5, decimals: 0, max: 100 },
-  maxPower: { scale: toGW(1), step: 0.5, decimals: 1 },
-  maxBuildRate: { scale: toGW(1), step: 0.1, decimals: 1 },
 };
 
 /** The LCOE cell: a bar scaled to the table's range, the number, and a tooltip with the parts and the break-even price. */
@@ -130,7 +114,7 @@ export function TechnologyTable() {
   }, [supply.sources, longLead]);
 
   const cell = (s: SupplySource, field: NumField, w = 66): ReactNode => {
-    const f = FIELDS[field];
+    const f = TECH_FIELDS[field];
     const v = s[field];
     return (
       <NumberInput
