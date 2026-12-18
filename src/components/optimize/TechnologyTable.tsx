@@ -1,17 +1,19 @@
-import { Box, Checkbox, Chip, Group, NumberInput, Stack, Table, Text, Tooltip } from '@mantine/core';
+import { Box, Checkbox, Chip, Group, NumberInput, Select, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { sourceColors } from '../charts/palette';
 import { categoryOf, sourceCategories } from '../../data/catalog';
 import { he } from '../../i18n/he';
+import { capexAt, type LcoeRow } from '../../model/lcoe';
 import { clamp } from '../../model/math';
-import { toGW, toUsdPerMWh, toUsdPerTonne, W_PER_KW } from '../../model/units';
-import type { SupplySource } from '../../schema';
+import { fromPct, toGW, toPct, toUsdPerMWh, toUsdPerTonne, W_PER_KW } from '../../model/units';
+import { ECONOMICS_LIMITS, type SupplySource } from '../../schema';
+import { useDemandStore } from '../../store/demandStore';
 import { useSupplyStore } from '../../store/supplyStore';
+import { useUiStore } from '../../store/uiStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
 import { SourceIcon } from './SourceIcon';
 import { SourceStatus } from './SourceStatus';
-import type { LcoeRow } from '../../model/lcoe';
 
 const MWH = toUsdPerMWh(1);
 
@@ -118,8 +120,19 @@ export function TechnologyTable() {
   const supply = useSupplyStore((s) => s.scenario);
   const updateSource = useSupplyStore((s) => s.updateSource);
   const { byKey, rows, baseYear } = useLcoe();
+  const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
+  const lcoeYear = useUiStore((s) => s.lcoeYear);
+  const setLcoeYear = useUiStore((s) => s.setLcoeYear);
   const [longLead, setLongLead] = useState(false);
   const max = Math.max(1, ...rows.map((r) => r.lcoe ?? 0));
+
+  // The build years the LCOE can be shown for: every 5 years after the base year, and the horizon.
+  const yearOptions = useMemo(() => {
+    const years = [];
+    for (let y = baseYear + 5; y < horizonYear; y += 5) years.push(y);
+    years.push(horizonYear);
+    return [{ value: '', label: t.lcoeYear.earliest }, ...years.map((y) => ({ value: String(y), label: String(y) }))];
+  }, [baseYear, horizonYear, t.lcoeYear.earliest]);
 
   const groups = useMemo(() => {
     const order = sourceCategories.map((c) => c.key);
@@ -157,9 +170,42 @@ export function TechnologyTable() {
     );
   };
 
+  /**
+   * The capital-cost trend (% per year, signed) or its floor (% of the starting cost). Both are saved in the scenario
+   * as fractions; emptying the field stores 0 (no trend / no floor), so a catalogue default cannot come back on reload.
+   */
+  const trendCell = (s: SupplySource, field: 'capexTrend' | 'capexFloor'): ReactNode => {
+    const v = s[field] ?? 0;
+    const input = (
+      <NumberInput
+        size="xs"
+        w={field === 'capexTrend' ? 58 : 52}
+        hideControls
+        min={field === 'capexTrend' ? toPct(ECONOMICS_LIMITS.capexTrend.min) : 0}
+        max={field === 'capexTrend' ? toPct(ECONOMICS_LIMITS.capexTrend.max) : 100}
+        step={field === 'capexTrend' ? 0.5 : 5}
+        decimalScale={1}
+        aria-label={`${s.label} ${t.columns[field]}`}
+        style={{ direction: 'ltr' }}
+        value={Number(toPct(v).toPrecision(6))}
+        onChange={(x) => updateSource(s.key, { [field]: typeof x === 'number' ? fromPct(x) : 0 })}
+      />
+    );
+    if (field !== 'capexTrend' || !s.capexTrend || !s.capitalCost) return input;
+    // What the trend does: the CAPEX of a plant built in the horizon year
+    const atHorizon = capexAt(s, horizonYear, baseYear) * W_PER_KW;
+    return <Tooltip label={t.capexTrend.atYear(horizonYear, fmt(atHorizon, 0))}>{input}</Tooltip>;
+  };
+
   const head = (k: keyof typeof t.columns) => (
     <Table.Th key={k} style={{ whiteSpace: 'nowrap', fontSize: 11, textAlign: 'center' }}>
-      {t.columns[k]}
+      {k === 'capexTrend' || k === 'capexFloor' ? (
+        <Tooltip label={k === 'capexTrend' ? t.capexTrend.hint : t.capexTrend.floorHint} multiline w={240}>
+          <span>{t.columns[k]}</span>
+        </Tooltip>
+      ) : (
+        t.columns[k]
+      )}
       {t.columnUnits[k] && (
         <>
           <br />
@@ -173,11 +219,27 @@ export function TechnologyTable() {
 
   return (
     <Stack gap="xs">
-      <Chip size="xs" checked={longLead} onChange={setLongLead} variant="light">
-        {t.longLead}
-      </Chip>
+      <Group gap="md" align="center">
+        <Chip size="xs" checked={longLead} onChange={setLongLead} variant="light">
+          {t.longLead}
+        </Chip>
+        <Tooltip label={t.lcoeYear.hint} multiline w={260}>
+          <Group gap={6} wrap="nowrap">
+            <Text size="xs">{t.lcoeYear.label}</Text>
+            <Select
+              size="xs"
+              w={170}
+              allowDeselect={false}
+              data={yearOptions}
+              value={lcoeYear === null ? '' : String(lcoeYear)}
+              onChange={(v) => setLcoeYear(v ? Number(v) : null)}
+              aria-label={t.lcoeYear.label}
+            />
+          </Group>
+        </Tooltip>
+      </Group>
       <Box style={{ overflow: 'auto', maxHeight: 520 }}>
-        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ minWidth: 1050 }}>
+        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ minWidth: 1180 }}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th style={{ position: 'sticky', right: 0, zIndex: 2, background: 'var(--mantine-color-body)', fontSize: 11 }}>
@@ -186,6 +248,8 @@ export function TechnologyTable() {
               {head('enabled')}
               {head('earliestYear')}
               {head('capitalCost')}
+              {head('capexTrend')}
+              {head('capexFloor')}
               {head('fixedCost')}
               {head('variableCost')}
               {head('operatingLife')}
@@ -202,7 +266,7 @@ export function TechnologyTable() {
           <Table.Tbody>
             {groups.map((g) => [
               <Table.Tr key={`cat-${g.cat}`}>
-                <Table.Td colSpan={15} style={{ background: 'var(--mantine-color-gray-0)' }}>
+                <Table.Td colSpan={17} style={{ background: 'var(--mantine-color-gray-0)' }}>
                   <Text size="xs" fw={600} c="dimmed">
                     {he.groups.categories[g.cat] ?? g.cat}
                   </Text>
@@ -239,6 +303,8 @@ export function TechnologyTable() {
                     </Table.Td>
                     <Table.Td>{cell(s, 'earliestYear', 62)}</Table.Td>
                     <Table.Td>{cell(s, 'capitalCost')}</Table.Td>
+                    <Table.Td>{trendCell(s, 'capexTrend')}</Table.Td>
+                    <Table.Td>{trendCell(s, 'capexFloor')}</Table.Td>
                     <Table.Td>{cell(s, 'fixedCost', 58)}</Table.Td>
                     <Table.Td>{cell(s, 'variableCost', 58)}</Table.Td>
                     <Table.Td>{cell(s, 'operatingLife', 48)}</Table.Td>

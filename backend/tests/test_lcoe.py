@@ -10,6 +10,7 @@ import pytest
 from energy_model.data import catalog, demand_preset, supply_preset
 from energy_model.lcoe import (
     break_even_carbon,
+    capex_at,
     carbon_price_at,
     default_system,
     flat_carbon,
@@ -31,11 +32,11 @@ def with_carbon(path: dict) -> dict:
     return {**SYS, "carbonPrice": path}
 
 
-def textbook(s: dict, system: dict, price: float) -> float:
+def textbook(s: dict, system: dict, price: float, year: int) -> float:
     r, n = system["discountRate"], s["operatingLife"]
     crf = r / (1 - (1 + r) ** -n)
     fuel = system["fuelPrices"].get(s.get("inputFuel"), 0) / (s.get("efficiency") or 1) if s.get("inputFuel") else 0
-    per_w = ((s.get("capitalCost") or 0) * crf + (s.get("fixedCost") or 0)) / (SECONDS_PER_YEAR * s["capacityFactor"])
+    per_w = (capex_at(s, year, BASE) * crf + (s.get("fixedCost") or 0)) / (SECONDS_PER_YEAR * s["capacityFactor"])
     return (per_w + (s.get("variableCost") or 0) + fuel + (s.get("emissionFactor") or 0) * price) * J_PER_MWH
 
 
@@ -47,7 +48,7 @@ def test_carbon_price_path():
 
 def test_hand_computed_fixture():
     s = {**SOURCES["wind"], "capitalCost": 1, "fixedCost": 0.02, "capacityFactor": 0.5, "operatingLife": 20}
-    s = {**s, "variableCost": 0, "emissionFactor": 0}
+    s = {**s, "variableCost": 0, "emissionFactor": 0, "capexTrend": 0}
     s.pop("inputFuel", None)
     annuity = sum(1.05**-t for t in range(1, 21))
     expected = (1 + 0.02 * annuity) / (annuity * SECONDS_PER_YEAR * 0.5) * J_PER_MWH
@@ -61,7 +62,7 @@ def test_flat_path_equals_the_textbook_form(price):
         res = lcoe(s, system, BASE)
         if res is None:
             continue
-        assert math.isclose(res["lcoe"], textbook(s, system, price), rel_tol=1e-9), s["key"]
+        assert math.isclose(res["lcoe"], textbook(s, system, price, res["buildYear"]), rel_tol=1e-9), s["key"]
         assert math.isclose(sum(res["parts"].values()), res["lcoe"], rel_tol=1e-12)
 
 
@@ -125,7 +126,10 @@ def test_lcoe_equals_the_one_computed_from_the_models_own_parameters(carbon):
         pj_per_gw = PJ_PER_GW_YEAR * src["capacityFactor"]
         emission = (mode.get("emission_activity_ratio") or {}).get("CO2", 0.0)  # Mt/PJ
         per_pj = mode.get("opex_variable", 0.0) + fuel_in + emission * penalty  # M$/PJ
-        total = (t["capex"] + t["opex_fixed"] * annuity) / (annuity * pj_per_gw) + per_pj  # M$/PJ
+        capex = (
+            t["capex"][str(res["buildYear"])] if isinstance(t["capex"], dict) else t["capex"]
+        )  # follows the build year
+        total = (capex + t["opex_fixed"] * annuity) / (annuity * pj_per_gw) + per_pj  # M$/PJ
         usd_per_mwh = total * 1e6 / (1e15 / J_PER_MWH)
         assert math.isclose(usd_per_mwh, res["lcoe"], rel_tol=1e-9), cat["key"]
         checked += 1

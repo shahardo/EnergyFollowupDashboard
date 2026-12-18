@@ -115,11 +115,17 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
         opex_variable = mode.get("opex_variable")
         if isinstance(opex_variable, dict):  # a price that changes over the years: the base year's value
             opex_variable = opex_variable[str(years[0])]
+        capex = t.get("capex")
+        capex_end = None
+        if isinstance(capex, dict):  # a cost that follows the build year: the base year's value, and the horizon's
+            capex_end = float(capex[str(years[-1])])
+            capex = float(capex[str(years[0])])
         emission = (mode.get("emission_activity_ratio") or {}).get("CO2")
         row.update(
             inputs=mode.get("input_activity_ratio") or {},
             outputs=sorted(mode.get("output_activity_ratio") or {}),
-            capex=t.get("capex"),
+            capex=capex,
+            capexEnd=capex_end if capex_end is not None and capex_end != capex else None,
             opexFixed=t.get("opex_fixed"),
             opexVariable=opex_variable,
             operatingLife=t.get("operating_life"),

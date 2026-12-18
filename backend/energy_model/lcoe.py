@@ -47,6 +47,19 @@ def default_system(base_year: int) -> System:
     }
 
 
+def capex_at(source: Source, year: int, base_year: int) -> float:
+    """The capital cost ($/W) of capacity built in `year`: capitalCost × max(capexFloor, (1 + capexTrend)^years).
+
+    `years` counts from the base year. Years up to the base year, and a source with no trend, cost `capitalCost` as
+    is. Only the build year matters: a plant keeps the cost it was built at. Twin of `capexAt`.
+    """
+    base = source.get("capitalCost") or 0
+    trend = source.get("capexTrend") or 0
+    if not trend or year <= base_year:
+        return base
+    return base * max(source.get("capexFloor") or 0, (1 + trend) ** (year - base_year))
+
+
 def fuel_price_at(system: System, commodity: str, year: int) -> float:
     """The price of a fuel ($/J) in `year`: its path (`fuelPaths`) if it has one, the first price before it; else the
     base-year price."""
@@ -93,7 +106,7 @@ def lcoe(source: Source, system: System, base_year: int, build_year: int | None 
         fuel_weighted += df * _fuel_per_j(source, system, build_year + t)
     den = discounted * energy
     parts = {
-        "capex": (source.get("capitalCost") or 0) / den * J_PER_MWH,
+        "capex": capex_at(source, build_year, base_year) / den * J_PER_MWH,
         "fixed": (source.get("fixedCost") or 0) * discounted / den * J_PER_MWH,
         "variable": (source.get("variableCost") or 0) * J_PER_MWH,
         "fuel": fuel_weighted / discounted * J_PER_MWH,
@@ -144,16 +157,19 @@ def break_even_carbon(
     return (lo + hi) / 2
 
 
-def lcoe_table(supply: dict, system: System, base_year: int, outputs: dict[str, str | None]) -> list[dict]:
+def lcoe_table(
+    supply: dict, system: System, base_year: int, outputs: dict[str, str | None], from_year: int | None = None
+) -> list[dict]:
     """One row per source of the scenario: LCOE, parts, running cost and break-even carbon price (against the cheapest
     enabled firm source that emits CO₂), or `unavailable` (`noEnergy` for storage, `electricity` for green hydrogen).
+    Every plant is built in its first possible year, or in `from_year` when that is later.
 
     Parity only: nothing in the server calls it; the goldens keep it equal to the TS engine.
     """
     sources = supply["sources"]
     rows: list[dict] = []
     for s in sources:
-        by = default_build_year(s, base_year)
+        by = max(default_build_year(s, base_year), from_year or 0)
         row: dict = {"key": s["key"], "enabled": s["enabled"], "buildYear": by, "cf": s["capacityFactor"]}
         if outputs.get(s["key"]) == "none":
             row["unavailable"] = "noEnergy"

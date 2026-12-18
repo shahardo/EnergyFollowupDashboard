@@ -86,6 +86,18 @@ export const flatCarbon = (price: number, fromYear: number): CarbonPath => ({ po
 export const defaultBuildYear = (source: SupplySource, baseYear: number): number =>
   Math.max(baseYear, source.earliestYear ?? baseYear);
 
+/**
+ * The capital cost ($ per W) of capacity built in `year`: `capitalCost × max(capexFloor, (1 + capexTrend)^(year − baseYear))`.
+ * Years up to the base year, and a source with no trend, cost `capitalCost` as is. Only the build year matters: a plant
+ * keeps the cost it was built at. Python twin: `capex_at`.
+ */
+export function capexAt(source: SupplySource, year: number, baseYear: number): number {
+  const base = source.capitalCost ?? 0;
+  const trend = source.capexTrend ?? 0;
+  if (!trend || year <= baseYear) return base;
+  return base * Math.max(source.capexFloor ?? 0, (1 + trend) ** (year - baseYear));
+}
+
 /** The price of a fuel ($/J) in `year`: its path if it has one (first price before it), else the base-year price. */
 export function fuelPriceAt(system: LcoeSystem, commodity: string, year: number): number {
   const path = system.fuelPaths?.[commodity];
@@ -102,7 +114,7 @@ function fuelPerJ(source: SupplySource, system: LcoeSystem, year: number): numbe
 
 /**
  * The LCOE of a plant built in `buildYear` (default: the first possible year), per W of installed power:
- * capex at t = 0, then for t = 1..life fixed cost plus energy × (variable + fuel + CO₂), all discounted, over the
+ * capex at t = 0 (the cost of that build year, see `capexAt`), then for t = 1..life fixed cost plus energy × (variable + fuel + CO₂), all discounted, over the
  * discounted energy. A source with no input fuel pays no fuel; one that runs on Electricity has no LCOE (the system's
  * electricity cost is unknown before a run). Returns null for those, for a source with no life or no output, and for
  * a fuel-burning source whose efficiency is not positive.
@@ -131,7 +143,7 @@ export function lcoe(
   }
   const den = discounted * energy;
   const parts: LcoeParts = {
-    capex: ((source.capitalCost ?? 0) / den) * J_PER_MWH,
+    capex: (capexAt(source, buildYear, baseYear) / den) * J_PER_MWH,
     fixed: (((source.fixedCost ?? 0) * discounted) / den) * J_PER_MWH,
     variable: (source.variableCost ?? 0) * J_PER_MWH,
     fuel: (fuelWeighted / discounted) * J_PER_MWH,
@@ -190,16 +202,18 @@ export function breakEvenCarbon(
 /**
  * The LCOE table of a supply scenario: one row per source, in scenario order. `outputs` maps a source key to what it
  * produces (the catalogue's `output`; `none` = storage: no LCOE). Break-even prices are against the cheapest enabled
- * firm source (capacity credit ≥ FIRM_CREDIT_MIN) that emits CO₂, at the system's carbon path.
+ * firm source (capacity credit ≥ FIRM_CREDIT_MIN) that emits CO₂, at the system's carbon path. Every plant is built in
+ * its first possible year, or in `fromYear` when that is later (so a falling capital cost shows in the LCOE).
  */
 export function lcoeTable(
   supply: SupplyScenario,
   system: LcoeSystem,
   baseYear: number,
   outputs: Record<string, string | undefined>,
+  fromYear?: number,
 ): LcoeRow[] {
   const rows: LcoeRow[] = supply.sources.map((s) => {
-    const buildYear = defaultBuildYear(s, baseYear);
+    const buildYear = Math.max(defaultBuildYear(s, baseYear), fromYear ?? 0);
     const row: LcoeRow = { key: s.key, enabled: s.enabled, buildYear, cf: s.capacityFactor };
     if (outputs[s.key] === 'none') {
       row.unavailable = 'noEnergy';

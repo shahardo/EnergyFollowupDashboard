@@ -115,10 +115,10 @@ src/
     trilemma.ts          TrilemmaScore, axisPoint, trianglePoints, trilemmaHue, feasibilityColor
     pyramid.ts           groundPoint, project (orthographic: yaw about a pivot + pitch above the horizon; DEFAULT_VIEW = YAW 20°,
                          PITCH atan ½), viewDir, normalizeYaw, clampPitch (0..80°), buildPyramid (faces, culling, yaw-relative light)
-    lcoe.ts              LCOE of a supply source (docs/OPTIMISE-ASSUMPTIONS-PLAN.md §3): lcoe (discounted sum over the plant's life: capex at t = 0,
+    lcoe.ts              LCOE of a supply source (docs/OPTIMISE-ASSUMPTIONS-PLAN.md §3): lcoe (discounted sum over the plant's life: capex at t = 0 (`capexAt`: the capital cost of the build year, see **Capital-cost trend**),
                          then fixed + energy × (variable + fuel + CO₂ price of that year), per discounted energy; equals the textbook CRF form for a
                          flat carbon price), runningCost (no capex), breakEvenCarbon (bisection against the cheapest enabled firm emitting source),
-                         lcoeTable (one row per source: LCOE, parts, running cost, break-even, or `unavailable` for storage / green hydrogen),
+                         lcoeTable (one row per source: LCOE, parts, running cost, break-even, or `unavailable` for storage / green hydrogen; the optional `fromYear` builds every plant in that year or its first possible year, whichever is later),
                          carbonPriceAt (a path of $/kg points: 0 before the first, linear, flat after the last), fuelPriceAt (a fuel's price in a year: its optional `fuelPaths` entry, else the flat base-year price; the fuel part of an LCOE is the discounted average over the plant's life). Python twin `energy_model/lcoe.py`;
                          in the goldens at three carbon paths (none, $50/t, rising). A screening estimate: the solver decides by marginal system cost
     carbonShape.ts       The carbon-price editor's helpers (UI only, no Python twin): `pathFromShape` (none / flat / linear rise / yearly-% rise with an
@@ -181,8 +181,8 @@ src/
                          discount rate and the number of disabled sources, under it a grid of source icons (`SourceGrid`: lit = enabled, dim gray = disabled, a click toggles
                          `enabled` through `supplyStore.updateSource`, the same field as the table's checkbox) that is always shown, and the body (closed by default) below),
                          SourceIcon (a line glyph per catalogue source key, `hasSourceIcon`; used by the grid and the technology table's first column), TechnologyTable (every source of the active supply scenario in one table, grouped by catalogue category except that geothermal, nuclear and fusion are listed under "אחר":
-                         on/off, start year, economics, CF, credit, cap, build rate, all written through `supplyStore.updateSource` = the same fields as the
-                         plan tab's gear, plus the computed LCOE with a bar, marginal (running) cost, a tooltip with the LCOE parts, and "פעיל ממחיר פחמן" = the break-even carbon price in $/t: 0 when the source already costs no more than the cheapest enabled firm emitting source, "—" when no price gets it there),
+                         on/off, start year, economics (CAPEX, its yearly trend `capexTrend` in %/y and floor `capexFloor` in %: an emptied field stores 0, not undefined, so a catalogue default cannot return on reload; the trend cell's tooltip gives the CAPEX at the horizon), CF, credit, cap, build rate, all written through `supplyStore.updateSource` = the same fields as the
+                         plan tab's gear, plus the computed LCOE (for the build year chosen in the "LCOE לבנייה ב:" select above the table) with a bar, marginal (running) cost, a tooltip with the LCOE parts, and "פעיל ממחיר פחמן" = the break-even carbon price in $/t: 0 when the source already costs no more than the cheapest enabled firm emitting source, "—" when no price gets it there),
                          SourceStatus (status chips: off / starts YYYY / cap / cap 0 / rate 0; shared with the gear header),
                          SystemBox ("מערכת ומחירים", above the table: three bordered panels, on the right the carbon price panel (shape pills and entry fields, the SVG preview of the path
                          below them, right-aligned) with, under it, a "פרמטרי מערכת" panel (discount rate and "רזרבה" = the reserve factor), on the left the fuel import price
@@ -196,7 +196,7 @@ src/
                          fuelPrices $/J in the base year, fuelPricesEnd $/J in the horizon year), persisted + Zod-validated, only the differences from energySystem.json
                          (a value typed back to the sample, a horizon price equal to the base-year price, a flat-0 path, an unknown fuel are dropped; an unchanged
                          edit keeps the same object), `overridesForRun` (undefined when empty);
-                         src/store/useLcoe.ts: the table at the system's assumptions (sample values + overrides), memoised on the supply scenario and the overrides objects;
+                         src/store/useLcoe.ts: the table at the system's assumptions (sample values + overrides) and the build year `uiStore.lcoeYear` (null = each source's first year; persisted; also read by the source gear's header), memoised on the supply scenario, the overrides objects and the year;
                          src/data/lcoeSystem.ts: `defaultLcoeSystem` (discount rate, fuel prices and flat `emissionPenalty` from energySystem.json), `effectiveLcoeSystem`
                          (the same merge as the server's `effective_system`; a fuel with a horizon price gets a linear `fuelPaths` entry), `sampleSystem`, `FUEL_COMMODITIES`
   components/priority/   PriorityControls (WeightsPanel, OptionsPanel), RankingTable (editable scores / feasibility / caps)
@@ -539,6 +539,13 @@ The plan page's land-use KPI card shows the total in km² at the target year and
 `solar`); the source gear's **פרמטר** tab edits both fields and shows that source's land at the horizon. Agro-PV's land stays farmland, but its
 area is counted in full. OSeMOSYS ignores land use (no constraint yet).
 
+**Capital-cost trend** (`SupplySource.capexTrend` / `capexFloor`, optional; Zod, Pydantic, catalogue `defaults`; edited only in the optimisation tab's technology table, not in the plan tab's gear; shown in the LCOE there and in the gear header): the capital cost of capacity built in year y is
+`capitalCost × max(capexFloor, (1 + capexTrend)^(y − baseYear))` (`capexAt` / `capex_at`; the base year and earlier cost `capitalCost`, a floor alone does nothing, `capexTrend` is -0.5..0.5 per year, `capexFloor` 0..1). **Only the build year matters**: what is built keeps its cost,
+and a fixed-cost trend was left out on purpose (OSeMOSYS charges `opex_fixed` by calendar year on the whole fleet, so it would not be a build-year cost). In the model `build._economics(src, years)` writes `capex` as one value per model year for a source with a trend (tz-osemosys prices
+the capacity added in a year at that year's value), else the old scalar; end-use technologies have no trend. The LCOE uses `capexAt(source, buildYear, baseYear)`. The saved run parameters keep the base-year `capex` and add `capexEnd` (horizon year, only when it differs; the parameters
+table shows "base → horizon"). The catalogue's sample trends: ground PV and agro-PV -3%/y (floor 50%), rooftop PV -2.5%/y (50%), wind -1.5%/y (60%), battery storage -4%/y (40%); gas, nuclear and the rest have none. These sample values changed the presets' LCOE and OSeMOSYS results (cheaper PV and batteries take part of the firm
+need, so nuclear needs a higher carbon price to be built: `test_system_overrides` uses 8x its break-even instead of 2.5x).
+
 **Channel priority** (`model/priority.ts`, `pages/PriorityPage.tsx`, third tab "תעדוף ערוצים", `/priority`): four
 weights (sustainability = emission reduction, affordability, security, feasibility; `priorityStore.weights`, normalised to
 sum 1) give each channel a merit `Σ w × score` (0..10; feasibility % / 10). Channels are ranked by merit (stable on ties).
@@ -793,7 +800,7 @@ Field names say what they are (v1 → v2): sector `baseTWh` → `baseEnergy` (J)
 `growthRate` / `efficiencyRate`, `nonElectric { fuels, gas, growthRate }`, measures `{ efficiency, saving }` (0..0.4),
 source `capacityGW [{year, gw}]` → `capacity [{year, power}]` (W), `maxGW` → `maxPower`, planParams `slope / rate / step / base`
 (W) and `share`, project `mw` → `power` (W), `progressPct` → `progress`, trilemma `feasibilityPct` → `feasibility`.
-Supply sources may carry economics (all optional): `capitalCost` ($/W), `fixedCost` ($/W/yr), `variableCost` ($/J),
+Supply sources may carry economics (all optional): `capitalCost` ($/W), `capexTrend` (fraction per year) and `capexFloor` (fraction of `capitalCost`), `fixedCost` ($/W/yr), `variableCost` ($/J),
 `operatingLife` (yr), `efficiency`, `inputFuel`, `emissionFactor` (kg CO₂eq/J), `earliestYear`, `realisticYear` (priority tab only: the conservative start year), `profile`, `landUse` (m² per W), `landUseImprovement` (fraction per year).
 `fuel.ts` reads `efficiency` / `emissionFactor` / `inputFuel` from the source (tables only as fallback).
 Demand sectors may carry `endUse` (all optional, per carrier `electricity` / `fuels` / `gas`): `efficiency` (fraction relative to the electric technology),
@@ -943,6 +950,8 @@ solve: nuclear is not built at $0 or 0.4× its break-even price against gas and 
 `carbonShape.test.ts`, `paramTables.test.ts`. Differences from the plan: the shapes live in `carbonShape.ts` (not `lcoe.ts`, which has a Python twin), the preview is an inline SVG
 (not ECharts), a path's years are validated to 2000..2100 (not to the model's years: a point beyond the horizon is harmless), and the gear header shows the LCOE at the saved carbon
 price without the "change" link. Phase 3 (post-run "not chosen" list, run-list label suffix, break-even hints) is in the plan and not started.
+
+**Capital-cost trend (stage A): done.** A supply source may carry `capexTrend` / `capexFloor` (saved in the scenario file): the capex of new capacity changes with its build year, in the LCOE and per model year in the OSeMOSYS model; the optimisation tab's technology table edits both and has an "LCOE for a build year" select (`uiStore.lcoeYear`). Sample trends for PV, wind and batteries in the catalogue. Not built (from the proposal): a free yearly path per cost parameter (stage B) and learning curves by cumulative capacity (stage C; not an LP).
 
 **Not yet built:**
 - Phase 4: hourly profile, sensitivity analysis.

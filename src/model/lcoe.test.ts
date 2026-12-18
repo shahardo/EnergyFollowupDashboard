@@ -5,6 +5,7 @@ import { defaultLcoeSystem, sourceOutputs } from '../data/lcoeSystem';
 import type { SupplySource } from '../schema';
 import {
   breakEvenCarbon,
+  capexAt,
   carbonPriceAt,
   defaultBuildYear,
   flatCarbon,
@@ -29,17 +30,17 @@ const RISING: CarbonPath = {
 const src = (key: string): SupplySource => baselineSupply.sources.find((s) => s.key === key)!;
 
 /** The textbook form with a capital recovery factor: valid for a flat carbon price. */
-function textbook(s: SupplySource, system: LcoeSystem, price: number): number {
+function textbook(s: SupplySource, system: LcoeSystem, price: number, buildYear: number): number {
   const r = system.discountRate;
   const n = s.operatingLife!;
   const crf = r / (1 - (1 + r) ** -n);
   const fuel = s.inputFuel ? (system.fuelPrices[s.inputFuel] ?? 0) / (s.efficiency ?? 1) : 0;
-  const perW = ((s.capitalCost ?? 0) * crf + (s.fixedCost ?? 0)) / (SECONDS_PER_YEAR * s.capacityFactor);
+  const perW = (capexAt(s, buildYear, BASE) * crf + (s.fixedCost ?? 0)) / (SECONDS_PER_YEAR * s.capacityFactor);
   return (perW + (s.variableCost ?? 0) + fuel + (s.emissionFactor ?? 0) * price) * J_PER_MWH;
 }
 
 const round = { capitalCost: 1, fixedCost: 0.02, capacityFactor: 0.5, operatingLife: 20 };
-const fixture = { ...src('wind'), ...round, variableCost: 0, inputFuel: undefined, emissionFactor: 0 };
+const fixture = { ...src('wind'), ...round, variableCost: 0, inputFuel: undefined, emissionFactor: 0, capexTrend: 0 };
 
 describe('carbonPriceAt', () => {
   it('is 0 before the first point, linear between, flat after the last', () => {
@@ -66,7 +67,7 @@ describe('lcoe', () => {
       for (const s of baselineSupply.sources) {
         const res = lcoe(s, system, BASE);
         if (!res) continue;
-        expect(res.lcoe).toBeCloseTo(textbook(s, system, price), 9);
+        expect(res.lcoe).toBeCloseTo(textbook(s, system, price, res.buildYear), 9);
         const p = res.parts;
         expect(p.capex + p.fixed + p.variable + p.fuel + p.carbon).toBeCloseTo(res.lcoe, 9);
       }
@@ -182,5 +183,56 @@ describe('lcoeTable', () => {
     expect(row('gas').breakEven).toBe(0);
     expect(row('solar').breakEven).toBe(0);
     expect(row('coal').breakEven).toBeUndefined();
+  });
+});
+
+describe('capital cost trend', () => {
+  const pv = src('solar');
+
+  it('capexAt follows the trend from the base year and stops at the floor', () => {
+    const s = { capitalCost: 1, capexTrend: -0.05, capexFloor: 0.6 } as SupplySource;
+    expect(capexAt(s, 2025, BASE)).toBe(1);
+    expect(capexAt(s, 2020, BASE)).toBe(1); // no trend up to the base year
+    expect(capexAt(s, 2030, BASE)).toBeCloseTo(0.95 ** 5, 12);
+    expect(capexAt(s, 2050, BASE)).toBe(0.6); // 0.95^25 = 0.28, held at the floor
+    expect(capexAt({ ...s, capexFloor: undefined }, 2050, BASE)).toBeCloseTo(0.95 ** 25, 12);
+    expect(capexAt({ capitalCost: 2, capexTrend: 0.02 } as SupplySource, 2035, BASE)).toBeCloseTo(2 * 1.02 ** 10, 12);
+    expect(capexAt({ capitalCost: 2, capexFloor: 0.5 } as SupplySource, 2040, BASE)).toBe(2); // a floor alone does nothing
+    expect(capexAt({ capexTrend: -0.05 } as SupplySource, 2040, BASE)).toBe(0);
+  });
+
+  it('the catalogue gives PV, wind and batteries a falling cost, and gas and nuclear none', () => {
+    for (const k of ['solar', 'solarAgro', 'solarRooftop', 'wind', 'storage']) {
+      expect(src(k).capexTrend).toBeLessThan(0);
+      expect(src(k).capexTrend).toBeGreaterThan(-0.1);
+      expect(src(k).capexFloor).toBeGreaterThan(0);
+    }
+    expect(src('gas').capexTrend).toBeUndefined();
+    expect(src('nuclear').capexTrend).toBeUndefined();
+  });
+
+  it('the LCOE uses the capex of the build year: only its capex part moves', () => {
+    const early = lcoe(pv, sys, BASE, 2025)!;
+    const late = lcoe(pv, sys, BASE, 2040)!;
+    const factor = capexAt(pv, 2040, BASE) / pv.capitalCost!;
+    expect(factor).toBeGreaterThanOrEqual(0.5);
+    expect(factor).toBeLessThan(1);
+    expect(late.parts.capex).toBeCloseTo(early.parts.capex * factor, 9);
+    for (const k of ['fixed', 'variable', 'fuel', 'carbon'] as const) expect(late.parts[k]).toBeCloseTo(early.parts[k], 9);
+    expect(late.lcoe).toBeLessThan(early.lcoe);
+    const flat = { ...pv, capexTrend: 0 };
+    expect(lcoe(flat, sys, BASE, 2040)!.lcoe).toBe(lcoe(flat, sys, BASE, 2025)!.lcoe);
+  });
+
+  it('lcoeTable builds each plant in the chosen year or its first possible year, whichever is later', () => {
+    const outputs = sourceOutputs(catalog.sources);
+    const at2040 = lcoeTable(baselineSupply, sys, BASE, outputs, 2040);
+    const first = lcoeTable(baselineSupply, sys, BASE, outputs);
+    const get = (rows: typeof at2040, k: string) => rows.find((r) => r.key === k)!;
+    expect(get(at2040, 'solar').buildYear).toBe(2040);
+    expect(get(first, 'solar').buildYear).toBe(BASE);
+    expect(get(at2040, 'solar').lcoe!).toBeLessThan(get(first, 'solar').lcoe!);
+    expect(get(at2040, 'nuclear').buildYear).toBe(Math.max(2040, src('nuclear').earliestYear!));
+    expect(get(at2040, 'storage').unavailable).toBe('noEnergy');
   });
 });

@@ -98,8 +98,10 @@ export const RunTechnologySchema = z.object({
   carrier: z.enum(['electricity', 'fuels', 'gas']).nullish(),
   inputs: z.record(z.string(), num),
   outputs: z.array(z.string()),
-  /** M$/GW = $/kW. */
+  /** M$/GW = $/kW; for a cost that follows the build year, the base year's value. */
   capex: nullableNum,
+  /** The horizon year's capex when it differs from the base year's (a cost trend); absent otherwise and in older runs. */
+  capexEnd: z.number().nullish(),
   /** $/kW per year. */
   opexFixed: nullableNum,
   /** M$/PJ = $/GJ. */

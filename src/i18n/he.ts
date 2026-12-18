@@ -74,6 +74,8 @@ export const he = {
       enabled: 'פעיל',
       earliestYear: 'שנת התחלה',
       capitalCost: 'CAPEX',
+      capexTrend: 'מגמת CAPEX',
+      capexFloor: 'רצפת CAPEX',
       fixedCost: 'OPEX F',
       variableCost: 'OPEX V',
       operatingLife: 'חיים',
@@ -87,6 +89,8 @@ export const he = {
     },
     columnUnits: {
       capitalCost: '$/kW',
+      capexTrend: '%/y',
+      capexFloor: '%',
       fixedCost: '$/kW/y',
       variableCost: '$/MWh',
       operatingLife: 'y',
@@ -105,6 +109,18 @@ export const he = {
       cap: (gw: string) => `תקרה ⁦${gw} GW⁩`,
       cap0: 'תקרה 0',
       rate0: 'קצב 0',
+    },
+    /** The capital-cost trend: how the CAPEX of new capacity changes with the build year (a source field, saved in the scenario). */
+    capexTrend: {
+      hint: 'שינוי שנתי בעלות ההון של קיבולת חדשה (שלילי = זולה יותר), לפי שנת הבנייה. מה שכבר נבנה שומר על המחיר שלו.',
+      floorHint: 'הנמוך שאליו העלות יורדת, באחוז מה-CAPEX ההתחלתי. 0 = בלי רצפה.',
+      atYear: (year: number, usdPerKw: string) => `CAPEX לבנייה ב-${year}: ⁦$${usdPerKw}/kW⁩`,
+    },
+    /** The build year the LCOE assumes (shared by the table and the source gear's header). */
+    lcoeYear: {
+      label: 'LCOE לבנייה ב:',
+      earliest: 'שנת ההתחלה של כל מקור',
+      hint: 'מקור שיכול להיבנות רק אחרי השנה שנבחרה נבנה בשנת ההתחלה שלו. ה-CAPEX של המקור הוא זה של שנת הבנייה.',
     },
     noEnergy: 'מספק קיבולת, לא אנרגיה',
     needsElectricity: 'צורך חשמל של המערכת; העלות ידועה רק אחרי הרצה',

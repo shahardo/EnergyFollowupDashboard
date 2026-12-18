@@ -211,7 +211,9 @@ def test_carbon_price_flips_nuclear_and_the_cost_is_split_from_the_carbon_charge
     _, low = _solve(d, s, {"carbonPrice": flat_carbon(0.4 * be, base_year)})
     assert nuclear_2050(low) < 0.05
 
-    m_hi, high = _solve(d, s, {"carbonPrice": flat_carbon(2.5 * be, base_year)})
+    # The LCOE is a screening number: PV and batteries whose capex falls with the build year (capexTrend) take part of
+    # the firm need, so the solver builds nuclear only well above the break-even (2.5x was enough with a flat capex).
+    m_hi, high = _solve(d, s, {"carbonPrice": flat_carbon(8 * be, base_year)})
     assert nuclear_2050(high) > 0.1  # built (build rate and the other firm sources keep it well under its potential)
     assert high["carbonCharge"] > 0
     # the reported cost leaves the carbon charge out, and the two add up to what the solver minimised

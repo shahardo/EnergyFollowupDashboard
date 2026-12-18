@@ -126,4 +126,14 @@ describe('the LCOE reads the overrides', () => {
     const row = (t: typeof base) => t.rows.find((r) => r.key === 'gas')!.lcoe!;
     expect(row(priced)).toBeGreaterThan(row(base));
   });
+
+  it('the cached table follows the build year, and a later year makes PV cheaper (its capex falls)', () => {
+    const first = lcoeFor(supply, 2025, NO_OVERRIDES, 2050);
+    const later = lcoeFor(supply, 2025, NO_OVERRIDES, 2050, 2040);
+    expect(later).not.toBe(first);
+    expect(lcoeFor(supply, 2025, NO_OVERRIDES, 2050, 2040)).toBe(later);
+    const pv = (t: typeof first) => t.rows.find((r) => r.key === 'solar')!;
+    expect(pv(later).buildYear).toBe(2040);
+    expect(pv(later).lcoe!).toBeLessThan(pv(first).lcoe!);
+  });
 });

@@ -59,6 +59,11 @@ interface UiState {
   /** The efficiency and saving bands in the demand chart: true = bold, false = light and faint. */
   reductionBold: boolean;
   /**
+   * The year the LCOE assumes new plants are built in (the optimisation tab's table and the source gear's header):
+   * a plant is built in this year, or in its first possible year when that is later. null = each source's first year.
+   */
+  lcoeYear: number | null;
+  /**
    * The expanded groups (second detail level), shared by every chart and panel on every tab. Namespaced keys:
    * `sector:<key>` (demand main sector), `dcarrier:<c>` (demand carrier), `cat:<category>` (supply category),
    * `scarrier:<c>` (supply carrier). See `model/groups.ts`.
@@ -77,6 +82,7 @@ interface UiState {
   setSupplyLimit: (v: SupplyLimit) => void;
   setTrackingYear: (y: TrackingYear) => void;
   setReductionBold: (v: boolean) => void;
+  setLcoeYear: (y: number | null) => void;
   /** Expands a collapsed group or collapses an expanded one. */
   toggleExpanded: (key: string) => void;
   /** Expands (open = true) or collapses exactly these groups, leaving the others as they are (a panel's "all" buttons). */
@@ -97,6 +103,7 @@ export const useUiStore = create<UiState>()(
       supplyLimit: 'free',
       trackingYear: 2035,
       reductionBold: true,
+      lcoeYear: null,
       expanded: [],
       autofillOpen: false,
       setAutofillOpen: (autofillOpen) => set({ autofillOpen }),
@@ -110,6 +117,7 @@ export const useUiStore = create<UiState>()(
       setSupplyLimit: (supplyLimit) => set({ supplyLimit }),
       setTrackingYear: (trackingYear) => set({ trackingYear }),
       setReductionBold: (reductionBold) => set({ reductionBold }),
+      setLcoeYear: (lcoeYear) => set({ lcoeYear }),
       setExpandedKeys: (keys, open) =>
         set((st) => ({
           expanded: open
@@ -136,6 +144,7 @@ export const useUiStore = create<UiState>()(
         supplyLimit: st.supplyLimit,
         trackingYear: st.trackingYear,
         reductionBold: st.reductionBold,
+        lcoeYear: st.lcoeYear,
         expanded: st.expanded,
       }),
       // Even state persisted by an older version (with autofillOpen) doesn't open the panel.
@@ -153,6 +162,9 @@ export const useUiStore = create<UiState>()(
           ...(p.supplyLimit && SUPPLY_LIMITS.includes(p.supplyLimit) ? { supplyLimit: p.supplyLimit } : {}),
           ...(p.trackingYear && TRACKING_YEARS.includes(p.trackingYear) ? { trackingYear: p.trackingYear } : {}),
           ...(typeof p.reductionBold === 'boolean' ? { reductionBold: p.reductionBold } : {}),
+          ...(p.lcoeYear === null || (Number.isInteger(p.lcoeYear) && p.lcoeYear! >= 2000 && p.lcoeYear! <= 2100)
+            ? { lcoeYear: p.lcoeYear }
+            : {}),
           ...(Array.isArray(p.expanded) && p.expanded.every((k) => typeof k === 'string')
             ? { expanded: [...new Set(p.expanded)] }
             : // The old "split transport" checkbox becomes the expanded transport group.

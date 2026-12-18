@@ -229,6 +229,17 @@ export const SupplySourceSchema = z.object({
   maxPower: z.number().nonnegative().optional(),
   /** Capital cost ($ per W of power). */
   capitalCost: z.number().nonnegative().optional(),
+  /**
+   * The yearly change of the capital cost of newly built capacity (fraction per year after the base year, negative =
+   * cheaper: -0.03 is 3% less each year). The cost of capacity built in year y is
+   * `capitalCost × max(capexFloor, (1 + capexTrend)^(y − baseYear))`; capacity already built keeps its cost. Missing = 0.
+   */
+  capexTrend: z.number().min(-0.5).max(0.5).optional(), // = ECONOMICS_LIMITS.capexTrend
+  /**
+   * The lowest the capital cost of new capacity falls to, as a fraction of `capitalCost` (0.5 = half). Only meaningful
+   * with a falling `capexTrend`. Missing = no floor.
+   */
+  capexFloor: fraction.optional(),
   /** Fixed operating cost ($ per W per year). */
   fixedCost: z.number().nonnegative().optional(),
   /** Variable operating cost ($ per J of output; without the fuel price, which comes from the fuel source). */
@@ -275,6 +286,8 @@ export const ECONOMICS_LIMITS = {
   operatingLife: { min: 1 },
   /** Fraction: 1%. */
   efficiency: { min: 0.01 },
+  /** Yearly change of the capital cost of new capacity (fraction per year); the schema's own range. */
+  capexTrend: { min: -0.5, max: 0.5 },
 } as const;
 
 /** A supply scenario: the sources and the auto-fill order (fillPriority, source keys). */

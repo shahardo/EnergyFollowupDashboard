@@ -90,3 +90,15 @@ describe('paramTables', () => {
     expect(cellText(null)).toBe('—');
   });
 });
+
+describe('a capital cost that follows the build year', () => {
+  it('shows the base year and the horizon value in the technologies table', () => {
+    const withTrend = {
+      ...params,
+      technologies: params.technologies.map((x) => (x.id === 'PWR_gas' ? { ...x, capex: 600, capexEnd: 300 } : x)),
+    };
+    const col = (p: typeof params) => paramTable(p, 'technologies').rows[0]![5];
+    expect(col(withTrend)).toBe('600 → 300');
+    expect(col(params)).toBe(1000); // no capexEnd (an older run, or a source with no trend): the plain number
+  });
+});

@@ -419,6 +419,16 @@
               "type": "number",
               "minimum": 0
             },
+            "capexTrend": {
+              "type": "number",
+              "minimum": -0.5,
+              "maximum": 0.5
+            },
+            "capexFloor": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
             "fixedCost": {
               "type": "number",
               "minimum": 0

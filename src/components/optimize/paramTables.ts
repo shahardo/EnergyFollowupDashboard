@@ -113,7 +113,8 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
             .map(([k, v]) => `${k} ×${formatNumber(v)}`)
             .join(', '),
           x.outputs.join(', '),
-          x.capex,
+          // A cost that follows the build year shows "base year → horizon" (like the fuel prices)
+          x.capex !== null && x.capexEnd != null ? `${formatNumber(x.capex)} → ${formatNumber(x.capexEnd)}` : x.capex,
           x.opexFixed,
           x.opexVariable,
           x.operatingLife,

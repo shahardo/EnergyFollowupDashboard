@@ -24,7 +24,7 @@ from typing import Literal
 from ..core import linear_share
 from ..data import PLAN_BASE_YEAR, catalog, read_json
 from ..demand import project_sub_sectors, sub_fuel_share
-from ..lcoe import carbon_price_at, flat_carbon, fuel_price_at
+from ..lcoe import capex_at, carbon_price_at, flat_carbon, fuel_price_at
 from ..plan import project_non_electric
 from ..supply import compute_demand_series, source_capacity
 from ..units import SECONDS_PER_YEAR
@@ -254,11 +254,18 @@ def _mode(inputs: dict, outputs: dict, cost: float | dict = 0.0, co2: float = 0.
     return m
 
 
-def _economics(x: dict) -> dict:
-    """עלות הון, עלות קבועה ואורך חיים ביחידות המודל."""
+def _economics(x: dict, years: list[int] | None = None) -> dict:
+    """עלות הון, עלות קבועה ואורך חיים ביחידות המודל.
+
+    With `years`, a source whose capital cost has a trend (`capexTrend`) gets one capex per model year: OSeMOSYS
+    prices the capacity added in a year at that year's value, so the cost follows the build year only.
+    """
     out: dict = {}
     if x.get("capitalCost"):
-        out["capex"] = x["capitalCost"] * CAPEX_FACTOR
+        if years and x.get("capexTrend"):
+            out["capex"] = {str(y): capex_at(x, y, years[0]) * CAPEX_FACTOR for y in years}
+        else:
+            out["capex"] = x["capitalCost"] * CAPEX_FACTOR
     if x.get("fixedCost"):
         out["opex_fixed"] = x["fixedCost"] * CAPEX_FACTOR
     if x.get("operatingLife"):
@@ -373,7 +380,7 @@ def _source_tech(src: dict, cat: dict, mode: RunMode, years: list[int]) -> dict:
     t: dict = {
         "id": cat["technology"],
         "capacity_activity_unit_ratio": PJ_PER_GW_YEAR,
-        **_economics(src),
+        **_economics(src, years),
         "operating_modes": [_mode(inputs, outputs, cost=var, co2=co2 if outputs else 0.0)],
         "include_in_joint_reserve_margin": float(src["capacityCredit"]),
     }

@@ -213,6 +213,8 @@ class SupplySource(Model):
     retireYear: Year | None = None
     maxPower: NonNeg | None = None
     capitalCost: NonNeg | None = None
+    capexTrend: Annotated[float, Field(ge=-0.5, le=0.5)] | None = None
+    capexFloor: Unit | None = None
     fixedCost: NonNeg | None = None
     variableCost: NonNeg | None = None
     operatingLife: Annotated[int, Field(gt=0)] | None = None

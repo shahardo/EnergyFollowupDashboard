@@ -6,6 +6,7 @@ import { lcoeTable, type LcoeRow, type LcoeSystem } from '../model/lcoe';
 import { useDemandStore } from './demandStore';
 import { NO_OVERRIDES, useModelStore } from './modelStore';
 import { useSupplyStore } from './supplyStore';
+import { useUiStore } from './uiStore';
 
 const OUTPUTS = sourceOutputs(catalog.sources);
 
@@ -16,6 +17,7 @@ let cache: {
   overrides: SystemOverrides;
   baseYear: number;
   horizonYear: number | undefined;
+  fromYear: number | undefined;
   value: { system: LcoeSystem; rows: LcoeRow[] };
 } | null = null;
 
@@ -28,29 +30,33 @@ export function lcoeFor(
   baseYear: number,
   overrides: SystemOverrides = NO_OVERRIDES,
   horizonYear?: number,
+  fromYear?: number,
 ): { system: LcoeSystem; rows: LcoeRow[] } {
   if (
     cache?.supply !== supply ||
     cache.baseYear !== baseYear ||
     cache.horizonYear !== horizonYear ||
+    cache.fromYear !== fromYear ||
     cache.overrides !== overrides
   ) {
     const system = effectiveLcoeSystem(overrides, baseYear, horizonYear);
-    cache = { supply, overrides, baseYear, horizonYear, value: { system, rows: lcoeTable(supply, system, baseYear, OUTPUTS) } };
+    const rows = lcoeTable(supply, system, baseYear, OUTPUTS, fromYear);
+    cache = { supply, overrides, baseYear, horizonYear, fromYear, value: { system, rows } };
   }
   return cache.value;
 }
 
 /**
  * The LCOE table of the active supply scenario at the system assumptions (the sample values with the user's overrides
- * from `modelStore`), with its row index by key.
+ * from `modelStore`) and the build year chosen in `uiStore.lcoeYear`, with its row index by key.
  */
 export function useLcoe() {
   const supply = useSupplyStore((s) => s.scenario);
   const baseYear = useDemandStore((s) => s.scenario.baseYear);
   const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
   const overrides = useModelStore((s) => s.overrides);
-  const { system, rows } = lcoeFor(supply, baseYear, overrides, horizonYear);
+  const fromYear = useUiStore((s) => s.lcoeYear) ?? undefined;
+  const { system, rows } = lcoeFor(supply, baseYear, overrides, horizonYear, fromYear);
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows]);
   return { system, rows, byKey, baseYear };
 }

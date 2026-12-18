@@ -148,6 +148,11 @@ describe('source edits that would not load again', () => {
     expect(sanitizeSourcePatch({ operatingLife: 12.6 }).operatingLife).toBe(13);
     expect(sanitizeSourcePatch({ capitalCost: -3 }).capitalCost).toBe(0);
     expect('operatingLife' in sanitizeSourcePatch({ operatingLife: Number.NaN })).toBe(false);
+    // the capital-cost trend and floor stay inside the schema's ranges, and a non-number is dropped
+    expect(sanitizeSourcePatch({ capexTrend: -0.9, capexFloor: 1.5 })).toEqual({ capexTrend: -0.5, capexFloor: 1 });
+    expect(sanitizeSourcePatch({ capexTrend: 0.9, capexFloor: -1 })).toEqual({ capexTrend: 0.5, capexFloor: 0 });
+    expect(sanitizeSourcePatch({ capexTrend: -0.03 }).capexTrend).toBe(-0.03);
+    expect('capexTrend' in sanitizeSourcePatch({ capexTrend: Number.NaN })).toBe(false);
     expect(sanitizeSourcePatch({ efficiency: 0.5, enabled: true })).toEqual({ efficiency: 0.5, enabled: true });
   });
 

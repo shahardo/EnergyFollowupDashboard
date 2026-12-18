@@ -19,6 +19,8 @@ const LEGACY_LABELS: Record<string, string[]> = {
 /** The economic and technical fields of a source (new in v2), which a source without a value gets from the base. */
 const ECONOMIC_FIELDS = [
   'capitalCost',
+  'capexTrend',
+  'capexFloor',
   'fixedCost',
   'variableCost',
   'operatingLife',
