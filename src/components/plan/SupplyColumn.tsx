@@ -1,4 +1,5 @@
-import { Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, Paper, Text, Title } from '@mantine/core';
+import classes from './planColumns.module.css';
 import { useMemo } from 'react';
 import { SUPPLY_PRESETS } from '../../data/baseline';
 import { he } from '../../i18n/he';
@@ -75,10 +76,13 @@ export function SupplyColumn() {
   const header = { title: he.viewBy.supplyLabel, titleControls, controls };
 
   return (
-    <Stack gap="sm">
-      {limited ? <SupplyChartLimited {...header} /> : <SupplyChartFree {...header} />}
-      {limited && <ShortfallAlert />}
+    <div className={classes.column}>
+      <div className={classes.top}>
+        {limited ? <SupplyChartLimited {...header} /> : <SupplyChartFree {...header} />}
+        {limited && <ShortfallAlert />}
+      </div>
 
+      <div className={classes.bottom}>
       <Paper withBorder p="sm" radius="md">
         <Group justify="space-between" mb={4} wrap="nowrap">
           <Title order={3} fz="sm">
@@ -113,6 +117,7 @@ export function SupplyColumn() {
 
       {!limited && <CoveragePanel />}
       {!limited && <AutoFillPanel />}
-    </Stack>
+      </div>
+    </div>
   );
 }
