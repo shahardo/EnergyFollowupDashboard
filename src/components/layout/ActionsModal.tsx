@@ -6,6 +6,7 @@ import {
   Group,
   Modal,
   Select,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Text,
@@ -23,6 +24,7 @@ import { useDemandStore } from '../../store/demandStore';
 import { useProjectsStore } from '../../store/projectsStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useUiStore } from '../../store/uiStore';
+import type { Look } from '../../theme/look';
 import { ActionHeader, Card, PairRow } from './actionParts';
 import { CompareIcon, CopyIcon, FolderIcon, ResetIcon, SaveIcon, TableIcon } from './icons';
 import { ServerCard } from './ServerCard';
@@ -43,6 +45,8 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
   const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
   const targetYear = useUiStore((s) => s.targetYear);
   const setTargetYear = useUiStore((s) => s.setTargetYear);
+  const look = useUiStore((s) => s.look);
+  const setLook = useUiStore((s) => s.setLook);
   const years = useMemo(() => yearRange(baseYear, horizonYear).map(String), [baseYear, horizonYear]);
   // A target year that was saved outside the scenario's range (for example after opening another file) is shown as the nearest year in the range.
   const shownTarget = clamp(targetYear, baseYear, horizonYear);
@@ -228,6 +232,28 @@ export function ActionsModal({ opened, onClose, tab, actions, onReset }: Props) 
               </Button>
             )}
           </Group>
+        </Group>
+
+        <Divider />
+        <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+          <div>
+            <Text size="sm" fw={600}>
+              {t.look}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {t.lookDesc}
+            </Text>
+          </div>
+          <SegmentedControl
+            size="xs"
+            aria-label={t.look}
+            value={look}
+            onChange={(v) => setLook(v as Look)}
+            data={[
+              { value: 'flat', label: t.lookFlat },
+              { value: 'violet', label: t.lookViolet },
+            ]}
+          />
         </Group>
 
         <Divider />

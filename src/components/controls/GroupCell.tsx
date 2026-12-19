@@ -2,7 +2,7 @@ import { Collapse, SimpleGrid, Text } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { useUiStore } from '../../store/uiStore';
 import classes from './GroupCell.module.css';
-import { ColorSquare } from './inputs';
+import { ItemIcon } from './ItemIcon';
 
 /**
  * A top-level panel row held to half the width (the first column of the same two-column grid the items use), so its
@@ -55,12 +55,15 @@ export function GroupCell({
 export function SummaryRow({
   leading,
   color,
+  iconKey,
   label,
   note,
   side,
 }: {
   leading?: ReactNode;
   color: string;
+  /** The key of the row's icon (see `ItemIcon`). */
+  iconKey?: string;
   label: string;
   note?: string;
   side?: string;
@@ -70,7 +73,7 @@ export function SummaryRow({
     <div className={classes.summary}>
       <div className={classes.summaryName}>
         {leading}
-        <ColorSquare color={color} />
+        <ItemIcon iconKey={iconKey} color={color} />
         <Text size="sm" fw={500} truncate="end" title={label}>
           {label}
         </Text>

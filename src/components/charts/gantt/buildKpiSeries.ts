@@ -2,8 +2,12 @@ import { PROJECT_STATUSES } from '../../../model/projects';
 import { he } from '../../../i18n/he';
 import { fmt, ltr } from '../../../utils/format';
 import { NEUTRAL_GRAY } from '../palette';
-import { textWidth } from '../echartsCore';
+import { textWidth, themeColors } from '../echartsCore';
+import { iconDataUrl } from './iconImage';
 import { statusColors, type Api, type GanttCtx, type Params } from './ganttTypes';
+
+/** The side (px) of a source's icon tile in its KPI box. */
+const ICON_SIZE = 18;
 
 /** The KPI box of each source (name, status pills, % and bar) with the rotated new-GW target box (series `kpi`). */
 export function buildKpiSeries(c: GanttCtx) {
@@ -28,22 +32,31 @@ export function buildKpiSeries(c: GanttCtx) {
       const bx = tx + targetW + 4;
       const right = bx + kpiW;
       const pad = narrow ? 6 : 8;
-      const boxFill = dark ? '#26214a' : '#ffffff';
+      const boxFill = themeColors(dark).bg;
       const worst = s.counts.delayed > 0 ? 'delayed' : s.counts['at-risk'] > 0 ? 'at-risk' : 'on-track';
       const tone = s.progressPct === null ? NEUTRAL_GRAY : statusColors[worst];
       const children: object[] = [
         { type: 'rect', shape: { x: bx, y: top, width: kpiW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
         { type: 'rect', shape: { x: tx, y: top, width: targetW, height: h, r: 6 }, style: { fill: boxFill, stroke: grid, lineWidth: 1 } },
       ];
-      // Row 1 (adjacent to the top of the box): a colour square and the name (on the right), status pills (on the left).
+      // Row 1 (adjacent to the top of the box): the source's icon tile and name (on the right), status pills (on the left).
       const l1 = top + pad + 8;
-      const sq = 10;
-      children.push({
-        type: 'rect',
-        silent: true,
-        shape: { x: right - pad - sq, y: l1 - sq / 2, width: sq, height: sq, r: 2 },
-        style: { fill: channelColor(s.key) },
-      });
+      const icon = iconDataUrl(s.key, channelColor(s.key), boxFill, dark, ICON_SIZE);
+      const sq = icon ? ICON_SIZE : 10;
+      children.push(
+        icon
+          ? {
+              type: 'image',
+              silent: true,
+              style: { image: icon, x: right - pad - sq, y: l1 - sq / 2, width: sq, height: sq },
+            }
+          : {
+              type: 'rect',
+              silent: true,
+              shape: { x: right - pad - sq, y: l1 - sq / 2, width: sq, height: sq, r: 2 },
+              style: { fill: channelColor(s.key) },
+            },
+      );
       const pillFs = narrow ? 9 : 10;
       const pillH = narrow ? 14 : 16;
       let px = bx + pad;
@@ -124,7 +137,7 @@ export function buildKpiSeries(c: GanttCtx) {
           type: 'rect',
           silent: true,
           shape: { x: bx + pad, y: l2 - 3, width: barW, height: 6, r: 3 },
-          style: { fill: dark ? '#302b55' : '#e6e8f5' },
+          style: { fill: themeColors(dark).track },
         },
         {
           type: 'rect',

@@ -47,7 +47,7 @@ export function TrilemmaPage() {
       </div>
       <SimpleGrid cols={{ base: 2, sm: 3, md: 4, lg: 5 }} spacing="sm">
         {sources.map((s, i) => {
-          const props = { label: s.label, score: scoreFor(s.key), hue: trilemmaHue(i, sources.length) };
+          const props = { label: s.label, iconKey: s.key, score: scoreFor(s.key), hue: trilemmaHue(i, sources.length) };
           return pyramid ? (
             <PyramidCard key={s.key} {...props} view={view} onView={setView} />
           ) : (

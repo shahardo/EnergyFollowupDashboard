@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenGroups, groupBy, groupTotal, isExpandable, type SeriesGroup } from './groups';
+import { flattenGroups, groupBy, groupTotal, iconKeyOfGroup, isExpandable, type SeriesGroup } from './groups';
 
 const shade = (c: string, n: number) => Array.from({ length: n }, (_, i) => `${c}-${i}`);
 const g: SeriesGroup = {
@@ -42,5 +42,13 @@ describe('groups', () => {
       ['cat:y', ['b']],
       ['cat:x', ['a', 'c']],
     ]);
+  });
+});
+
+describe('iconKeyOfGroup', () => {
+  it('drops the namespace', () => {
+    expect(iconKeyOfGroup('cat:solar')).toBe('solar');
+    expect(iconKeyOfGroup('scarrier:fuels')).toBe('fuels');
+    expect(iconKeyOfGroup('plain')).toBe('plain');
   });
 });

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DEFAULT_LOOK, LOOKS, type Look } from '../theme/look';
+import { omit } from '../utils/omit';
 import { safeJSONStorage } from './safeStorage';
 
 /**
@@ -56,6 +58,8 @@ interface UiState {
   supplyLimit: SupplyLimit;
   /** Reference year for the tracking cards: counts tasks planned to finish by its end. */
   trackingYear: TrackingYear;
+  /** The look of the app: violet (default) or flat. Applied to `<html>` by `main.tsx`. */
+  look: Look;
   /** The efficiency and saving bands in the demand chart: true = bold, false = light and faint. */
   reductionBold: boolean;
   /**
@@ -77,6 +81,7 @@ interface UiState {
   setSupplyLimit: (v: SupplyLimit) => void;
   setTrackingYear: (y: TrackingYear) => void;
   setReductionBold: (v: boolean) => void;
+  setLook: (v: Look) => void;
   /** Expands a collapsed group or collapses an expanded one. */
   toggleExpanded: (key: string) => void;
   /** Expands (open = true) or collapses exactly these groups, leaving the others as they are (a panel's "all" buttons). */
@@ -96,6 +101,7 @@ export const useUiStore = create<UiState>()(
       supplyView: 'sources',
       supplyLimit: 'free',
       trackingYear: 2035,
+      look: DEFAULT_LOOK,
       reductionBold: true,
       expanded: [],
       autofillOpen: false,
@@ -110,6 +116,7 @@ export const useUiStore = create<UiState>()(
       setSupplyLimit: (supplyLimit) => set({ supplyLimit }),
       setTrackingYear: (trackingYear) => set({ trackingYear }),
       setReductionBold: (reductionBold) => set({ reductionBold }),
+      setLook: (look) => set({ look }),
       setExpandedKeys: (keys, open) =>
         set((st) => ({
           expanded: open
@@ -124,7 +131,9 @@ export const useUiStore = create<UiState>()(
     {
       name: 'energy-dashboard/ui',
       storage: safeJSONStorage,
-      version: 1,
+      // 2: the look was persisted before violet became the default, so a stored 'flat' was only the old default, not a choice
+      version: 2,
+      migrate: (persisted) => omit((persisted ?? {}) as Partial<UiState>, 'look') as UiState,
       partialize: (st) => ({
         targetYear: st.targetYear,
         units: st.units,
@@ -135,6 +144,7 @@ export const useUiStore = create<UiState>()(
         supplyView: st.supplyView,
         supplyLimit: st.supplyLimit,
         trackingYear: st.trackingYear,
+        look: st.look,
         reductionBold: st.reductionBold,
         expanded: st.expanded,
       }),
@@ -152,6 +162,7 @@ export const useUiStore = create<UiState>()(
           ...(p.supplyView && SUPPLY_VIEWS.includes(p.supplyView) ? { supplyView: p.supplyView } : {}),
           ...(p.supplyLimit && SUPPLY_LIMITS.includes(p.supplyLimit) ? { supplyLimit: p.supplyLimit } : {}),
           ...(p.trackingYear && TRACKING_YEARS.includes(p.trackingYear) ? { trackingYear: p.trackingYear } : {}),
+          ...(p.look && LOOKS.includes(p.look) ? { look: p.look } : {}),
           ...(typeof p.reductionBold === 'boolean' ? { reductionBold: p.reductionBold } : {}),
           ...(Array.isArray(p.expanded) && p.expanded.every((k) => typeof k === 'string')
             ? { expanded: [...new Set(p.expanded)] }

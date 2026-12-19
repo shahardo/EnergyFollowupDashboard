@@ -12,8 +12,9 @@
   margin-top: 8px;
 }
 
-/* One source: a square tile with its icon; --c is the source colour. On = a solid light fill of the colour (no outline) and
-   a raised look; off (below) = a very light, flat tint of the same colour, so the two states differ at a glance. */
+/* One source: a square tile with its icon; --c is the source colour. Flat look: a light tint with a coloured bottom edge; an
+   inactive source is gray and dim. Violet look (below): on = a solid light fill (no outline) and a raised look, off = a very
+   light, flat tint of the same colour. */
 /* `.grid .tile` (two classes) so Mantine's UnstyledButton reset, one class, never wins whatever the stylesheet order */
 .grid .tile {
   display: inline-flex;
@@ -21,11 +22,11 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 0;
-  background: color-mix(in srgb, var(--c) 36%, var(--surface));
-  color: color-mix(in srgb, var(--c) 55%, var(--ink));
-  box-shadow: var(--shadow-button);
+  border-bottom: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 18%, var(--mantine-color-body));
+  color: color-mix(in srgb, var(--c) 62%, var(--mantine-color-text));
   transition:
     opacity 120ms ease,
     background 120ms ease,
@@ -34,23 +35,55 @@
 }
 
 .grid .tile:hover {
-  background: color-mix(in srgb, var(--c) 52%, var(--surface));
+  background: color-mix(in srgb, var(--c) 30%, var(--mantine-color-body));
 }
 
 .grid .tile:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 1px;
 }
 
-/* An inactive source: the same colour as a very light, flat tint (no shadow, faded icon) */
+/* An inactive source: gray and dim, no colour edge */
 .grid .tile.off {
-  background: color-mix(in srgb, var(--c) 9%, var(--surface));
-  color: color-mix(in srgb, var(--c) 45%, var(--surface));
-  box-shadow: none;
+  --c: var(--mantine-color-gray-5);
+  opacity: 0.4;
+  filter: grayscale(1);
+  border-bottom-color: transparent;
+  background: transparent;
 }
 
 .grid .tile.off:hover {
-  background: color-mix(in srgb, var(--c) 18%, var(--surface));
+  opacity: 0.7;
+  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+}
+
+:global(:root[data-look='violet']) .grid .tile {
+  border-radius: 10px;
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--c) 36%, var(--surface));
+  color: color-mix(in srgb, var(--c) 55%, var(--ink));
+  box-shadow: var(--shadow-button);
+
+  &:hover {
+    background: color-mix(in srgb, var(--c) 52%, var(--surface));
+  }
+
+  &:focus-visible {
+    outline-offset: 3px;
+  }
+
+  /* off: the same colour as a very light, flat tint (no shadow, faded icon) */
+  &.off {
+    opacity: 1;
+    filter: none;
+    background: color-mix(in srgb, var(--c) 9%, var(--surface));
+    color: color-mix(in srgb, var(--c) 45%, var(--surface));
+    box-shadow: none;
+
+    &:hover {
+      background: color-mix(in srgb, var(--c) 18%, var(--surface));
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

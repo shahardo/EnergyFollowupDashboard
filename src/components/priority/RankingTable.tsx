@@ -9,7 +9,7 @@ import { usePriorityStore } from '../../store/priorityStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { fmt } from '../../utils/format';
 import { colorFor, sourceColors } from '../charts/palette';
-import { ColorSquare } from '../controls/inputs';
+import { ItemIcon } from '../controls/ItemIcon';
 import { AXIS_COLORS } from './PriorityControls';
 
 interface Props {
@@ -92,7 +92,7 @@ export function RankingTable({ scenario, result, scoreOf, maxPower, startYears, 
                 <Table.Td>{rank + 1}</Table.Td>
                 <Table.Td>
                   <Group gap={6} wrap="nowrap">
-                    <ColorSquare color={colorFor(sourceColors, s.key, i)} />
+                    <ItemIcon iconKey={s.key} color={colorFor(sourceColors, s.key, i)} />
                     <Text size="sm" fw={500} style={{ whiteSpace: 'nowrap' }}>
                       {s.label}
                     </Text>

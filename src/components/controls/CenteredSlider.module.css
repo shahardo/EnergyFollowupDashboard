@@ -1,7 +1,7 @@
 /* Row: name | axis with thumb | side value | three-dots button */
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) 5.5rem 1.75rem;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 5.5rem 1.75rem;
   align-items: center;
   column-gap: 12px;
   row-gap: 2px;
@@ -24,7 +24,7 @@
 
 /* פירוט בינוני: בלי עמודת הערך בצד, והשם באותה שורה עם הסליידר (לפני שאילתות ה-container, כדי שהן יגברו עליו) */
 .row.medium {
-  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) 1.75rem;
+  grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr) 1.75rem;
 }
 
 /* השורה מגיבה לרוחב התא שלה (למשל עמודה אחת מתוך שתיים), לא לרוחב המסך */
@@ -42,7 +42,7 @@
     grid-column: 1 / -1;
   }
   .row.medium {
-    grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) 1.75rem;
+    grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 1.75rem;
     column-gap: 8px;
   }
   .row.medium .name {

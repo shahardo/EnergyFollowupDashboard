@@ -59,6 +59,7 @@ export function FuelRows({ gear }: Props) {
           leading={spacer}
           label={label}
           color={colorFor(sourceColors, key, 0)}
+          iconKey={key}
           value={value}
           range={centeredRange(Math.round(bands.preset[key].share * 100), 10, 0)}
           onChange={(v) => set({ share: Math.round(v) / 100 })}
@@ -86,7 +87,7 @@ export function FuelRows({ gear }: Props) {
 
   const residual = (key: string, color: string) => (
     <HalfRow key={key}>
-      <SummaryRow leading={spacer} color={color} label={t.sources[key]!} note={t.residual} side={`${fmt(twh(key), 0)} TWh`} />
+      <SummaryRow leading={spacer} color={color} iconKey={key} label={t.sources[key]!} note={t.residual} side={`${fmt(twh(key), 0)} TWh`} />
     </HalfRow>
   );
 

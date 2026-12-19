@@ -65,7 +65,7 @@
   &[data-active] {
     opacity: 1;
     background: var(--surface);
-    box-shadow: var(--shadow-thumb);
+    box-shadow: var(--shadow-seg);
   }
 
   &:focus-visible {

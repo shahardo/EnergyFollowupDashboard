@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useMemo } from 'react';
 import { he } from '../../i18n/he';
-import { flattenGroups, isExpandable, leafColors, liveChildren, type SeriesGroup } from '../../model/groups';
+import { flattenGroups, iconKeyOfGroup, isExpandable, leafColors, liveChildren, type SeriesGroup } from '../../model/groups';
 import { useUiStore } from '../../store/uiStore';
 import { DisclosureHandle } from '../controls/Disclosure';
 import { GroupCell, SummaryRow } from '../controls/GroupCell';
@@ -45,13 +45,14 @@ export function GroupToggles({ groups }: { groups: SeriesGroup[] }) {
                   />
                 }
                 color={g.color}
+                iconKey={iconKeyOfGroup(g.key)}
                 label={g.name}
               />
             }
           >
             {expandable &&
               g.children.map((c, i) =>
-                liveChildren(g).includes(c) ? <SummaryRow key={c.key} color={colors[i]!} label={c.name} /> : null,
+                liveChildren(g).includes(c) ? <SummaryRow key={c.key} color={colors[i]!} iconKey={c.key} label={c.name} /> : null,
               )}
           </GroupCell>
         );

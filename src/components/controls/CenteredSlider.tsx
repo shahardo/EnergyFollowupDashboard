@@ -4,13 +4,15 @@ import type { SliderRange } from '../../model/sliderRange';
 import { useUiStore } from '../../store/uiStore';
 import classes from './CenteredSlider.module.css';
 import { COLLAPSE_MS, withBusyCursor } from './busy';
-import { ColorSquare } from './inputs';
+import { ItemIcon } from './ItemIcon';
 
 interface Props {
   /** Content before the name, for example a checkbox. */
   leading?: ReactNode;
   label: string;
   color: string;
+  /** The key of the row's icon (a source, category, sector or carrier); without it the row has a colour square. */
+  iconKey?: string;
   value: number;
   range: SliderRange;
   onChange: (v: number) => void;
@@ -66,6 +68,7 @@ export function CenteredSlider({
   leading,
   label,
   color,
+  iconKey,
   value,
   range,
   onChange,
@@ -86,7 +89,7 @@ export function CenteredSlider({
       <div className={`${classes.row} ${detail === 'medium' ? classes.medium : detail === 'low' ? classes.low : ''}`}>
         <div className={classes.name}>
           {leading}
-          <ColorSquare color={color} />
+          <ItemIcon iconKey={iconKey} color={color} />
           <Text size="sm" fw={500} truncate="end" title={label} c={disabled ? 'dimmed' : undefined}>
             {label}
           </Text>

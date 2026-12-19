@@ -86,6 +86,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
     return (
       <CenteredSlider
         key={s.key}
+        iconKey={s.key}
         leading={
           <>
             {handle}
@@ -130,7 +131,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
   };
 
   /** A group row: handle, "enable all" checkbox, and a slider that scales every enabled source's horizon GW. */
-  const groupRow = (key: string, label: string, color: string, sources: SupplySource[]) => {
+  const groupRow = (key: string, label: string, color: string, sources: SupplySource[], iconKey?: string) => {
     const on = live(sources);
     const value = on.reduce((a, s) => a + gwAt(s), 0);
     const base = on.reduce((a, s) => {
@@ -146,6 +147,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
     return (
       <CenteredSlider
         key={key}
+        iconKey={iconKey}
         leading={
           <>
             <DisclosureHandle opened={open.has(key)} onToggle={() => toggle(key)} label={g.expand(label)} />
@@ -189,7 +191,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
     const color = categoryColors[key] ?? colorFor(sourceColors, sources[0]!.key, 0);
     const shades = shadesOf(color!, sources.length);
     return (
-      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color!, sources)}>
+      <GroupCell key={gkey} opened={open.has(gkey)} head={groupRow(gkey, g.categories[key] ?? key, color!, sources, key)}>
         {sources.map((s, i) => sourceRow(s, shades[i]!))}
       </GroupCell>
     );
@@ -219,7 +221,7 @@ export function SupplyParams({ view, baseYear, horizonYear }: Props) {
       <GroupCell
         opened={open.has(ekey)}
         columns={1}
-        head={groupRow(ekey, c.electricity, carrierColors.electricity!, scenario.sources)}
+        head={groupRow(ekey, c.electricity, carrierColors.electricity!, scenario.sources, 'electricity')}
       >
         {categories.map(categoryCell)}
       </GroupCell>
