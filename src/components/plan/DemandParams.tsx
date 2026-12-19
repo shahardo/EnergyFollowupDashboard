@@ -102,9 +102,10 @@ export function DemandParams({ view }: { view: PlanView }) {
     }
     updateSectors(patches);
   };
-  const groupSlider = (key: string, label: string, color: string, members: Member[], expandable: boolean) => (
+  const groupSlider = (key: string, label: string, color: string, members: Member[], expandable: boolean, iconKey?: string) => (
     <CenteredSlider
       key={key}
+      iconKey={iconKey}
       leading={<DisclosureHandle opened={open.has(key)} onToggle={() => toggle(key)} label={g.expand(label)} expandable={expandable} />}
       label={label}
       color={color}
@@ -129,6 +130,7 @@ export function DemandParams({ view }: { view: PlanView }) {
         leading={leading}
         label={label}
         color={color}
+        iconKey={s.key}
         value={toPct(s.growthRate)}
         range={centeredRange(toPct(baseRate), 3)}
         onChange={(pct) => updateSector(s.key, { growthRate: fromPct(round2(pct)) })}
@@ -154,6 +156,7 @@ export function DemandParams({ view }: { view: PlanView }) {
         key={`${s.key}-ne`}
         label={label}
         color={color}
+        iconKey={s.key}
         value={toPct(s.nonElectric!.growthRate)}
         range={centeredRange(toPct(neBaseRate), 3)}
         onChange={(pct) =>
@@ -187,7 +190,7 @@ export function DemandParams({ view }: { view: PlanView }) {
         <GroupCell
           key={key}
           opened={open.has(key)}
-          head={groupSlider(key, top.label, color!, rows.map((r) => r.member), true)}
+          head={groupSlider(key, top.label, color!, rows.map((r) => r.member), true, top.key)}
         >
           {rows.map((r, k) =>
             r.member.field === 'elec' ? elecSlider(r.s, r.label, shades[k]!) : neSlider(r.s, r.label, shades[k]!),
@@ -211,10 +214,10 @@ export function DemandParams({ view }: { view: PlanView }) {
         <GroupCell
           key={key}
           opened={open.has(key)}
-          head={groupSlider(key, he.plan.carriers[c], color!, parts.flatMap((p) => p.members), parts.length > 1)}
+          head={groupSlider(key, he.plan.carriers[c], color!, parts.flatMap((p) => p.members), parts.length > 1, c)}
         >
           {parts.map((p, k) => {
-            if (p.members.length > 1) return groupSlider(`${key}:${p.top.key}`, p.top.label, shades[k]!, p.members, false);
+            if (p.members.length > 1) return groupSlider(`${key}:${p.top.key}`, p.top.label, shades[k]!, p.members, false, p.top.key);
             const s = byKey.get(p.members[0]!.key)!;
             return field === 'elec' ? elecSlider(s, s.label, shades[k]!) : neSlider(s, s.label, shades[k]!);
           })}
@@ -244,6 +247,7 @@ export function DemandParams({ view }: { view: PlanView }) {
                 />
               }
               color={carrierColors.gas!}
+              iconKey="gas"
               label={he.plan.carriers.gas}
               note={g.gasFollowsFuels}
               side={`${fmt(gasTotal, 0)} TWh`}
@@ -251,7 +255,7 @@ export function DemandParams({ view }: { view: PlanView }) {
           }
         >
           {gasParts.map((p, k) => (
-            <SummaryRow key={p.top.key} color={gasShades[k]!} label={p.top.label} side={`${fmt(p.twh, 0)} TWh`} />
+            <SummaryRow key={p.top.key} color={gasShades[k]!} iconKey={p.top.key} label={p.top.label} side={`${fmt(p.twh, 0)} TWh`} />
           ))}
         </GroupCell>,
       );
