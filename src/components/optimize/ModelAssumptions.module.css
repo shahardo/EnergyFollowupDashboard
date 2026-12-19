@@ -13,7 +13,7 @@
 }
 
 /* One source: a square tile with its icon; --c is the source colour. On = a solid light fill of the colour (no outline) and
-   a raised look; off (below) = flat, gray, faint, with a thin outline, so the two states differ at a glance. */
+   a raised look; off (below) = a very light, flat tint of the same colour, so the two states differ at a glance. */
 /* `.grid .tile` (two classes) so Mantine's UnstyledButton reset, one class, never wins whatever the stylesheet order */
 .grid .tile {
   display: inline-flex;
@@ -42,18 +42,15 @@
   outline-offset: 3px;
 }
 
-/* An inactive source: flat, gray, faint, a thin outline */
+/* An inactive source: the same colour as a very light, flat tint (no shadow, faded icon) */
 .grid .tile.off {
-  --c: var(--ink-dimmed);
-  opacity: 0.38;
-  filter: grayscale(1);
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--grid-line);
+  background: color-mix(in srgb, var(--c) 9%, var(--surface));
+  color: color-mix(in srgb, var(--c) 45%, var(--surface));
+  box-shadow: none;
 }
 
 .grid .tile.off:hover {
-  opacity: 0.7;
-  background: var(--surface-sunken);
+  background: color-mix(in srgb, var(--c) 18%, var(--surface));
 }
 
 @media (prefers-reduced-motion: reduce) {
