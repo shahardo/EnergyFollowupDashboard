@@ -7,8 +7,13 @@
   --slider-thumb-size: 16px;
 }
 
+/* The whole axis carries a light pink-to-violet gradient (the filled part, where a slider has one, is the strong version of it) */
 .root .track::before {
-  background: var(--track);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-2) 32%, var(--surface)),
+    color-mix(in srgb, var(--accent) 32%, var(--surface))
+  );
   border-radius: 999px;
 }
 

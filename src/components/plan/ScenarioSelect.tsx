@@ -19,7 +19,7 @@ interface Props<P extends string> {
 
 /** The select's font size (size="xs") and the fixed room for padding and the swatch, to compute its width from the text. */
 const SELECT_FONT_SIZE = 12;
-const SELECT_CHROME = 40;
+const SELECT_CHROME = 56;
 /** The open list is wider than the closed select: it also shows each scenario's description. */
 const DROPDOWN_WIDTH = 260;
 
