@@ -28,7 +28,7 @@ export function buildKpiSeries(c: GanttCtx) {
       const bx = tx + targetW + 4;
       const right = bx + kpiW;
       const pad = narrow ? 6 : 8;
-      const boxFill = dark ? '#2c2e33' : '#ffffff';
+      const boxFill = dark ? '#26214a' : '#ffffff';
       const worst = s.counts.delayed > 0 ? 'delayed' : s.counts['at-risk'] > 0 ? 'at-risk' : 'on-track';
       const tone = s.progressPct === null ? NEUTRAL_GRAY : statusColors[worst];
       const children: object[] = [
@@ -124,7 +124,7 @@ export function buildKpiSeries(c: GanttCtx) {
           type: 'rect',
           silent: true,
           shape: { x: bx + pad, y: l2 - 3, width: barW, height: 6, r: 3 },
-          style: { fill: dark ? '#373a40' : '#e9ecef' },
+          style: { fill: dark ? '#302b55' : '#e6e8f5' },
         },
         {
           type: 'rect',

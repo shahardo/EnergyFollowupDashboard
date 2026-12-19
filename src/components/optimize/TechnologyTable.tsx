@@ -186,7 +186,7 @@ export function TechnologyTable() {
           <Table.Tbody>
             {groups.map((g) => [
               <Table.Tr key={`cat-${g.cat}`}>
-                <Table.Td colSpan={15} style={{ background: 'var(--mantine-color-gray-0)' }}>
+                <Table.Td colSpan={15} style={{ background: 'var(--surface-sunken)' }}>
                   <Text size="xs" fw={600} c="dimmed">
                     {he.groups.categories[g.cat] ?? g.cat}
                   </Text>

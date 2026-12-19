@@ -40,7 +40,7 @@
 
 /* An inactive source: gray and dim, no colour edge */
 .off {
-  --c: var(--mantine-color-gray-5);
+  --c: var(--ink-dimmed);
   opacity: 0.4;
   filter: grayscale(1);
   border-bottom-color: transparent;

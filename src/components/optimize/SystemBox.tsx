@@ -121,7 +121,7 @@ function Panel({ title, tip, children }: { title: string; tip?: string; children
     </Text>
   );
   return (
-    <Paper withBorder p="xs" radius="md" bg="var(--mantine-color-gray-0)">
+    <Paper withBorder p="xs" radius="md" bg="var(--surface-sunken)">
       <Stack gap={6}>
         {tip ? (
           <Tooltip label={tip} multiline w={300} withArrow>

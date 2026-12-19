@@ -11,25 +11,25 @@ export interface ChartHandle {
 export function themeColors(dark: boolean) {
   return {
     /** Axis and legend text. */
-    text: dark ? '#9aa3ad' : '#6b7580',
+    text: dark ? '#a29fc9' : '#6f739a',
     /** Text inside boxes. */
-    boxText: dark ? '#e8eaed' : '#1f2a33',
+    boxText: dark ? '#ebe9ff' : '#2b2754',
     /** Grid lines. */
-    grid: dark ? '#33383e' : '#edeae2',
+    grid: dark ? '#322d58' : '#e9eaf6',
     /** The card background (also the opaque background of the PNG). */
-    bg: dark ? '#1f2226' : '#ffffff',
+    bg: dark ? '#1e1a3c' : '#ffffff',
   };
 }
 
-/** Tooltip chrome shared by the charts: white, hairline border, soft shadow (the content is each chart's own). */
+/** Tooltip chrome shared by the charts: card-coloured, hairline border, soft violet shadow (the content is each chart's own). */
 export function tooltipStyle(dark: boolean) {
   return {
-    backgroundColor: dark ? '#1f2226' : '#ffffff',
-    borderColor: dark ? '#33383e' : '#e6e2d9',
+    backgroundColor: dark ? '#1e1a3c' : '#ffffff',
+    borderColor: dark ? '#322d58' : '#e4e6f5',
     borderWidth: 1,
     padding: [8, 10],
-    textStyle: { color: dark ? '#e8eaed' : '#1f2a33', fontSize: 12 },
-    extraCssText: 'box-shadow:0 4px 16px rgba(31,42,51,0.12);border-radius:8px;',
+    textStyle: { color: dark ? '#ebe9ff' : '#2b2754', fontSize: 12 },
+    extraCssText: 'box-shadow:0 8px 24px rgba(106,76,224,0.18);border-radius:12px;',
   } as const;
 }
 

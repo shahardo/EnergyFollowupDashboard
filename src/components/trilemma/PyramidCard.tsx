@@ -209,7 +209,7 @@ export function PyramidCard({ label, score, hue, view, onView }: Props) {
           <polygon
             key={g}
             points={pts(TRILEMMA_AXES.map((ax) => scr(groundPoint(ax, g, R))))}
-            fill={g === 10 ? 'var(--mantine-color-default-hover)' : 'none'}
+            fill={g === 10 ? 'var(--accent-tint)' : 'none'}
             {...gridStroke(g)}
           />
         ))}

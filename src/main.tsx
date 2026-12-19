@@ -10,7 +10,7 @@ import App from './App';
 import { he } from './i18n/he';
 import { linkStores } from './store/linkStores';
 import { onStorageFailure } from './store/safeStorage';
-import { theme } from './theme/theme';
+import { cssVariablesResolver, theme } from './theme/theme';
 
 // Both persisted stores have hydrated at import; now the supply store starts following the demand preset.
 linkStores();
@@ -26,7 +26,7 @@ const forced = hostTheme === 'dark' || hostTheme === 'light' ? hostTheme : undef
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <DirectionProvider initialDirection="rtl">
-      <MantineProvider theme={theme} defaultColorScheme="auto" forceColorScheme={forced}>
+      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto" forceColorScheme={forced}>
         <Notifications position="bottom-left" />
         <App />
       </MantineProvider>
