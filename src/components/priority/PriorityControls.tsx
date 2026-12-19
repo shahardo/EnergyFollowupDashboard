@@ -50,7 +50,7 @@ function SliderRow(props: {
 }
 
 /** One colour per ready-made weight set (a Mantine palette name). */
-const PRESET_COLORS = { climate: 'teal', balanced: 'grape', security: 'blue' } as const;
+const PRESET_COLORS = { climate: 'green', balanced: 'grape', security: 'orange' } as const;
 
 /** A tinted pill in the preset's colour: a light wash of it as the fill and border, the text mixed towards the page's ink. */
 function presetStyle(color: string): CSSProperties {

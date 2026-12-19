@@ -12,44 +12,51 @@
   margin-top: 8px;
 }
 
-/* One source: a square tile with its icon; --c is the source colour */
+/* One source: a square tile with its icon; --c is the source colour. On = a strong wash of the colour, a ring and a raised
+   look; off (below) = flat, gray, faint and dashed, so the two states differ at a glance. */
 .tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: 10px;
+  border: 0;
   border-bottom: 3px solid var(--c);
-  background: color-mix(in srgb, var(--c) 18%, var(--mantine-color-body));
-  color: color-mix(in srgb, var(--c) 62%, var(--mantine-color-text));
+  background: color-mix(in srgb, var(--c) 38%, var(--surface));
+  color: color-mix(in srgb, var(--c) 55%, var(--ink));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent),
+    var(--shadow-button);
   transition:
     opacity 120ms ease,
     background 120ms ease,
-    filter 120ms ease;
+    filter 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .tile:hover {
-  background: color-mix(in srgb, var(--c) 30%, var(--mantine-color-body));
+  background: color-mix(in srgb, var(--c) 52%, var(--surface));
 }
 
 .tile:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 3px;
 }
 
-/* An inactive source: gray and dim, no colour edge */
+/* An inactive source: flat, gray, faint, a dashed outline, no colour edge */
 .off {
   --c: var(--ink-dimmed);
-  opacity: 0.4;
+  opacity: 0.38;
   filter: grayscale(1);
-  border-bottom-color: transparent;
+  border-bottom: 0;
   background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--grid-line);
 }
 
 .off:hover {
   opacity: 0.7;
-  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+  background: var(--surface-sunken);
 }
 
 @media (prefers-reduced-motion: reduce) {
