@@ -1,19 +1,24 @@
 /*
  * One style for every slider (applied through the theme, src/theme/theme.ts).
- * Flat and light: a thin stone track, the accent fill and a round white thumb with an accent ring.
+ * Soft and light: a thin lavender track, a pink-to-violet gradient fill and a round white thumb with a violet ring.
  */
 .root {
-  --slider-size: 4px;
+  --slider-size: 6px;
   --slider-thumb-size: 16px;
 }
 
+/* The whole axis carries a light pink-to-violet gradient (the filled part, where a slider has one, is the strong version of it) */
 .root .track::before {
-  background: var(--track);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-2) 32%, var(--surface)),
+    color-mix(in srgb, var(--accent) 32%, var(--surface))
+  );
   border-radius: 999px;
 }
 
 .root .bar {
-  background-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
   border-radius: 999px;
 }
 

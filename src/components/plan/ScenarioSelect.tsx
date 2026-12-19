@@ -19,7 +19,9 @@ interface Props<P extends string> {
 
 /** The select's font size (size="xs") and the fixed room for padding and the swatch, to compute its width from the text. */
 const SELECT_FONT_SIZE = 12;
-const SELECT_CHROME = 40;
+const SELECT_CHROME = 40 + 10;
+/** Extra space between the swatch and the select's edge (the text moves with it). */
+const SWATCH_INSET = 7;
 /** The open list is wider than the closed select: it also shows each scenario's description. */
 const DROPDOWN_WIDTH = 260;
 
@@ -42,8 +44,12 @@ export function ScenarioSelect<P extends string>({ id, ariaLabel, value, presets
       aria-label={ariaLabel}
       allowDeselect={false}
       checkIconPosition="right"
-      rightSection={<ScenarioSwatch color={colors[value]!} />}
-      rightSectionWidth={26}
+      rightSection={
+        <span style={{ display: 'flex', justifyContent: 'flex-end', width: '100%', paddingInlineEnd: SWATCH_INSET }}>
+          <ScenarioSwatch color={colors[value]!} />
+        </span>
+      }
+      rightSectionWidth={26 + SWATCH_INSET + 2}
       rightSectionPointerEvents="none"
       value={value}
       onChange={(v) => v && withBusyCursor(() => onChange(v as P))}

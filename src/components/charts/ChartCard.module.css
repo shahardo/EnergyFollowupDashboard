@@ -1,6 +1,14 @@
 /* The card is a size container, so its header can react to the card's own width, not the screen's. */
 .card {
   container-type: inline-size;
+  /* When a grid row is taller than the card, the card fills it and the footnote sits at the bottom */
+  display: flex;
+  flex-direction: column;
+}
+
+.footer {
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 /* Title group | controls | export buttons on one row. */

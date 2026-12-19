@@ -1,0 +1,33 @@
+/* The plan page's two columns share their rows (CSS subgrid): row 1 = the chart card, row 2 = everything below it,
+   so the demand and supply chart cards are always the same height, and so are the parameter panels' tops. */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--mantine-spacing-md);
+  column-gap: var(--mantine-spacing-md);
+
+  @media (min-width: 75em) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.column {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+.top,
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+/* The chart card fills row 1 */
+.top > :first-child {
+  flex: 1;
+}

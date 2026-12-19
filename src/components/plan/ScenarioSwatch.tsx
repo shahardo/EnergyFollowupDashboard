@@ -1,5 +1,5 @@
 /**
- * The scenario "LED": a recessed coloured rectangle with a glint, like an LED on a physical button.
+ * The scenario "LED": a recessed coloured rectangle (24×12, in clearly different hues per scenario) with a glint, like an LED on a physical button.
  * Appears in the scenario selector and at the left of each row in its list.
  */
 export function ScenarioSwatch({ color }: { color: string }) {
@@ -8,8 +8,8 @@ export function ScenarioSwatch({ color }: { color: string }) {
       aria-hidden
       style={{
         display: 'inline-block',
-        width: 18,
-        height: 9,
+        width: 24,
+        height: 12,
         borderRadius: 3,
         flexShrink: 0,
         border: '1px solid rgba(0,0,0,0.35)',

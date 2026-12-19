@@ -1,33 +1,46 @@
-import { Button, createTheme, Modal, Paper, Select, Slider, type MantineColorsTuple } from '@mantine/core';
+import {
+  Button,
+  Combobox,
+  createTheme,
+  Menu,
+  Modal,
+  Paper,
+  Popover,
+  Select,
+  Slider,
+  type CSSVariablesResolver,
+  type MantineColorsTuple,
+} from '@mantine/core';
 import sliderClasses from '../components/controls/Slider.module.css';
+import buttonClasses from './button.module.css';
 
-/** The accent: a deep teal. Index 6 is the filled shade (#0f6e6e); the light shades are tints of it. */
+/** The accent: a violet. Index 6 is the filled shade in the light scheme (#6a4ce0), 5 in the dark one (#9b7dff). */
 const accent: MantineColorsTuple = [
-  '#e4f1f0',
-  '#cfe6e4',
-  '#a6d0cd',
-  '#78b8b4',
-  '#52a39e',
-  '#3a948e',
-  '#0f6e6e',
-  '#0b5757',
-  '#094747',
-  '#063838',
+  '#ebe6fd',
+  '#d9d0fb',
+  '#bcaaf7',
+  '#a086f2',
+  '#9b7dff',
+  '#8466f0',
+  '#6a4ce0',
+  '#5a3ccb',
+  '#4a2fae',
+  '#3a2390',
 ];
 
-/** One soft elevation, used by cards only. */
-const CARD_SHADOW = '0 1px 2px rgba(31, 42, 51, 0.05), 0 4px 16px rgba(31, 42, 51, 0.04)';
+/** One soft raised elevation, used by cards only (the value lives in `tokens.css`, per colour scheme). */
+const CARD_SHADOW = 'var(--shadow-card)';
 
-/** The Mantine theme ("Paper & Ink", see `tokens.css` for the matching CSS variables). */
+/** The Mantine theme ("Soft Violet", see `tokens.css` for the matching CSS variables). */
 export const theme = createTheme({
   fontFamily: '"Heebo Variable", system-ui, -apple-system, "Segoe UI", Arial, sans-serif',
   primaryColor: 'accent',
   primaryShade: { light: 6, dark: 5 },
   colors: { accent },
-  defaultRadius: 'md',
-  radius: { xs: '4px', sm: '6px', md: '8px', lg: '10px', xl: '16px' },
+  defaultRadius: 'sm',
+  radius: { xs: '4px', sm: '10px', md: '16px', lg: '20px', xl: '24px' },
   shadows: { xs: CARD_SHADOW, sm: CARD_SHADOW, md: CARD_SHADOW },
-  black: '#1f2a33',
+  black: '#2b2754',
   headings: { fontWeight: '600', sizes: { h1: { fontWeight: '600' } } },
   components: {
     // One style for all the sliders in the app.
@@ -37,14 +50,48 @@ export const theme = createTheme({
         root: {
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--hairline)',
+          boxShadow: 'var(--shadow-card)',
         },
       },
     }),
-    Button: Button.extend({ defaultProps: { fw: 500 } }),
-    Select: Select.extend({ styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' } } }),
+    Button: Button.extend({ defaultProps: { fw: 500, radius: 'xl' }, classNames: buttonClasses }),
+    Select: Select.extend({
+      styles: {
+        input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)', boxShadow: 'var(--shadow-button)' }, dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } },
+    }),
+    // Popup menus carry the same small shadow as the buttons.
+    Popover: Popover.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
+    Menu: Menu.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
+    Combobox: Combobox.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
     Modal: Modal.extend({
-      defaultProps: { radius: 'lg', overlayProps: { backgroundOpacity: 0.35, blur: 2 } },
+      defaultProps: { radius: 'xl', overlayProps: { backgroundOpacity: 0.35, blur: 2 } },
       styles: { content: { backgroundColor: 'var(--surface)' }, header: { backgroundColor: 'var(--surface)' } },
     }),
+  },
+});
+
+/**
+ * Points Mantine's own variables (text, dimmed text, body, default-button colours) at the tokens, so every Mantine
+ * component that reads them follows the violet look in both colour schemes.
+ */
+export const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: {
+    '--mantine-color-text': 'var(--ink)',
+    '--mantine-color-dimmed': 'var(--ink-dimmed)',
+    '--mantine-color-body': 'var(--surface)',
+    '--mantine-color-default': 'var(--surface)',
+    '--mantine-color-default-hover': 'var(--accent-tint)',
+    '--mantine-color-default-border': 'var(--hairline)',
+    '--mantine-color-default-color': 'var(--ink)',
+  },
+  dark: {
+    '--mantine-color-text': 'var(--ink)',
+    '--mantine-color-dimmed': 'var(--ink-dimmed)',
+    '--mantine-color-body': 'var(--surface)',
+    '--mantine-color-default': 'var(--surface)',
+    '--mantine-color-default-hover': 'var(--accent-tint)',
+    '--mantine-color-default-border': 'var(--hairline)',
+    '--mantine-color-default-color': 'var(--ink)',
   },
 });

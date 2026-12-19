@@ -126,7 +126,7 @@ export function ChartCard({
       </div>
       {children}
       {footer && (
-        <Text size="xs" c="dimmed" mt={4}>
+        <Text size="xs" c="dimmed" className={classes.footer}>
           {footer}
         </Text>
       )}

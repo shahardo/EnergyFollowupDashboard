@@ -96,10 +96,10 @@ function Shell() {
   }, []);
   return (
     <AppShell header={{ height: 'auto' }} padding="md">
-      <AppShell.Header pos={{ base: 'static', sm: 'sticky' }}>
+      <AppShell.Header className={topBarClasses.header} pos={{ base: 'static', sm: 'sticky' }}>
         <TopBar />
       </AppShell.Header>
-      <AppShell.Main pt="md" className={topBarClasses.page}>
+      <AppShell.Main pt="calc(var(--mantine-spacing-md) - var(--header-gap) + 1px)" className={topBarClasses.page}>
         <span className={topBarClasses.build}>{he.topBar.build(__APP_VERSION__, __BUILD_DATE__, __BUILD_TIME__)}</span>
         <Container size="xl" px={0}>
           <ErrorBoundary resetKey={pathname}>

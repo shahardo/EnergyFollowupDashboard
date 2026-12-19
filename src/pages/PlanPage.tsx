@@ -3,7 +3,8 @@ import { cumulativeGasBcm, gasFleet, kpiYears, peakGasFleet } from '../model/kpi
 import { computeLandUse, landTotalAt } from '../model/landUse';
 import { GAS_DIRECT_KEY } from '../model/scenarioPlan';
 import { toGW, toKm2, toPct, toTWh } from '../model/units';
-import { Alert, Grid, SimpleGrid, Stack } from '@mantine/core';
+import { Alert, SimpleGrid, Stack } from '@mantine/core';
+import columnClasses from '../components/plan/planColumns.module.css';
 import { KpiCard } from '../components/layout/KpiCard';
 import { SharedScaleProvider } from '../components/charts/sharedScale';
 import { DemandColumn } from '../components/plan/DemandColumn';
@@ -113,14 +114,10 @@ export function PlanPage() {
         />
       </SimpleGrid>
       <SharedScaleProvider>
-        <Grid gap="md">
-          <Grid.Col span={{ base: 12, lg: 6 }}>
-            <DemandColumn />
-          </Grid.Col>
-          <Grid.Col span={{ base: 12, lg: 6 }}>
-            <SupplyColumn />
-          </Grid.Col>
-        </Grid>
+        <div className={columnClasses.cols}>
+          <DemandColumn />
+          <SupplyColumn />
+        </div>
       </SharedScaleProvider>
     </Stack>
   );

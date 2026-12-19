@@ -1,4 +1,4 @@
-/* Folder tabs: the active tab is the page itself (same paper colour, open at the bottom so it merges into the content below)
+/* Folder tabs: the active tab is the page itself (same colour, open at the bottom so it merges into the content below)
    with a 3px accent bar on top; the idle tabs are recessed behind it and sit a little lower. */
 .list {
   display: flex;
@@ -75,7 +75,22 @@
 }
 .title {
   order: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding-bottom: var(--mantine-spacing-sm);
+  color: var(--ink);
+
+  /* the brand chip: a violet-to-pink disc */
+  &::before {
+    content: '';
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--brand-grad);
+    box-shadow: 0 3px 8px rgba(106, 76, 224, 0.35);
+  }
 }
 .tabs {
   order: 2;
@@ -101,6 +116,14 @@
   min-height: 100dvh;
 }
 
+/* The sticky header: the white bar plus a few pixels of page colour under it. Content scrolls under the strip, so the tabs
+   always have grey below them (the folder-tab look), not a card edge. */
+.header {
+  background: var(--page);
+  padding-bottom: var(--header-gap);
+  border-bottom: 0;
+}
+
 /* The build stamp: small gray text at the top left of the page, under ⚙, in the page's top padding. */
 .build {
   position: absolute;
@@ -114,9 +137,10 @@
   pointer-events: none;
 }
 
-/* A flat white group with a hairline: the units selector and the detail selector */
+/* A soft raised group: the units selector and the detail selector */
 .embossed {
   background: var(--surface);
   border: 1px solid var(--hairline);
-  border-radius: var(--mantine-radius-md);
+  border-radius: var(--mantine-radius-sm);
+  box-shadow: var(--shadow-card);
 }

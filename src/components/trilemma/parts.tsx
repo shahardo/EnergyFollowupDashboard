@@ -13,13 +13,13 @@ export const pts = (p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)}
 
 /** The line of a grid level: the outer triangle is solid and thicker, the rest dashed. */
 export const gridStroke = (g: number) => ({
-  stroke: 'var(--mantine-color-default-border)',
+  stroke: 'var(--grid-line)',
   strokeWidth: g === 10 ? 1.2 : 0.8,
   strokeDasharray: g === 10 ? undefined : '3 3',
 });
 
 /** The line of an axis from the centre to the outer vertex. */
-export const AXIS_STROKE = { stroke: 'var(--mantine-color-default-border)', strokeWidth: 0.8 };
+export const AXIS_STROKE = { stroke: 'var(--grid-line)', strokeWidth: 0.8 };
 
 /** A description of the scores for a screen reader: "security 7, price 8, sustainability 4". */
 export const scoreSummary = (score: TrilemmaScore) =>

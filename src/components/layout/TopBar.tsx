@@ -99,7 +99,7 @@ export function TopBar() {
                   ['medium', 10, t.detailMedium],
                   ['low', 6, t.detailLow],
                 ] as const
-              ).map(([value, size, text]) => ({ value, label: <DetailDot size={size} text={text} /> }))}
+              ).map(([value, size, text]) => ({ value, label: <DetailDot size={size} text={text} active={detail === value} /> }))}
             />
           </Input.Wrapper>
         )}

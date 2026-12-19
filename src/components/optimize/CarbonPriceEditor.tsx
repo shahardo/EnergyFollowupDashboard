@@ -92,7 +92,7 @@ function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number
         aria-label={t.previewLabel(from, to, `$${fmt(top, 0)}/t`)}
         style={{ display: 'block', maxWidth: '100%', direction: 'ltr' }}
       >
-        <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--mantine-color-gray-4)" />
+        <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--grid-line)" />
         <path d={d} fill="none" stroke="var(--mantine-color-blue-6)" strokeWidth={2} />
         <text x={pad.l} y={H - 3} fontSize={10} fill="var(--mantine-color-dimmed)">
           {from}

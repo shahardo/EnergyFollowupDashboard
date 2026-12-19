@@ -1,0 +1,52 @@
+/* Buttons: pills. The filled variant is the mint gradient of the reference look; "default" is a white pill with violet text. */
+.root {
+  font-weight: 500;
+  transition:
+    box-shadow 120ms ease,
+    transform 120ms ease,
+    background 120ms ease;
+}
+
+.root[data-variant='filled'] {
+  background: linear-gradient(135deg, var(--mint) 0%, var(--mint-2) 100%);
+  color: #fff;
+  box-shadow: var(--shadow-button);
+  border: 0;
+}
+
+.root[data-variant='filled']:hover:not(:disabled):not([data-disabled]) {
+  background: linear-gradient(135deg, var(--mint) 0%, var(--mint-2) 100%);
+  filter: brightness(1.05);
+  box-shadow: var(--shadow-button);
+}
+
+/* Mantine sets no data-variant on a plain (default-variant) button: it still gets the same raised shadow as the others */
+.root:not([data-variant]) {
+  box-shadow: var(--shadow-button);
+}
+
+.root[data-variant='default'] {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-button);
+}
+
+.root[data-variant='default']:hover:not(:disabled):not([data-disabled]) {
+  background: var(--accent-tint);
+}
+
+.root[data-variant='light'] {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.root:active:not(:disabled):not([data-disabled]) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    transition: none;
+  }
+}

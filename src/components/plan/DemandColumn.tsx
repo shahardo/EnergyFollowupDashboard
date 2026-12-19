@@ -1,4 +1,4 @@
-import { Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Group, Paper, Text, Title } from '@mantine/core';
 import { useMemo, useRef } from 'react';
 import { DEMAND_PRESETS } from '../../data/baseline';
 import { he } from '../../i18n/he';
@@ -7,6 +7,7 @@ import { useCompareStore } from '../../store/compareStore';
 import { useDemandStore } from '../../store/demandStore';
 import { useSeries } from '../../store/useSeries';
 import { useUiStore } from '../../store/uiStore';
+import classes from './planColumns.module.css';
 import { ChartCard } from '../charts/ChartCard';
 import type { ChartHandle } from '../charts/echartsCore';
 import { demandPresetColors } from '../charts/palette';
@@ -61,7 +62,8 @@ export function DemandColumn() {
   const note = [modeNote(units, 'demand'), withFuels ? t.fuelsNote : ''].filter(Boolean).join(' ');
 
   return (
-    <Stack gap="sm">
+    <div className={classes.column}>
+      <div className={classes.top}>
       <ChartCard
         title={he.viewBy.demandLabel}
         titleControls={
@@ -98,7 +100,9 @@ export function DemandColumn() {
           height={370}
         />
       </ChartCard>
+      </div>
 
+      <div className={classes.bottom}>
       <Paper withBorder p="sm" radius="md">
         <Group justify="space-between" mb={4} wrap="nowrap">
           <Title order={3} fz="sm">
@@ -114,6 +118,7 @@ export function DemandColumn() {
         <DemandParams view={view} />
         <MeasuresPanel />
       </Paper>
-    </Stack>
+      </div>
+    </div>
   );
 }
