@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { fromPct, toPct } from '../../model/units';
 import { Button, Group, Paper, SegmentedControl, Slider, Stack, Text, Title } from '@mantine/core';
 import { weightPresets } from '../../data/trilemma';
@@ -48,6 +49,19 @@ function SliderRow(props: {
   );
 }
 
+/** One colour per ready-made weight set (a Mantine palette name). */
+const PRESET_COLORS = { climate: 'teal', balanced: 'grape', security: 'blue' } as const;
+
+/** A tinted pill in the preset's colour: a light wash of it as the fill and border, the text mixed towards the page's ink. */
+function presetStyle(color: string): CSSProperties {
+  const c = `var(--mantine-color-${color}-6)`;
+  return {
+    backgroundColor: `color-mix(in srgb, ${c} 16%, var(--surface))`,
+    borderColor: `color-mix(in srgb, ${c} 40%, var(--surface))`,
+    color: `color-mix(in srgb, ${c} 72%, var(--ink))`,
+  };
+}
+
 /** The weights panel: a slider for each axis (the normalised weight at the side), and buttons for ready-made sets. */
 export function WeightsPanel() {
   const weights = usePriorityStore((s) => s.weights);
@@ -80,7 +94,13 @@ export function WeightsPanel() {
             {t.presetsLabel}
           </Text>
           {(Object.keys(weightPresets) as (keyof typeof weightPresets)[]).map((k) => (
-            <Button key={k} size="compact-xs" variant="default" onClick={() => setWeights(weightPresets[k])}>
+            <Button
+              key={k}
+              size="compact-xs"
+              variant="default"
+              style={presetStyle(PRESET_COLORS[k])}
+              onClick={() => setWeights(weightPresets[k])}
+            >
               {t.presets[k]}
             </Button>
           ))}
