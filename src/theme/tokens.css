@@ -2,6 +2,8 @@
    mint highlights. The CSS modules read these instead of picking grays from Mantine's palette; the dark scheme maps the
    same names to deep-indigo values. */
 :root {
+  /* The page-coloured strip under the sticky header bar (the tabs keep grey below them while the content scrolls) */
+  --header-gap: 6px;
   --page: #eef0f9;
   --surface: #ffffff;
   --surface-sunken: #f4f5fc;

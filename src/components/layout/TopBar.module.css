@@ -116,6 +116,14 @@
   min-height: 100dvh;
 }
 
+/* The sticky header: the white bar plus a few pixels of page colour under it. Content scrolls under the strip, so the tabs
+   always have grey below them (the folder-tab look), not a card edge. */
+.header {
+  background: var(--page);
+  padding-bottom: var(--header-gap);
+  border-bottom: 0;
+}
+
 /* The build stamp: small gray text at the top left of the page, under ⚙, in the page's top padding. */
 .build {
   position: absolute;
