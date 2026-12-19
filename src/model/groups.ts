@@ -27,6 +27,9 @@ export interface GroupBand {
   values: number[];
 }
 
+/** The icon key of a group: its namespaced key without the prefix (`cat:solar` → `solar`, `scarrier:fuels` → `fuels`). */
+export const iconKeyOfGroup = (key: string): string => key.slice(key.indexOf(':') + 1);
+
 /** The group's per-year total (the sum of its items). */
 export function groupTotal(g: SeriesGroup, length = g.children[0]?.values.length ?? 0): number[] {
   const out = new Array<number>(length).fill(0);

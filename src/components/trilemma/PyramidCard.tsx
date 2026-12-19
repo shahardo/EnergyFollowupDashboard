@@ -18,6 +18,8 @@ import classes from './trilemma.module.css';
 
 interface Props {
   label: string;
+  /** The channel's icon key (the source key). */
+  iconKey?: string;
   score: TrilemmaScore;
   /** The channel's hue (0..360). A solid colour: feasibility is encoded in height only, not in colour. */
   hue: number;
@@ -103,7 +105,7 @@ function pivotY(pitch: number, reach: number): number {
  * Dragging right and left rotates the whole scene about the feasibility axis, and up and down tilts the axis toward the viewer (or away from it);
  * the arrows do the same, and a double click resets.
  */
-export function PyramidCard({ label, score, hue, view, onView }: Props) {
+export function PyramidCard({ label, iconKey, score, hue, view, onView }: Props) {
   const t = he.trilemma;
   const { yaw, pitch } = view;
   const drag = useRef<{ x: number; y: number; view: PyramidView } | null>(null);
@@ -186,7 +188,7 @@ export function PyramidCard({ label, score, hue, view, onView }: Props) {
   return (
     <Paper withBorder p="sm" radius="md">
       {/* The title and the score in the pyramid's colour */}
-      <CardHeader label={label} score={score} color={color} titleColor={color} scoreColor={color} />
+      <CardHeader label={label} iconKey={iconKey} score={score} color={color} titleColor={color} scoreColor={color} />
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width="100%"

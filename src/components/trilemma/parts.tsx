@@ -2,7 +2,7 @@
 import { Group, Text } from '@mantine/core';
 import { he } from '../../i18n/he';
 import { TRILEMMA_AXES, trilemmaMean, type TrilemmaAxis, type TrilemmaScore } from '../../model/trilemma';
-import { ColorSquare } from '../controls/inputs';
+import { ItemIcon } from '../controls/ItemIcon';
 import classes from './trilemma.module.css';
 
 /** The grid levels: triangles at 25%, 50%, 75% and 100% of the maximum score. */
@@ -31,12 +31,15 @@ export const scoreSummary = (score: TrilemmaScore) =>
  */
 export function CardHeader({
   label,
+  iconKey,
   score,
   color,
   titleColor,
   scoreColor,
 }: {
   label: string;
+  /** The channel's icon key (the source key). */
+  iconKey?: string;
   score: TrilemmaScore;
   color: string;
   titleColor?: string;
@@ -45,7 +48,7 @@ export function CardHeader({
   return (
     <Group gap={8} wrap="nowrap" mb={2} justify="space-between">
       <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
-        <ColorSquare color={color} />
+        <ItemIcon iconKey={iconKey} color={color} />
         <Text fw={600} size="sm" lineClamp={1} title={label} c={titleColor}>
           {label}
         </Text>

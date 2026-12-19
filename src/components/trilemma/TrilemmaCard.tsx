@@ -13,6 +13,8 @@ import { AXIS_STROKE, AxisLabel, CardHeader, FeasibilityLine, GRID, gridStroke, 
 
 interface Props {
   label: string;
+  /** The channel's icon key (the source key). */
+  iconKey?: string;
   score: TrilemmaScore;
   /** The channel's hue (0..360). Saturation is set by feasibility. */
   hue: number;
@@ -32,7 +34,7 @@ const LABEL: Record<TrilemmaAxis, { dx: number; dy: number; anchor: 'middle' | '
 };
 
 /** A supply channel box: the trilemma triangle on the three axes, and feasibility below it. The colour fades as feasibility is lower. */
-export function TrilemmaCard({ label, score, hue }: Props) {
+export function TrilemmaCard({ label, iconKey, score, hue }: Props) {
   const t = he.trilemma;
   const color = feasibilityColor(hue, score.feasibility);
   const fill = feasibilityColor(hue, score.feasibility, 14);
@@ -41,7 +43,7 @@ export function TrilemmaCard({ label, score, hue }: Props) {
 
   return (
     <Paper withBorder p="sm" radius="md">
-      <CardHeader label={label} score={score} color={color} />
+      <CardHeader label={label} iconKey={iconKey} score={score} color={color} />
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width="100%"

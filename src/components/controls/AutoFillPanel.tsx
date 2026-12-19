@@ -25,7 +25,7 @@ import { useUiStore } from '../../store/uiStore';
 import { fmt } from '../../utils/format';
 import { colorFor, sourceColors } from '../charts/palette';
 import { PlayIcon } from '../layout/icons';
-import { ColorSquare } from './inputs';
+import { ItemIcon } from './ItemIcon';
 
 /** Changes smaller than the displayed precision (0.1 GW) are not included in the message. */
 const MIN_NOTIFY_GW = 0.05;
@@ -151,7 +151,7 @@ export function AutoFillPanel() {
                 aria-label={t.include(s.label)}
                 label={
                   <Group gap={6} wrap="nowrap">
-                    <ColorSquare color={colorFor(sourceColors, s.key, i)} />
+                    <ItemIcon iconKey={s.key} color={colorFor(sourceColors, s.key, i)} />
                     <Text size="sm" c={s.enabled ? undefined : 'dimmed'}>
                       {s.label}
                     </Text>
