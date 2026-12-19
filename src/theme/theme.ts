@@ -1,8 +1,11 @@
 import {
   Button,
+  Combobox,
   createTheme,
+  Menu,
   Modal,
   Paper,
+  Popover,
   Select,
   Slider,
   type CSSVariablesResolver,
@@ -53,8 +56,12 @@ export const theme = createTheme({
     }),
     Button: Button.extend({ defaultProps: { fw: 500, radius: 'xl' }, classNames: buttonClasses }),
     Select: Select.extend({
-      styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' }, dropdown: { boxShadow: 'var(--shadow-pop)' } },
+      styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' }, dropdown: { boxShadow: 'var(--shadow-button)' } },
     }),
+    // Popup menus carry the same small shadow as the buttons.
+    Popover: Popover.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
+    Menu: Menu.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
+    Combobox: Combobox.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
     Modal: Modal.extend({
       defaultProps: { radius: 'xl', overlayProps: { backgroundOpacity: 0.35, blur: 2 } },
       styles: { content: { backgroundColor: 'var(--surface)' }, header: { backgroundColor: 'var(--surface)' } },

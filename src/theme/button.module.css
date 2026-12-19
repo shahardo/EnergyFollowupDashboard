@@ -10,21 +10,21 @@
 .root[data-variant='filled'] {
   background: linear-gradient(135deg, var(--mint) 0%, var(--mint-2) 100%);
   color: #fff;
-  box-shadow: 0 4px 10px rgba(47, 211, 160, 0.35);
+  box-shadow: 0 2px 5px rgba(47, 211, 160, 0.3);
   border: 0;
 }
 
 .root[data-variant='filled']:hover:not(:disabled):not([data-disabled]) {
   background: linear-gradient(135deg, var(--mint) 0%, var(--mint-2) 100%);
   filter: brightness(1.05);
-  box-shadow: 0 6px 14px rgba(47, 211, 160, 0.4);
+  box-shadow: 0 3px 7px rgba(47, 211, 160, 0.35);
 }
 
 .root[data-variant='default'] {
   background: var(--surface);
   color: var(--accent);
   border-color: var(--hairline);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-button);
 }
 
 .root[data-variant='default']:hover:not(:disabled):not([data-disabled]) {
