@@ -3,7 +3,6 @@
    same names to deep-indigo values. */
 :root {
   --page: #eef0f9;
-  --page-gradient: linear-gradient(160deg, #f3f1ff 0%, #eef0f9 45%, #e9eef9 100%);
   --surface: #ffffff;
   --surface-sunken: #f4f5fc;
   --hairline: #e4e6f5;
@@ -20,7 +19,7 @@
   --track: #e6e8f5;
   /* Chart-like lines on a card (trilemma grid, previews): stronger than a hairline */
   --grid-line: #cfd2ea;
-  --tab-idle: transparent;
+  --tab-idle: #e6e8f6;
   /* The title chip: a violet-to-pink disc */
   --brand-grad: linear-gradient(135deg, #8a63ff 0%, #ff6b95 100%);
   --shadow-card: 6px 6px 16px rgba(110, 100, 200, 0.13), -4px -4px 12px rgba(255, 255, 255, 0.9);
@@ -33,7 +32,6 @@
 
 :root[data-mantine-color-scheme='dark'] {
   --page: #14112b;
-  --page-gradient: linear-gradient(160deg, #1a1538 0%, #14112b 50%, #110f25 100%);
   --surface: #1e1a3c;
   --surface-sunken: #191633;
   --hairline: #322d58;
@@ -48,7 +46,7 @@
   --gold: #e6bd45;
   --track: #302b55;
   --grid-line: #474177;
-  --tab-idle: transparent;
+  --tab-idle: #1a1636;
   --brand-grad: linear-gradient(135deg, #7b57f0 0%, #ff7fa6 100%);
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.25);
   --shadow-inset: inset 1px 1px 4px rgba(0, 0, 0, 0.4);

@@ -34,7 +34,7 @@ export function GroupLevelControl({ keys }: { keys: string[] }) {
             aria-pressed={b.active}
             onClick={() => withBusyCursor(() => setExpandedKeys(keys, b.value))}
           >
-            <DetailDot size={b.size} text={b.label} />
+            <DetailDot size={b.size} text={b.label} active={b.active} />
           </ActionIcon>
         ))}
       </Button.Group>
