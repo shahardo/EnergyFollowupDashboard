@@ -50,7 +50,7 @@
 }
 
 /* Cards with wide controls (the supply card: free / limited switch + scenario select) break earlier. */
-@container (max-width: 46rem) {
+@container (max-width: 39rem) {
   .header[data-wide-controls] {
     grid-template-columns: 1fr auto;
     grid-template-areas:
