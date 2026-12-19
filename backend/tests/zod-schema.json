@@ -893,6 +893,40 @@
       "gasTotalMax": {
         "type": "number",
         "minimum": 0
+      },
+      "emissionTarget": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "cdrPrice": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "integer",
+                  "minimum": 2000,
+                  "maximum": 2100
+                },
+                "price": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "year",
+                "price"
+              ]
+            }
+          }
+        },
+        "required": [
+          "points"
+        ]
       }
     }
   },

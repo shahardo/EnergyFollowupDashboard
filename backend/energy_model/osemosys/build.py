@@ -72,7 +72,8 @@ def effective_system(
     `base_year`), fuelPrices: {commodity: $/J} in the base year, fuelPaths: {commodity: {points}} ($/J) for the fuels
     whose horizon-year price (`fuelPricesEnd`) differs: linear from the base-year price to `horizon_year`,
     gasAnnualMax: m³ of natural gas per year or None, gasTotalMax: m³ over the whole model period (base year on) or
-    None; None = no limit}. One
+    None; None = no limit, emissionTarget: the net CO2 of the horizon year as a fraction of the base year's, or None,
+    cdrPrice: {points} ($ per kg removed; the sample `cdr.price` as a flat path from `base_year`)}. One
     function for the model, its saved parameters and the export, so a run, its parameters and the exported YAML agree.
     Fuel prices of commodities that aren't imported are ignored.
     """
@@ -93,6 +94,10 @@ def effective_system(
         "fuelPaths": paths,
         "gasAnnualMax": o.get("gasAnnualMax"),
         "gasTotalMax": o.get("gasTotalMax"),
+        "emissionTarget": o.get("emissionTarget"),
+        "cdrPrice": o["cdrPrice"]
+        if (o.get("cdrPrice") or {}).get("points")
+        else flat_carbon(es["cdr"]["price"], base_year),
     }
 
 
@@ -101,6 +106,44 @@ def carbon_penalty(system: dict, years: list[int]) -> dict[str, float]:
     path = system["carbonPrice"]
     out = {str(y): carbon_price_at(path, y) * KG_PER_MT / USD_PER_MUSD for y in years}
     return out if any(out.values()) else {}
+
+
+#: Name prefix of the emissions-target constraints (one per year).
+TARGET_PREFIX = "EMTARGET_"
+#: The technology that removes CO2 (carbon dioxide removal): one unit of activity removes 1 Mt, at `cdr.price` per unit.
+CDR_TECH = "CDR"
+#: The impact CDR "emits" (Mt removed, ratio 1 per unit of activity): a second impact beside CO2, so that the carbon
+#: penalty never applies to it. See `_cdr`.
+CDR_IMPACT = "CDR"
+
+
+def cdr_price_at(system: dict, year: int) -> float:
+    """The CDR price ($ per kg removed) in `year`: the path's linear interpolation, its first price before the first
+    point (removal is never free) and its last price after the last."""
+    points = system["cdrPrice"]["points"]
+    return points[0]["price"] if year < points[0]["year"] else carbon_price_at(system["cdrPrice"], year)
+
+
+def cdr_wanted(system: dict) -> bool:
+    """Whether the model has the CDR technology: only when the run has an emissions target (removal counts against the
+    target, not against the carbon charge, so it would never be used otherwise)."""
+    return system["emissionTarget"] is not None
+
+
+def cdr_cost(system: dict, years: list[int]) -> dict[str, float]:
+    """The cost of removing one Mt of CO2 in each model year, in M$ (= $/t), from the `cdrPrice` path ($/kg)."""
+    return {str(y): cdr_price_at(system, y) * KG_PER_MT / USD_PER_MUSD for y in years}
+
+
+def _cdr(years: list[int], system: dict) -> dict:
+    """The CDR technology: each unit of activity removes 1 Mt of CO2 and costs `opex_variable` M$ (the year's price per
+    tonne), no capacity cost and no limit. The removal is recorded as the technology's emission of the `CDR` impact (the
+    only way tz-osemosys gives a technology with no input or output an activity), a second impact that has no penalty:
+    the target constraint (`add_emission_target`) subtracts it from the CO2, a carbon price is never paid out for it
+    (that would make removal an unlimited profit as soon as the carbon price passed its cost)."""
+    mode = _mode({}, {}, cost=cdr_cost(system, years))
+    mode["emission_activity_ratio"] = {CDR_IMPACT: 1.0}
+    return {"id": CDR_TECH, "capacity_activity_unit_ratio": 1.0, "operating_modes": [mode]}
 
 
 def _without_comments(d: dict) -> dict:
@@ -500,6 +543,8 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free", sys
     use_techs, demands = _end_use(final_energy(demand), years)
     techs = [_source_tech(s, cat[s["key"]], run_mode, years) for s in supply["sources"] if s["key"] in cat]
     techs += _fuels(years, eff) + use_techs
+    if cdr_wanted(eff):
+        techs.append(_cdr(years, eff))
 
     used = {c for t in techs for m in t["operating_modes"] for c in m.get("input_activity_ratio", {})}
     made = {c for t in techs for m in t["operating_modes"] for c in m.get("output_activity_ratio", {})}
@@ -532,7 +577,10 @@ def build_model_dict(demand: dict, supply: dict, run_mode: RunMode = "free", sys
         # the planning reserve applies only after them, phased in (see _reserve_margin).
         "reserve_margin": _reserve_margin(years, eff["reserveMargin"]),
         "commodities": commodities,
-        "impacts": [{"id": "CO2", **({"penalty": {region: penalty}} if penalty else {})}],
+        "impacts": [
+            {"id": "CO2", **({"penalty": {region: penalty}} if penalty else {})},
+            *([{"id": CDR_IMPACT}] if cdr_wanted(eff) else []),
+        ],
         "technologies": techs,
     }
 
@@ -544,6 +592,30 @@ def build_model(demand: dict, supply: dict, run_mode: RunMode = "free", system: 
     model = Model(**build_model_dict(demand, supply, run_mode, system))
     limit_output_ramp(model, supply, model_years(demand))
     return model
+
+
+def target_path(base_co2: float, target: float, years: list[int]) -> dict[int, float]:
+    """The cap on net CO2 (Mt) in each year after the history years: linear from the base year's emissions (the level
+    the history years hold) down to `target` x that at the horizon. The years up to `historyUntil` have no cap."""
+    last = max(years[0], history_until())
+    horizon = years[-1]
+    return {
+        y: base_co2 * (1 - (1 - target) * (y - last) / (horizon - last)) for y in years if y > last and horizon > last
+    }
+
+
+def add_emission_target(model, path: dict[int, float]) -> list[int]:
+    """Adds `CO2[y] - removed by CDR[y] <= path[y]` for the years of `path` and returns them. Added to the linopy
+    model (named `EMTARGET_<year>`, so the solution's duals can be read), like the output ramp: the exported YAML does
+    not carry it.
+    `path` must hold numbers (Mt), not a share of the model's own base-year emissions: the optimiser would inflate the
+    base year to loosen every later cap."""
+    model._build()
+    emissions = model._linear_expressions["AnnualEmissions"]
+    gross, removed = emissions.sel(EMISSION="CO2"), emissions.sel(EMISSION=CDR_IMPACT)
+    for y, cap in path.items():
+        model._m.add_constraints(gross.sel(YEAR=y).sum() - removed.sel(YEAR=y).sum() <= cap, name=f"{TARGET_PREFIX}{y}")
+    return list(path)
 
 
 def output_ramp(src: dict, cat: dict) -> float:

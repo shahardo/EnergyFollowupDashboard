@@ -21,6 +21,26 @@ describe('model store', () => {
     expect(overridesForRun(st().overrides)).toBeUndefined();
   });
 
+  it('keeps an emissions target (0 = net zero) and drops it when cleared', () => {
+    st().setEmissionTarget(0.2);
+    expect(st().overrides).toEqual({ emissionTarget: 0.2 });
+    st().setEmissionTarget(0);
+    expect(st().overrides).toEqual({ emissionTarget: 0 });
+    expect(overridesForRun(st().overrides)).toEqual({ emissionTarget: 0 });
+    st().setEmissionTarget(undefined);
+    expect(st().overrides).toBe(NO_OVERRIDES);
+  });
+
+  it('a removal price equal to the sample ($100/t, from any year) is no override; another one is kept', () => {
+    st().setCdrPrice({ points: [{ year: 2030, price: sampleSystem.cdrPrice }] });
+    expect(st().overrides).toBe(NO_OVERRIDES);
+    const path = { points: [{ year: 2030, price: 0.2 }, { year: 2050, price: 0.08 }] };
+    st().setCdrPrice(path);
+    expect(st().overrides).toEqual({ cdrPrice: path });
+    st().setCdrPrice(undefined);
+    expect(st().overrides).toBe(NO_OVERRIDES);
+  });
+
   it('keeps only the differences from the sample', () => {
     st().setDiscountRate(0.08);
     st().setCarbonPrice(RISING);

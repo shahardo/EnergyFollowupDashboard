@@ -137,3 +137,5 @@ export const NEUTRAL_GRAY = '#868e96';
 
 /** The emissions band of the fuels burnt in final use in the optimisation charts (brown: no source uses it). */
 export const FINAL_USE_COLOR = '#8d5524';
+/** Carbon dioxide removal (the optimisation run's negative emissions band). */
+export const CDR_COLOR = '#12b886';

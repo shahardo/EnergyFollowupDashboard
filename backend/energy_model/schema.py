@@ -271,6 +271,8 @@ class SystemOverrides(Model):
     fuelPricesEnd: dict[str, FiniteNonNeg] | None = None
     gasAnnualMax: FiniteNonNeg | None = None
     gasTotalMax: FiniteNonNeg | None = None
+    emissionTarget: Annotated[float, Field(ge=0, le=1)] | None = None
+    cdrPrice: CarbonPrice | None = None
 
 
 # ---------- tracking ----------

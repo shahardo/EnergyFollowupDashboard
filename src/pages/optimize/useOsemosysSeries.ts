@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import type { RunResult } from '../../api/client';
-import { FINAL_USE_KEY } from '../../api/schemas';
+import { CDR_KEY, FINAL_USE_KEY } from '../../api/schemas';
 import { useGroupBands } from '../../components/charts/GroupToggles';
-import { carrierColors, colorFor, FINAL_USE_COLOR, NEUTRAL_GRAY, sourceColors } from '../../components/charts/palette';
+import { carrierColors, CDR_COLOR, colorFor, FINAL_USE_COLOR, NEUTRAL_GRAY, sourceColors } from '../../components/charts/palette';
 import { sourceCategoryGroups } from '../../components/plan/supplyGroups';
 import { energyFactor, energyUnitInfo } from '../../components/plan/unitSeries';
 import { sectorOfCommodity, topSectorOf } from '../../data/catalog';
@@ -131,11 +131,12 @@ export function useOsemosysSeries(result: RunResult | null) {
     const by = new Map(result.emissionsBySource.map((e) => [`${e.source}|${e.year}`, toMt(e.co2)]));
     // Final-use keys the server sent (`_finalUse:<fuel>`, or a plain `_finalUse` from an older run), in its order
     const finalKeys = [...new Set(result.emissionsBySource.map((e) => e.source))].filter(isFinalUse);
-    return [...order, ...finalKeys]
+    // Carbon removal (a run with an emissions target) is a negative band, last
+    return [...order, ...finalKeys, CDR_KEY]
       .map((key, i) => ({
         key,
-        name: isFinalUse(key) ? finalUseName(key) : (labels.get(key) ?? key),
-        color: isFinalUse(key) ? FINAL_USE_COLOR : colorFor(sourceColors, key, i),
+        name: key === CDR_KEY ? t.emissionsCdr : isFinalUse(key) ? finalUseName(key) : (labels.get(key) ?? key),
+        color: key === CDR_KEY ? CDR_COLOR : isFinalUse(key) ? FINAL_USE_COLOR : colorFor(sourceColors, key, i),
         values: years.map((y) => by.get(`${key}|${y}`) ?? 0),
       }))
       .filter((s) => s.values.some((v) => Math.abs(v) > 0.005));
@@ -150,17 +151,26 @@ export function useOsemosysSeries(result: RunResult | null) {
     return years.map((y) => toMt(total.get(y) ?? 0));
   }, [plan, supply.sources, years]);
 
+  // The cap of the run's emissions target, per year (Mt): the base year's emissions up to the history years, then the path
+  const emissionsTarget = useMemo(() => {
+    const target = result?.emissionTarget;
+    if (!target) return null;
+    const cap = new Map(target.path.map((p) => [p.year, toMt(p.co2)]));
+    return years.map((y) => cap.get(y) ?? toMt(target.baseCo2));
+  }, [result, years]);
+
   // Grouped for display (supply categories / carriers → sectors), under the shared expand state; CSV stays per item.
   const productionGroups = useMemo(() => sourceCategoryGroups(production), [production]);
   const capacityGroups = useMemo(() => sourceCategoryGroups(capacity), [capacity]);
   const emissionsGroups = useMemo(() => {
-    const power = emissions.filter((b) => !isFinalUse(b.key));
+    const power = emissions.filter((b) => !isFinalUse(b.key) && b.key !== CDR_KEY);
+    const removal = emissions.filter((b) => b.key === CDR_KEY).map((b) => ({ key: `cat:${CDR_KEY}`, name: b.name, color: CDR_COLOR, children: [b] }));
     const fuels = emissions.filter((b) => isFinalUse(b.key));
     // The fuels burnt in final use are one group (expandable into oil products / clean fuels / hydrogen / gas)
     const finalUse = fuels.length
       ? [{ key: `cat:${FINAL_USE_KEY}`, name: t.emissionsFinalUse, color: FINAL_USE_COLOR, children: fuels.map(({ key, name, values }) => ({ key, name, values })) }]
       : [];
-    return [...sourceCategoryGroups(power), ...finalUse];
+    return [...sourceCategoryGroups(power), ...finalUse, ...removal];
   }, [emissions, t]);
   const productionBands = useGroupBands(productionGroups);
   const capacityBands = useGroupBands(capacityGroups);
@@ -180,6 +190,7 @@ export function useOsemosysSeries(result: RunResult | null) {
     productionBands,
     capacityBands,
     emissionsBands,
+    emissionsTarget,
     endUseBands,
     dashboard,
     dashboardElec,

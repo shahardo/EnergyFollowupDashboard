@@ -8,6 +8,8 @@
   "reserveMarginRampYears": 5,
   "emissionPenalty": 0,
   "$emissionPenaltyComment": "$ per kg CO2eq (0 = none).",
+  "$cdrComment": "Carbon dioxide removal (direct air capture and the like), the technology `CDR` of the model: it removes one kg of CO2 per unit of activity and costs `price` $ per kg removed (0.1 = $100/t); not limited. It is in the model only when a run has an emissions target or a carbon price.",
+  "cdr": { "price": 0.1 },
   "timeslices": {
     "$comment": "Share of the year in each timeslice (sums to 1).",
     "SUMMER_DAY": 0.2, "SUMMER_NIGHT": 0.15,

@@ -14,6 +14,7 @@ import { fromBCM, fromPct, toBCM, toPct } from '../../model/units';
 import { useDemandStore } from '../../store/demandStore';
 import { useModelStore } from '../../store/modelStore';
 import { useSupplyStore } from '../../store/supplyStore';
+import { fmt } from '../../utils/format';
 import { notifyError } from '../../utils/notify';
 import { ExcelExportIcon, ExcelImportIcon } from '../layout/icons';
 import { CarbonPriceEditor } from './CarbonPriceEditor';
@@ -250,6 +251,58 @@ function GasLimits() {
 }
 
 /**
+ * The emissions target and the price of carbon removal (CDR): the model caps the net CO₂ of every year after the history
+ * years on a straight line down to the target at the horizon, and removal (at its price) fills what the sources cannot
+ * cut. The target is a percent of the base year's emissions; empty = no target (and then the removal is not in the model).
+ */
+function EmissionsTarget() {
+  const t = he.assumptions.system.target;
+  const horizon = useDemandStore((s) => s.scenario.horizonYear);
+  const overrides = useModelStore((s) => s.overrides);
+  const setEmissionTarget = useModelStore((s) => s.setEmissionTarget);
+  const setCdrPrice = useModelStore((s) => s.setCdrPrice);
+  const target = overrides.emissionTarget;
+  return (
+    <Group gap="sm" align="stretch" wrap="wrap">
+      <Panel title={t.title} tip={t.hint}>
+        <Overridable differs={target !== undefined} onReset={() => setEmissionTarget(undefined)}>
+          <DraftNumber
+            label={t.field(horizon)}
+            value={target === undefined ? undefined : Number(toPct(target).toPrecision(6))}
+            onValue={(v) => setEmissionTarget(v === undefined ? undefined : fromPct(v))}
+            min={0}
+            max={100}
+            step={5}
+            decimals={1}
+            w={150}
+            allowEmpty
+            placeholder={t.none}
+            suffix=" %"
+          />
+        </Overridable>
+        <Text size="xs" c="dimmed">
+          {target === undefined ? t.noTarget : target === 0 ? t.netZero : t.summary(fmt(toPct(target), 0), horizon)}
+        </Text>
+      </Panel>
+      <Panel title={t.cdr} tip={t.cdrHint}>
+        <Group gap={4} align="flex-start" wrap="nowrap">
+          <CarbonPriceEditor value={overrides.cdrPrice} onChange={setCdrPrice} variant="cdr" />
+          <Box w={16} h={30} style={{ display: 'flex', alignItems: 'center' }}>
+            {overrides.cdrPrice !== undefined && (
+              <Tooltip label={`${he.assumptions.system.differs} · ${he.assumptions.system.reset}`}>
+                <ActionIcon size="xs" variant="subtle" color="orange" onClick={() => setCdrPrice(undefined)} aria-label={he.assumptions.system.reset}>
+                  <span style={{ fontSize: 12, lineHeight: 1 }}>●</span>
+                </ActionIcon>
+              </Tooltip>
+            )}
+          </Box>
+        </Group>
+      </Panel>
+    </Group>
+  );
+}
+
+/**
  * "System and prices" (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 6.1): the carbon price path, the discount rate, the planning
  * reserve factor and the fuel import prices of an optimisation run. They are the sample values of `energySystem.json`
  * unless changed here; a changed value is marked with a dot (click to reset it). They go in the run request and are saved
@@ -261,6 +314,7 @@ export function SystemBox() {
   const overrides = useModelStore((s) => s.overrides);
   const setDiscountRate = useModelStore((s) => s.setDiscountRate);
   const setReserveMargin = useModelStore((s) => s.setReserveMargin);
+  const setCarbonPrice = useModelStore((s) => s.setCarbonPrice);
   const clear = useModelStore((s) => s.clear);
   const rate = overrides.discountRate ?? sampleSystem.discountRate;
   const reserve = overrides.reserveMargin ?? sampleSystem.reserveMargin;
@@ -286,8 +340,9 @@ export function SystemBox() {
         <Group gap="sm" align="flex-start" wrap="wrap">
           <Stack gap="sm" style={{ flex: '1 1 380px', minWidth: 0 }}>
             <Panel title={t.carbon} tip={t.carbonHint}>
-              <CarbonPriceEditor />
+              <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
             </Panel>
+            <EmissionsTarget />
             <Group gap="sm" align="stretch" wrap="wrap">
               <Panel title={t.systemParams}>
                 <Group gap="md" align="flex-end" wrap="nowrap">

@@ -69,7 +69,7 @@ export const RunResultSchema = z.object({
     .optional(),
   /** CO₂ emissions (kg) per year. */
   emissions: z.array(z.object({ year: num, co2: num })),
-  /** CO₂ (kg) per source and year (a source key, or `_finalUse…` for fuels burnt in final use). Missing in older runs. */
+  /** CO₂ (kg) per source and year (a source key, `_finalUse…` for fuels burnt in final use, or `cdr` for carbon removal: negative). Missing in older runs. */
   emissionsBySource: z.array(z.object({ year: num, source: z.string(), co2: num })).optional(),
   /** Discounted cost ($) per year. */
   cost: z.array(z.object({ year: num, discountedCost: num })),
@@ -77,11 +77,26 @@ export const RunResultSchema = z.object({
   objective: num,
   /** The discounted carbon charge ($; 0 without a carbon price). Missing in older runs. */
   carbonCharge: num.optional(),
+  /**
+   * The run's emissions target (only for a run with one): the base year's CO₂ (kg), the cap on the net emissions of each
+   * year after the history years (kg) and the carbon price that gives the same result ($/kg per year, never above the
+   * carbon-removal price; 0 = the target needs no price).
+   */
+  emissionTarget: z
+    .object({
+      target: num,
+      baseCo2: num,
+      path: z.array(z.object({ year: num, co2: num })),
+      impliedPrice: z.array(z.object({ year: num, price: num })),
+    })
+    .optional(),
 });
 
 /** A chunk of the solver output from the requested offset; offset = the position to read next. */
 /** The emissions key of the fuels burnt in final use (`FINAL_USE_KEY` in backend/energy_model/osemosys/solve.py); `_finalUse:<fuel>` splits it by fuel. */
 export const FINAL_USE_KEY = '_finalUse';
+/** The emissions key of carbon dioxide removal (`CDR_KEY` in solve.py); its values are negative. */
+export const CDR_KEY = 'cdr';
 
 export const RunLogSchema = z.object({ text: z.string(), offset: num, status: RunStatusSchema });
 
@@ -138,6 +153,10 @@ export const RunParametersSchema = z.object({
     /** The natural-gas limits of the run: BCM per year, and BCM over the model period (null / missing = no limit). */
     gasAnnualMax: nullableNum.optional(),
     gasTotalMax: nullableNum.optional(),
+    /** The net CO₂ of the horizon year as a fraction of the base year's (null / missing = no target). */
+    emissionTarget: nullableNum.optional(),
+    /** The price of carbon removal ($/t CO₂) for each year in `years` (null / missing = the run has no target, so no removal). */
+    cdrPrice: z.array(num).nullable().optional(),
     technologies: num,
     commodities: num,
   }),

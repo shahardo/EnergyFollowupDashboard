@@ -10,7 +10,7 @@ import { unprotectCell } from './csvExport';
 const PER_TONNE = 1000;
 
 /** The row keys of the system sheet (the "מזהה" column); the import reads rows by them. */
-export const SYSTEM_KEYS = ['discountRate', 'reserveMargin', 'carbonPrice', 'fuelPrice', 'fuelPriceEnd', 'gasAnnualMax', 'gasTotalMax'] as const;
+export const SYSTEM_KEYS = ['discountRate', 'reserveMargin', 'carbonPrice', 'fuelPrice', 'fuelPriceEnd', 'gasAnnualMax', 'gasTotalMax', 'emissionTarget', 'cdrPrice'] as const;
 type SystemKey = (typeof SYSTEM_KEYS)[number];
 
 /** Exact enough that a sample value written out and read back stays within the store's "equals the sample" tolerance. */
@@ -20,7 +20,8 @@ const exact = (x: number): number => Number(x.toPrecision(14));
  * The "system and prices" assumptions as a table (header first): one row per value, in the units the box shows
  * (discount rate in %, carbon price in $/t, fuel prices in the unit people quote). Every value is written, the sample
  * ones too, so the file is a complete sheet to edit; reading it back keeps only what differs from the sample.
- * The two natural-gas limits (BCM/y, BCM from the base year on) are written with an empty value when there is no limit.
+ * The two natural-gas limits (BCM/y, BCM from the base year on) and the emissions target (% of the base year's emissions in
+ * the horizon year) are written with an empty value when there is none; the carbon-removal price is one row per anchor year ($/t).
  * Columns: name, key, item (a year for the carbon price, a fuel for the fuel prices), value, unit.
  */
 export function systemRows(overrides: SystemOverrides, baseYear: number, horizonYear: number): (string | number)[][] {
@@ -45,6 +46,10 @@ export function systemRows(overrides: SystemOverrides, baseYear: number, horizon
   const gas = he.assumptions.system.gas;
   rows.push([gas.annualRow, 'gasAnnualMax', '', overrides.gasAnnualMax === undefined ? '' : exact(toBCM(overrides.gasAnnualMax)), gas.annualUnit]);
   rows.push([gas.totalRow(baseYear), 'gasTotalMax', '', overrides.gasTotalMax === undefined ? '' : exact(toBCM(overrides.gasTotalMax)), gas.totalUnit]);
+  const target = he.assumptions.system.target;
+  rows.push([target.field(horizonYear), 'emissionTarget', '', overrides.emissionTarget === undefined ? '' : exact(toPct(overrides.emissionTarget)), '%']);
+  const cdr = overrides.cdrPrice?.points ?? anchorYears(baseYear, horizonYear).map((year) => ({ year, price: sampleSystem.cdrPrice }));
+  for (const p of cdr) rows.push([target.cdr, 'cdrPrice', p.year, exact(p.price * PER_TONNE), '$/t']);
   return rows;
 }
 
@@ -75,8 +80,9 @@ export function parseSystemRows(rows: unknown[][]): SystemImport {
   const valueCol = col('value', h.value);
   if (keyCol < 0 || valueCol < 0) return { ok: false, reason: 'columns' };
 
-  const draft: { discountRate?: number; reserveMargin?: number; gasAnnualMax?: number; gasTotalMax?: number; carbon: { year: number; price: number }[]; fuel: Record<string, number>; fuelEnd: Record<string, number> } = {
+  const draft: { discountRate?: number; reserveMargin?: number; gasAnnualMax?: number; gasTotalMax?: number; emissionTarget?: number; cdr: { year: number; price: number }[]; carbon: { year: number; price: number }[]; fuel: Record<string, number>; fuelEnd: Record<string, number> } = {
     carbon: [],
+    cdr: [],
     fuel: {},
     fuelEnd: {},
   };
@@ -88,7 +94,7 @@ export function parseSystemRows(rows: unknown[][]): SystemImport {
     const value = numberOf(row[valueCol]);
     const item = itemCol < 0 ? '' : text(row[itemCol]);
     const known = (SYSTEM_KEYS as readonly string[]).includes(key);
-    if ((key === 'gasAnnualMax' || key === 'gasTotalMax') && text(row[valueCol]) === '') {
+    if ((key === 'gasAnnualMax' || key === 'gasTotalMax' || key === 'emissionTarget') && text(row[valueCol]) === '') {
       used++; // an empty value is the way to say "no limit"
       continue;
     }
@@ -110,6 +116,18 @@ export function parseSystemRows(rows: unknown[][]): SystemImport {
           continue;
         }
         draft.carbon.push({ year, price: value / PER_TONNE });
+        break;
+      }
+      case 'emissionTarget':
+        draft.emissionTarget = fromPct(value);
+        break;
+      case 'cdrPrice': {
+        const year = numberOf(item);
+        if (!Number.isInteger(year)) {
+          ignored++;
+          continue;
+        }
+        draft.cdr.push({ year, price: value / PER_TONNE });
         break;
       }
       case 'gasAnnualMax':
@@ -134,10 +152,13 @@ export function parseSystemRows(rows: unknown[][]): SystemImport {
   if (used === 0) return { ok: false, reason: 'columns' };
 
   const carbon = [...draft.carbon].sort((a, b) => a.year - b.year);
+  const cdr = [...draft.cdr].sort((a, b) => a.year - b.year);
   const candidate: SystemOverrides = {
     ...(draft.discountRate !== undefined ? { discountRate: draft.discountRate } : {}),
     ...(draft.reserveMargin !== undefined ? { reserveMargin: draft.reserveMargin } : {}),
     ...(carbon.length ? { carbonPrice: { points: carbon } } : {}),
+    ...(cdr.length ? { cdrPrice: { points: cdr } } : {}),
+    ...(draft.emissionTarget !== undefined ? { emissionTarget: draft.emissionTarget } : {}),
     ...(Object.keys(draft.fuel).length ? { fuelPrices: draft.fuel } : {}),
     ...(Object.keys(draft.fuelEnd).length ? { fuelPricesEnd: draft.fuelEnd } : {}),
     ...(draft.gasAnnualMax !== undefined ? { gasAnnualMax: draft.gasAnnualMax } : {}),

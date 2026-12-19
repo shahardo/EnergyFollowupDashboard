@@ -336,6 +336,13 @@ export const SystemOverridesSchema = z.object({
    * a finite reserve the model rations across the years. Missing = no limit.
    */
   gasTotalMax: z.number().nonnegative().finite().optional(),
+  /**
+   * The net CO₂ emissions of the horizon year as a fraction of the base year's (0 = net zero, 1 = no cut; missing = no
+   * target). The model caps the net emissions of each year after the history years on a straight line down to it.
+   */
+  emissionTarget: z.number().min(0).max(1).optional(),
+  /** The price of carbon dioxide removal ($ per kg of CO₂ removed), a path like the carbon price; missing = the sample ($100/t). */
+  cdrPrice: CarbonPriceSchema.optional(),
 });
 
 // ---------- tracking ----------
