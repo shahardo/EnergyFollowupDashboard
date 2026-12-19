@@ -24,7 +24,7 @@
   --brand-grad: linear-gradient(135deg, #8a63ff 0%, #ff6b95 100%);
   --shadow-card: 6px 6px 16px rgba(110, 100, 200, 0.13), -4px -4px 12px rgba(255, 255, 255, 0.9);
   /* Buttons: a smaller shadow than a card's */
-  --shadow-button: 2px 2px 6px rgba(110, 100, 200, 0.12), -1px -1px 4px rgba(255, 255, 255, 0.9);
+  --shadow-button: 2px 3px 6px rgba(80, 60, 190, 0.24), -1px -1px 3px rgba(255, 255, 255, 0.9);
   --shadow-inset: inset 2px 2px 5px rgba(110, 100, 200, 0.1), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
   --shadow-thumb: 0 2px 5px rgba(106, 76, 224, 0.35);
   --shadow-pop: 0 8px 24px rgba(106, 76, 224, 0.18);
@@ -53,7 +53,7 @@
   --tab-idle: #1a1636;
   --brand-grad: linear-gradient(135deg, #7b57f0 0%, #ff7fa6 100%);
   --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.25);
-  --shadow-button: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-button: 1px 2px 5px rgba(0, 0, 0, 0.55);
   --shadow-inset: inset 1px 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-thumb: 0 2px 5px rgba(0, 0, 0, 0.55);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);

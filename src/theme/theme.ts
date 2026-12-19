@@ -56,7 +56,8 @@ export const theme = createTheme({
     }),
     Button: Button.extend({ defaultProps: { fw: 500, radius: 'xl' }, classNames: buttonClasses }),
     Select: Select.extend({
-      styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' }, dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } },
+      styles: {
+        input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)', boxShadow: 'var(--shadow-button)' }, dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } },
     }),
     // Popup menus carry the same small shadow as the buttons.
     Popover: Popover.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
