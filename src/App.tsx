@@ -86,6 +86,8 @@ function Shell() {
   const apiStatus = useApiStore((s) => s.status);
   // The route exists during the check too, so a direct link to #/optimize does not switch to another tab before the server answers.
   const demo = useApiStore((s) => s.demo);
+  // Switching the look remounts the page, so the charts (canvas colours) are drawn again in the new look.
+  const look = useUiStore((s) => s.look);
   const optimizeRoute = apiStatus !== 'offline' || demo;
   useEffect(() => {
     void useApiStore.getState().check();
@@ -99,10 +101,10 @@ function Shell() {
       <AppShell.Header className={topBarClasses.header} pos={{ base: 'static', sm: 'sticky' }}>
         <TopBar />
       </AppShell.Header>
-      <AppShell.Main pt="calc(var(--mantine-spacing-md) - var(--header-gap) + 1px)" className={topBarClasses.page}>
+      <AppShell.Main pt="var(--main-pt)" className={topBarClasses.page}>
         <span className={topBarClasses.build}>{he.topBar.build(__APP_VERSION__, __BUILD_DATE__, __BUILD_TIME__)}</span>
         <Container size="xl" px={0}>
-          <ErrorBoundary resetKey={pathname}>
+          <ErrorBoundary key={look} resetKey={pathname}>
           <Suspense
             fallback={
               <Center py="xl">

@@ -1,5 +1,6 @@
 import { useImperativeHandle, type Ref, type RefObject } from 'react';
 import type ReactEChartsCore from 'echarts-for-react/lib/core';
+import { activeLook, type Look } from '../../theme/look';
 
 /** A common interface for the charts: PNG export. */
 export interface ChartHandle {
@@ -7,29 +8,55 @@ export interface ChartHandle {
   toPng: () => string | null;
 }
 
-/** The chart colours by colour scheme (light / dark). */
-export function themeColors(dark: boolean) {
+/** The chart colours of each look and colour scheme (the values of the matching tokens in `theme/tokens.css`). */
+const CHART_COLORS = {
+  flat: {
+    light: { text: '#6b7580', boxText: '#1f2a33', grid: '#edeae2', bg: '#ffffff', border: '#e6e2d9', track: '#e3dfd5' },
+    dark: { text: '#9aa3ad', boxText: '#e8eaed', grid: '#33383e', bg: '#1f2226', border: '#33383e', track: '#353a40' },
+  },
+  violet: {
+    light: { text: '#6f739a', boxText: '#2b2754', grid: '#e9eaf6', bg: '#ffffff', border: '#e4e6f5', track: '#e6e8f5' },
+    dark: { text: '#a29fc9', boxText: '#ebe9ff', grid: '#322d58', bg: '#1e1a3c', border: '#322d58', track: '#302b55' },
+  },
+} as const;
+
+/**
+ * The chart colours by colour scheme (light / dark) and look (the one on `<html>` unless given). A change of look remounts the
+ * page's charts (`App`), so they read it again.
+ */
+export function themeColors(dark: boolean, look: Look = activeLook()) {
+  const c = CHART_COLORS[look][dark ? 'dark' : 'light'];
   return {
     /** Axis and legend text. */
-    text: dark ? '#a29fc9' : '#6f739a',
+    text: c.text,
     /** Text inside boxes. */
-    boxText: dark ? '#ebe9ff' : '#2b2754',
+    boxText: c.boxText,
     /** Grid lines. */
-    grid: dark ? '#322d58' : '#e9eaf6',
-    /** The card background (also the opaque background of the PNG). */
-    bg: dark ? '#1e1a3c' : '#ffffff',
+    grid: c.grid,
+    /** The card background (also the opaque background of the PNG, and the fill of the Gantt's boxes). */
+    bg: c.bg,
+    /** The hairline colour. */
+    border: c.border,
+    /** The tint of every other source's band in the Gantt. */
+    band: look === 'violet' ? (dark ? 'rgba(255,255,255,0.07)' : 'rgba(106,76,224,0.05)') : dark ? 'rgba(255,255,255,0.07)' : 'rgba(31,42,51,0.045)',
+    /** The empty part of a progress bar. */
+    track: c.track,
   };
 }
 
-/** Tooltip chrome shared by the charts: card-coloured, hairline border, soft violet shadow (the content is each chart's own). */
-export function tooltipStyle(dark: boolean) {
+/** Tooltip chrome shared by the charts: card-coloured, hairline border, soft shadow (the content is each chart's own). */
+export function tooltipStyle(dark: boolean, look: Look = activeLook()) {
+  const c = themeColors(dark, look);
   return {
-    backgroundColor: dark ? '#1e1a3c' : '#ffffff',
-    borderColor: dark ? '#322d58' : '#e4e6f5',
+    backgroundColor: c.bg,
+    borderColor: c.border,
     borderWidth: 1,
     padding: [8, 10],
-    textStyle: { color: dark ? '#ebe9ff' : '#2b2754', fontSize: 12 },
-    extraCssText: 'box-shadow:0 8px 24px rgba(106,76,224,0.18);border-radius:12px;',
+    textStyle: { color: c.boxText, fontSize: 12 },
+    extraCssText:
+      look === 'violet'
+        ? 'box-shadow:0 8px 24px rgba(106,76,224,0.18);border-radius:12px;'
+        : 'box-shadow:0 4px 16px rgba(31,42,51,0.12);border-radius:8px;',
   } as const;
 }
 

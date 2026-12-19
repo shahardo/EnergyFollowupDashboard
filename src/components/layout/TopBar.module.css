@@ -13,7 +13,7 @@
 
 .tab {
   position: relative;
-  padding: 5px 18px;
+  padding: 9px 20px;
   white-space: nowrap;
   font-size: var(--mantine-font-size-md);
   font-weight: 500;
@@ -30,7 +30,7 @@
     color 120ms;
 
   @media (max-width: $mantine-breakpoint-sm) {
-    padding: 4px 9px;
+    padding: 7px 9px;
     font-size: var(--mantine-font-size-sm);
   }
 
@@ -43,17 +43,16 @@
     color: var(--accent);
     font-weight: 600;
     background: var(--page);
-    /* The tab reaches 2px past the bar's hairline (and is painted 2px further by the shadow), so fractional device
-       pixels (browser zoom 125% / 150%) cannot leave a seam between the tab and the page. */
-    padding-block: 8px 10px;
-    margin-bottom: -2px;
+    padding-block: 12px 12px;
+    margin-bottom: -1px;
+    /* the accent bar on top, and a page-coloured line that hides the bar's bottom hairline under the tab */
     box-shadow:
       inset 0 3px 0 var(--accent),
-      0 2px 0 var(--page);
+      0 1px 0 var(--page);
     z-index: 1;
 
     @media (max-width: $mantine-breakpoint-sm) {
-      padding-block: 6px 8px;
+      padding-block: 10px 10px;
     }
   }
 
@@ -75,13 +74,16 @@
 }
 .title {
   order: 1;
+  padding-bottom: var(--mantine-spacing-sm);
+  color: var(--ink);
+}
+
+/* Violet look only: the brand chip, a violet-to-pink disc, in front of the title */
+:global(:root[data-look='violet']) .title {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: var(--mantine-spacing-sm);
-  color: var(--ink);
 
-  /* the brand chip: a violet-to-pink disc */
   &::before {
     content: '';
     flex: none;
@@ -116,9 +118,9 @@
   min-height: 100dvh;
 }
 
-/* The sticky header: the white bar plus a few pixels of page colour under it. Content scrolls under the strip, so the tabs
-   always have grey below them (the folder-tab look), not a card edge. */
-.header {
+/* The sticky header. Violet look only: the white bar plus a few pixels of page colour under it. Content scrolls under the
+   strip, so the tabs always have grey below them (the folder-tab look), not a card edge. */
+:global(:root[data-look='violet']) .header {
   background: var(--page);
   padding-bottom: var(--header-gap);
   border-bottom: 0;
@@ -137,10 +139,36 @@
   pointer-events: none;
 }
 
-/* A soft raised group: the units selector and the detail selector */
+/* A group with a hairline: the units selector and the detail selector (raised in the violet look) */
 .embossed {
   background: var(--surface);
   border: 1px solid var(--hairline);
+  border-radius: var(--mantine-radius-md);
+}
+
+:global(:root[data-look='violet']) .embossed {
   border-radius: var(--mantine-radius-sm);
   box-shadow: var(--shadow-card);
+}
+
+/* Violet look: tighter tabs. The active tab reaches 2px past the bar's hairline (and is painted 2px further by the shadow),
+   so fractional device pixels (browser zoom 125% / 150%) cannot leave a seam between the tab and the page. */
+:global(:root[data-look='violet']) .tab {
+  padding: 5px 18px;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    padding: 4px 9px;
+  }
+
+  &[data-active] {
+    padding-block: 8px 10px;
+    margin-bottom: -2px;
+    box-shadow:
+      inset 0 3px 0 var(--accent),
+      0 2px 0 var(--page);
+
+    @media (max-width: $mantine-breakpoint-sm) {
+      padding-block: 6px 8px;
+    }
+  }
 }

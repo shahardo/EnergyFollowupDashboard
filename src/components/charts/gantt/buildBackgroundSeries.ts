@@ -1,9 +1,10 @@
+import { themeColors } from '../echartsCore';
 import type { GanttCtx, Api, Params } from './ganttTypes';
 
 /** Alternating background per source, so several lanes of one source read as one group (series 0, silent). */
 export function buildBackgroundSeries(c: GanttCtx) {
   const { groups, min, grid, gutter, dark } = c;
-  const band = dark ? 'rgba(255,255,255,0.07)' : 'rgba(106,76,224,0.05)';
+  const band = themeColors(dark).band;
   return {
     type: 'custom',
     silent: true,

@@ -10,7 +10,9 @@ import App from './App';
 import { he } from './i18n/he';
 import { linkStores } from './store/linkStores';
 import { onStorageFailure } from './store/safeStorage';
-import { cssVariablesResolver, theme } from './theme/theme';
+import { useUiStore } from './store/uiStore';
+import { applyLook } from './theme/look';
+import { resolverFor, themeFor } from './theme/theme';
 
 // Both persisted stores have hydrated at import; now the supply store starts following the demand preset.
 linkStores();
@@ -23,13 +25,32 @@ document.documentElement.lang = 'he';
 const hostTheme = document.documentElement.getAttribute('data-theme');
 const forced = hostTheme === 'dark' || hostTheme === 'light' ? hostTheme : undefined;
 
+// The look (flat or violet) is on <html> before the first paint, and follows the setting from then on.
+applyLook(useUiStore.getState().look);
+useUiStore.subscribe((s, prev) => {
+  if (s.look !== prev.look) applyLook(s.look);
+});
+
+/** The Mantine provider: the theme and variables follow the look. */
+function Themed() {
+  const look = useUiStore((s) => s.look);
+  return (
+    <MantineProvider
+      theme={themeFor(look)}
+      cssVariablesResolver={resolverFor(look)}
+      defaultColorScheme="auto"
+      forceColorScheme={forced}
+    >
+      <Notifications position="bottom-left" />
+      <App />
+    </MantineProvider>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <DirectionProvider initialDirection="rtl">
-      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto" forceColorScheme={forced}>
-        <Notifications position="bottom-left" />
-        <App />
-      </MantineProvider>
+      <Themed />
     </DirectionProvider>
   </StrictMode>,
 );

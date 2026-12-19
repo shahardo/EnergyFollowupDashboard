@@ -2,7 +2,7 @@ import { PROJECT_STATUSES } from '../../../model/projects';
 import { he } from '../../../i18n/he';
 import { fmt, ltr } from '../../../utils/format';
 import { NEUTRAL_GRAY } from '../palette';
-import { textWidth } from '../echartsCore';
+import { textWidth, themeColors } from '../echartsCore';
 import { iconDataUrl } from './iconImage';
 import { statusColors, type Api, type GanttCtx, type Params } from './ganttTypes';
 
@@ -32,7 +32,7 @@ export function buildKpiSeries(c: GanttCtx) {
       const bx = tx + targetW + 4;
       const right = bx + kpiW;
       const pad = narrow ? 6 : 8;
-      const boxFill = dark ? '#26214a' : '#ffffff';
+      const boxFill = themeColors(dark).bg;
       const worst = s.counts.delayed > 0 ? 'delayed' : s.counts['at-risk'] > 0 ? 'at-risk' : 'on-track';
       const tone = s.progressPct === null ? NEUTRAL_GRAY : statusColors[worst];
       const children: object[] = [
@@ -137,7 +137,7 @@ export function buildKpiSeries(c: GanttCtx) {
           type: 'rect',
           silent: true,
           shape: { x: bx + pad, y: l2 - 3, width: barW, height: 6, r: 3 },
-          style: { fill: dark ? '#302b55' : '#e6e8f5' },
+          style: { fill: themeColors(dark).track },
         },
         {
           type: 'rect',
