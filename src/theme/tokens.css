@@ -28,6 +28,8 @@
   --shadow-inset: inset 2px 2px 5px rgba(110, 100, 200, 0.1), inset -2px -2px 5px rgba(255, 255, 255, 0.9);
   --shadow-thumb: 0 2px 5px rgba(106, 76, 224, 0.35);
   --shadow-pop: 0 8px 24px rgba(106, 76, 224, 0.18);
+  /* Popup menus: the buttons' offset shadow, strong enough to read against the page */
+  --shadow-popup: 3px 4px 12px rgba(80, 60, 190, 0.28);
   /* The old name, kept as an alias so older rules keep working */
   --page-tint: var(--page);
 }
@@ -55,6 +57,7 @@
   --shadow-inset: inset 1px 1px 4px rgba(0, 0, 0, 0.4);
   --shadow-thumb: 0 2px 5px rgba(0, 0, 0, 0.55);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-popup: 3px 4px 12px rgba(0, 0, 0, 0.6);
 }
 
 body {

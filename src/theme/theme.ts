@@ -56,12 +56,12 @@ export const theme = createTheme({
     }),
     Button: Button.extend({ defaultProps: { fw: 500, radius: 'xl' }, classNames: buttonClasses }),
     Select: Select.extend({
-      styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' }, dropdown: { boxShadow: 'var(--shadow-button)' } },
+      styles: { input: { borderColor: 'var(--hairline)', backgroundColor: 'var(--surface)' }, dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } },
     }),
     // Popup menus carry the same small shadow as the buttons.
-    Popover: Popover.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
-    Menu: Menu.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
-    Combobox: Combobox.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-button)' } } }),
+    Popover: Popover.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
+    Menu: Menu.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
+    Combobox: Combobox.extend({ styles: { dropdown: { boxShadow: 'var(--shadow-popup)', borderColor: 'var(--hairline)' } } }),
     Modal: Modal.extend({
       defaultProps: { radius: 'xl', overlayProps: { backgroundOpacity: 0.35, blur: 2 } },
       styles: { content: { backgroundColor: 'var(--surface)' }, header: { backgroundColor: 'var(--surface)' } },
