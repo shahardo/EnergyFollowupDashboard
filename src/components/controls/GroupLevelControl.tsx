@@ -6,8 +6,8 @@ import { DetailDot } from './DetailDot';
 
 /**
  * "רמת פירוט:" and two dot buttons in a parameter panel's title row: the small dot collapses every group of the panel,
- * the medium dot expands them all (shared expand state, so the chart follows). The button matching the current state
- * is highlighted; neither is when some groups are open and some closed. Hidden when the panel has no groups.
+ * the medium dot expands them all (shared expand state, so the chart follows). The dot matching the current state
+ * is green (the button itself stays plain); neither is when some groups are open and some closed. Hidden when the panel has no groups.
  */
 export function GroupLevelControl({ keys }: { keys: string[] }) {
   const expanded = useUiStore((s) => s.expanded);
@@ -29,7 +29,7 @@ export function GroupLevelControl({ keys }: { keys: string[] }) {
           <ActionIcon
             key={b.label}
             size="sm"
-            variant={b.active ? 'light' : 'default'}
+            variant="default"
             aria-label={b.label}
             aria-pressed={b.active}
             onClick={() => withBusyCursor(() => setExpandedKeys(keys, b.value))}
