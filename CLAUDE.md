@@ -130,10 +130,10 @@ src/
                          level on the two scenario objects, so every caller shares one computation); usePlanSeries (useNonElectric, usePlanSupply,
                          same module-level memo: each cache holds one entry, so it assumes one caller pair, the active scenarios; `usePlanSupply(false)` / `useLimitedSupply(false)` compute nothing,
                          so a mode computes only its own supply)
-  theme/                 Two looks, switched in the ⚙ modal ("מראה האתר": שטוח / סגול; `uiStore.look`, persisted, default **flat**; `theme/look.ts`: `LOOKS`, `applyLook` puts it on `<html data-look>` before the
+  theme/                 Two looks, switched in the ⚙ modal ("מראה האתר": שטוח / סגול; `uiStore.look`, persisted (ui store version 2: a stored look from version 1 was only the old default and is dropped), default **violet** (`DEFAULT_LOOK`); `theme/look.ts`: `LOOKS`, `applyLook` puts it on `<html data-look>` before the
                          first paint (`main.tsx`), `activeLook` for the chart code). **Flat** = the original "Paper & Ink" (warm paper page, teal accent, no shadows on controls, 4px stone slider track);
                          **violet** = "Soft Violet" (lavender page, raised cards, violet accent with pink / mint highlights, mint pill buttons, gradient sliders, folder tabs with a 6px page strip under the sticky bar,
-                         a title chip). `tokens.css` holds the CSS variables of both looks and both colour schemes (`:root` = flat; `:root[data-look='violet']` overrides; dark variants of each): `--page`, `--surface`,
+                         a title chip). `tokens.css` holds the CSS variables of both looks and both colour schemes (`:root` = flat, the fallback; `:root[data-look='violet']` overrides; dark variants of each): `--page`, `--surface`,
                          `--surface-sunken`, `--hairline`, `--ink`, `--ink-dimmed`, `--accent` (+ `-hover`, `-tint`), `--accent-2` / `--mint` / `--mint-2` (violet highlights; the accent itself in flat), `--tab-idle`, `--track`,
                          `--grid-line`, `--brand-grad`, shadows `--shadow-card` / `-button` / `-inset` / `-thumb` / `-seg` (the units selector's active button) / `-pop` / `-popup` (flat: none on buttons and groups), slider tokens
                          (`--look-slider-size`, `--slider-track`, `--slider-fill`), `--header-gap` (0 flat) and `--main-pt` (the main area's top padding). A rule that differs in structure sits next to its base rule in the

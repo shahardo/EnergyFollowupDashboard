@@ -1,6 +1,6 @@
 /* Design tokens. Two looks, switched by `data-look` on <html> (`uiStore.look`, set in `main.tsx`; the ⚙ modal's "מראה" card):
-   - flat ("Paper & Ink"): a warm paper page, white surfaces, one hairline colour, a teal accent, no shadows on controls. The default.
-   - violet ("Soft Violet"): a lavender page, raised white cards with a soft two-sided shadow, a violet accent with pink and mint highlights.
+   - flat ("Paper & Ink"): a warm paper page, white surfaces, one hairline colour, a teal accent, no shadows on controls.
+   - violet ("Soft Violet"): a lavender page, raised white cards with a soft two-sided shadow, a violet accent with pink and mint highlights. The default.
    Each look has a light and a dark scheme (`data-mantine-color-scheme`). The CSS modules read these names instead of picking grays
    from Mantine's palette; structural differences between the looks (tab shape, slider fill, button fill) sit next to the rule they change. */
 

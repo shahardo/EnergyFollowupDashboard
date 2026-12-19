@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { LOOKS, type Look } from '../theme/look';
+import { DEFAULT_LOOK, LOOKS, type Look } from '../theme/look';
+import { omit } from '../utils/omit';
 import { safeJSONStorage } from './safeStorage';
 
 /**
@@ -57,7 +58,7 @@ interface UiState {
   supplyLimit: SupplyLimit;
   /** Reference year for the tracking cards: counts tasks planned to finish by its end. */
   trackingYear: TrackingYear;
-  /** The look of the app: flat (default) or violet. Applied to `<html>` by `main.tsx`. */
+  /** The look of the app: violet (default) or flat. Applied to `<html>` by `main.tsx`. */
   look: Look;
   /** The efficiency and saving bands in the demand chart: true = bold, false = light and faint. */
   reductionBold: boolean;
@@ -100,7 +101,7 @@ export const useUiStore = create<UiState>()(
       supplyView: 'sources',
       supplyLimit: 'free',
       trackingYear: 2035,
-      look: 'flat',
+      look: DEFAULT_LOOK,
       reductionBold: true,
       expanded: [],
       autofillOpen: false,
@@ -130,7 +131,9 @@ export const useUiStore = create<UiState>()(
     {
       name: 'energy-dashboard/ui',
       storage: safeJSONStorage,
-      version: 1,
+      // 2: the look was persisted before violet became the default, so a stored 'flat' was only the old default, not a choice
+      version: 2,
+      migrate: (persisted) => omit((persisted ?? {}) as Partial<UiState>, 'look') as UiState,
       partialize: (st) => ({
         targetYear: st.targetYear,
         units: st.units,
