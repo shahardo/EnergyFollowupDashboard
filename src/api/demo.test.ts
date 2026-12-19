@@ -37,6 +37,23 @@ describe('demo data', () => {
     expect(params.demand[0]!.values).toHaveLength(DEMO_YEARS.length);
   });
 
+  it('a run with an emissions target follows its cap, removes the rest and has an implied price', () => {
+    const result = demoResult(1, 0.2);
+    expect(RunResultSchema.safeParse(result).success).toBe(true);
+    const t = result.emissionTarget!;
+    const last = DEMO_YEARS.at(-1)!;
+    expect(t.path.at(-1)!.co2).toBeCloseTo(0.2 * t.baseCo2);
+    expect(result.emissions.find((e) => e.year === last)!.co2).toBeCloseTo(t.path.at(-1)!.co2);
+    const cdr = result.emissionsBySource!.filter((e) => e.source === 'cdr');
+    expect(cdr).toHaveLength(DEMO_YEARS.length);
+    expect(cdr.find((e) => e.year === last)!.co2).toBeLessThan(0);
+    expect(t.impliedPrice.at(-1)!.price).toBeCloseTo(0.1);
+    const params = demoParameters('free', 0, 0.2);
+    expect(RunParametersSchema.safeParse(params).success).toBe(true);
+    expect(params.system.emissionTarget).toBe(0.2);
+    expect(demo.getResult('demo-4').emissionTarget).toBeDefined();
+  });
+
   it('scales the emissions of a run', () => {
     const base = demoResult().emissions.at(-1)!.co2;
     expect(demoResult(0.5).emissions.at(-1)!.co2).toBeCloseTo(base / 2);

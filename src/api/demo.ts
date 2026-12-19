@@ -62,24 +62,50 @@ export function expandRows<T extends Row>(rows: T[], years: number[], scale = 1)
   return out;
 }
 
-/** A demo result: the fixture over every year, with emissions (and so the whole result's CO₂) scaled by `emissionsScale`. */
-export function demoResult(emissionsScale = 1): RunResult {
+/**
+ * A demo result: the fixture over every year, with emissions (and so the whole result's CO₂) scaled by `emissionsScale`.
+ * With a `target` (a fraction of the base year's CO₂ in the horizon year) it is a run with an emissions target: the
+ * emissions follow the cap path (a straight line from the base year), what the model's own emissions exceed it by is
+ * removed (a negative `cdr` band) and the implied carbon price rises to the removal price ($100/t).
+ */
+export function demoResult(emissionsScale = 1, target?: number): RunResult {
   const f = resultFixture as unknown as RunResult;
   const co2 = (rows: { year: number; co2: number }[]) => expandRows(rows, DEMO_YEARS, emissionsScale);
-  return RunResultSchema.parse({
+  const gross = co2(f.emissions);
+  const base = {
     ...f,
     years: DEMO_YEARS,
     capacity: expandRows(f.capacity, DEMO_YEARS),
     production: expandRows(f.production, DEMO_YEARS),
     endUse: f.endUse ? expandRows(f.endUse, DEMO_YEARS) : undefined,
-    emissions: co2(f.emissions),
+    emissions: gross,
     emissionsBySource: f.emissionsBySource ? co2(f.emissionsBySource) : undefined,
     cost: expandRows(f.cost, DEMO_YEARS),
+  };
+  if (target === undefined) return RunResultSchema.parse(base);
+  const baseCo2 = gross[0]!.co2;
+  const last = DEMO_YEARS[DEMO_YEARS.length - 1]!;
+  const path = DEMO_YEARS.filter((y) => y > 2026).map((y) => ({ year: y, co2: baseCo2 * (1 - ((1 - target) * (y - 2026)) / (last - 2026)) }));
+  const cap = new Map(path.map((p) => [p.year, p.co2]));
+  const removed = new Map(gross.map((e) => [e.year, Math.max(0, e.co2 - (cap.get(e.year) ?? Infinity))]));
+  return RunResultSchema.parse({
+    ...base,
+    emissions: gross.map((e) => ({ year: e.year, co2: e.co2 - (removed.get(e.year) ?? 0) })),
+    emissionsBySource: [
+      ...(base.emissionsBySource ?? []),
+      ...DEMO_YEARS.map((year) => ({ year, source: 'cdr', co2: -(removed.get(year) ?? 0) })),
+    ],
+    emissionTarget: {
+      target,
+      baseCo2,
+      path,
+      impliedPrice: path.map((p) => ({ year: p.year, price: (removed.get(p.year) ?? 0) > 0 ? 0.1 : 0.06 * ((p.year - 2026) / (last - 2026)) })),
+    },
   });
 }
 
 /** Demo parameters: the fixture's per-year tables extended to every year, with an optional rising carbon price ($/t per year). */
-export function demoParameters(mode: RunMode, carbonPerYear = 0): RunParameters {
+export function demoParameters(mode: RunMode, carbonPerYear = 0, target?: number): RunParameters {
   const f = parametersFixture as unknown as RunParameters;
   const first = f.system.years[0]!;
   return RunParametersSchema.parse({
@@ -89,6 +115,7 @@ export function demoParameters(mode: RunMode, carbonPerYear = 0): RunParameters 
       runMode: mode,
       years: DEMO_YEARS,
       carbonPrice: DEMO_YEARS.map((y) => (carbonPerYear > 0 && y >= 2030 ? 25 + carbonPerYear * (y - 2030) : 0)),
+      ...(target === undefined ? {} : { emissionTarget: target, cdrPrice: DEMO_YEARS.map(() => 100) }),
     },
     // The fixture has three years: the line through its first and last points, continued over the whole range
     demand: f.demand.map((d) => {
@@ -117,6 +144,8 @@ interface DemoRun {
   run: Run;
   scale: number;
   carbon: number;
+  /** The run's emissions target (a fraction of the base year's CO₂), if it has one. */
+  target?: number;
   log: string;
 }
 
@@ -133,6 +162,7 @@ const finished = (id: string, name: string, runMode: RunMode, ago: number, secon
 });
 
 let runs: DemoRun[] = [
+  { run: finished('demo-4', 'דמו: יעד פליטות 20%', 'free', 10, 24), scale: 1, carbon: 0, target: 0.2, log: LOG('free') },
   { run: finished('demo-3', 'דמו: עם מחיר פחמן', 'capped', 25, 21), scale: 0.8, carbon: 3, log: LOG('capped') },
   { run: finished('demo-2', 'דמו: הרצה חופשית', 'free', 90, 20), scale: 1, carbon: 0, log: LOG('free') },
   {
@@ -152,7 +182,7 @@ let runs: DemoRun[] = [
     log: `${LOG('follow').split('Optimal')[0]}Infeasible\n[demo] the model is infeasible (demo)\n`,
   },
 ];
-let counter = 4;
+let counter = 5;
 
 const find = (id: string): DemoRun => {
   const r = runs.find((x) => x.run.id === id);
@@ -170,12 +200,12 @@ export const demo = {
   },
   getParameters: (id: string): RunParameters => {
     const r = find(id);
-    return demoParameters(r.run.runMode ?? 'free', r.carbon);
+    return demoParameters(r.run.runMode ?? 'free', r.carbon, r.target);
   },
   getResult: (id: string): RunResult => {
     const r = find(id);
     if (r.run.status !== 'done') throw new ApiError(404, 'no result');
-    return demoResult(r.scale);
+    return demoResult(r.scale, r.target);
   },
   /** A demo run ends at once, as a server that answers when the run is over. */
   submitRun: (req: { runMode: RunMode; name?: string }): Run => {

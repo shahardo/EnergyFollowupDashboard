@@ -92,6 +92,18 @@ describe('paramTables', () => {
     expect(paramTable({ ...params, system: { ...params.system, emissionPenalty: 50 } }, 'carbon').rows).toEqual([['מחיר פחמן', 50]]);
   });
 
+  it('lists the emissions target and the removal price only for a run with a target', () => {
+    const labels = (p: RunParameters) => paramTable(p, 'system').rows.map((r) => r[0]);
+    expect(labels(params)).not.toContain('יעד פליטות נטו (% משנת הבסיס, בשנת האופק)');
+    const withTarget = { ...params, system: { ...params.system, emissionTarget: 0.2, cdrPrice: [100, 80] } };
+    const rows = paramTable(withTarget, 'system').rows;
+    expect(rows.find((r) => r[0] === 'יעד פליטות נטו (% משנת הבסיס, בשנת האופק)')?.[1]).toBe('20%');
+    expect(rows.find((r) => r[0] === 'מחיר הסרת פחמן ($/t CO₂)')?.[1]).toBe('100 → 80');
+    // the per-year table gets a row for the removal price
+    const rising = { ...withTarget, system: { ...withTarget.system, emissionPenalty: undefined, carbonPrice: [0, 25] } };
+    expect(paramTable(rising, 'carbon').rows).toEqual([['מחיר פחמן', 0, 25], ['מחיר הסרת פחמן', 100, 80]]);
+  });
+
   it('formats numbers by size', () => {
     expect(formatNumber(1234.56)).toBe('1,235');
     expect(formatNumber(1.234)).toBe('1.23');

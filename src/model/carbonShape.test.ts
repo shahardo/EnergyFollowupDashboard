@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorYears, carbonSummary, isNoCarbon, pathFromShape, samePath, setAnchorPrice } from './carbonShape';
+import { anchorYears, carbonSummary, cdrPriceAt, isNoCarbon, pathFromShape, samePath, setAnchorPrice } from './carbonShape';
 import { carbonPriceAt } from './lcoe';
 
 describe('pathFromShape', () => {
@@ -67,5 +67,25 @@ describe('summary and equality', () => {
     const a = { points: [{ year: 2025, price: 0.05 }] };
     expect(samePath(a, { points: [{ year: 2025, price: 0.05 }] })).toBe(true);
     expect(samePath(a, { points: [{ year: 2030, price: 0.05 }] })).toBe(false);
+  });
+});
+
+describe('cdrPriceAt', () => {
+  const path = { points: [{ year: 2030, price: 0.2 }, { year: 2050, price: 0.1 }] };
+
+  it('holds the first price before the first point (removal is never free), unlike a carbon price', () => {
+    expect(cdrPriceAt(path, 2025)).toBe(0.2);
+    expect(carbonPriceAt(path, 2025)).toBe(0);
+  });
+
+  it('is linear between the points and flat after the last', () => {
+    expect(cdrPriceAt(path, 2040)).toBeCloseTo(0.15);
+    expect(cdrPriceAt(path, 2060)).toBe(0.1);
+  });
+
+  it('setAnchorPrice can read the other anchors with it', () => {
+    const anchors = [2025, 2030, 2050];
+    expect(setAnchorPrice(path, anchors, 2050, 0.3, cdrPriceAt).points.map((p) => p.price)).toEqual([0.2, 0.2, 0.3]);
+    expect(setAnchorPrice(path, anchors, 2050, 0.3).points.map((p) => p.price)).toEqual([0, 0.2, 0.3]);
   });
 });

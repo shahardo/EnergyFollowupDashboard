@@ -4,6 +4,7 @@ import { he } from '../../i18n/he';
 import {
   anchorYears,
   carbonSummary,
+  cdrPriceAt,
   isNoCarbon,
   pathFromShape,
   samePath,
@@ -11,16 +12,18 @@ import {
   type CarbonShape,
   type CarbonShapeKind,
 } from '../../model/carbonShape';
-import { carbonPriceAt, type CarbonPath } from '../../model/lcoe';
+import { carbonPriceAt, flatCarbon, type CarbonPath } from '../../model/lcoe';
 import { fromUsdPerTonne, toUsdPerTonne } from '../../model/units';
 import { useDemandStore } from '../../store/demandStore';
-import { useModelStore } from '../../store/modelStore';
+import { sampleSystem } from '../../data/lcoeSystem';
 import { fmt } from '../../utils/format';
 import { DraftNumber } from './DraftNumber';
 
 const NO_PATH: CarbonPath = { points: [] };
 /** The most a carbon price field takes ($/t): the break-even search stops at $1000/t. */
 const MAX_USD_PER_TONNE = 1000;
+/** What the editor edits: the carbon price (may be none), or the price of carbon removal (never none, see `cdrPriceAt`). */
+export type PriceVariant = 'carbon' | 'cdr';
 /** The editor's modes: the generating shapes, and custom anchor points. */
 type EditorKind = CarbonShapeKind | 'custom';
 /** The shape pills in order, each with its own colour. */
@@ -63,17 +66,18 @@ function shapeOf(kind: EditorKind, f: Fields): CarbonShape {
   }
 }
 
-/** Which editor a stored path belongs to: none, flat, or (anything else) custom points. */
-function detectKind(path: CarbonPath): EditorKind {
+/** Which editor a stored path belongs to: none, flat, or (anything else) custom points; a removal price is never "none". */
+function detectKind(path: CarbonPath, variant: PriceVariant): EditorKind {
   const s = carbonSummary(path);
+  if (s.kind === 'none') return variant === 'cdr' ? 'flat' : 'none';
   return s.kind === 'varying' ? 'custom' : s.kind;
 }
 
 /** A small line chart of the path through the model years (an inline SVG, drawn left to right like a year axis). */
-function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number; to: number }) {
+function CarbonPricePreview({ path, from, to, priceAt, color }: { path: CarbonPath; from: number; to: number; priceAt: (path: CarbonPath, year: number) => number; color: string }) {
   const t = he.assumptions.system;
   const years = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const prices = years.map((y) => toUsdPerTonne(carbonPriceAt(path, y)));
+  const prices = years.map((y) => toUsdPerTonne(priceAt(path, y)));
   const top = Math.max(10, ...prices);
   const W = 250;
   const H = 64;
@@ -93,7 +97,7 @@ function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number
         style={{ display: 'block', maxWidth: '100%', direction: 'ltr' }}
       >
         <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--grid-line)" />
-        <path d={d} fill="none" stroke="var(--mantine-color-blue-6)" strokeWidth={2} />
+        <path d={d} fill="none" stroke={color} strokeWidth={2} />
         <text x={pad.l} y={H - 3} fontSize={10} fill="var(--mantine-color-dimmed)">
           {from}
         </text>
@@ -114,18 +118,32 @@ function CarbonPricePreview({ path, from, to }: { path: CarbonPath; from: number
 }
 
 /**
- * The carbon price as an editable path (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 4.2): a shape (none, flat, linear or yearly-% rise
+ * A price path as an editable path (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 4.2): a shape (none, flat, linear or yearly-% rise
  * with an optional cap, or custom anchor points) that generates the points the store keeps, a preview of the path and the
- * sample presets. The points are what is saved and sent; the shape fields are only a way to write them.
+ * sample presets. The points are what is saved and sent; the shape fields are only a way to write them. Used for the
+ * carbon price (`variant` "carbon") and for the price of carbon removal ("cdr": no "none" shape, shown as the sample
+ * flat price while nothing is overridden, and held at its first price before its first point).
  */
-export function CarbonPriceEditor() {
+export function CarbonPriceEditor({
+  value,
+  onChange,
+  variant = 'carbon',
+}: {
+  /** The stored path; undefined = the sample (no carbon price, or the sample removal price). */
+  value: CarbonPath | undefined;
+  /** Called with the new path; undefined is never passed (a path equal to the sample is dropped by the store). */
+  onChange: (path: CarbonPath) => void;
+  variant?: PriceVariant;
+}) {
   const t = he.assumptions.system;
   const baseYear = useDemandStore((s) => s.scenario.baseYear);
   const horizon = useDemandStore((s) => s.scenario.horizonYear);
-  const stored = useModelStore((s) => s.overrides.carbonPrice);
-  const setCarbonPrice = useModelStore((s) => s.setCarbonPrice);
-  const path = stored ?? NO_PATH;
-  const [kind, setKind] = useState<EditorKind>(() => detectKind(path));
+  const cdr = variant === 'cdr';
+  const priceAt = cdr ? cdrPriceAt : carbonPriceAt;
+  const shapes = cdr ? SHAPES.filter((x) => x.kind !== 'none') : SHAPES;
+  const path = value ?? (cdr ? flatCarbon(sampleSystem.cdrPrice, baseYear) : NO_PATH);
+  const setCarbonPrice = onChange;
+  const [kind, setKind] = useState<EditorKind>(() => detectKind(path, variant));
   const [fields, setFields] = useState<Fields>({
     startYear: 2030,
     price: 25,
@@ -133,19 +151,22 @@ export function CarbonPriceEditor() {
     rate: 8,
     cap: undefined,
     ...FIELD_DEFAULTS(baseYear).flat,
+    ...(cdr ? { price: toUsdPerTonne(sampleSystem.cdrPrice) } : {}),
   });
 
   /** The path the current shape and fields would write; the editor follows the store when it differs (a reset). */
   const expected = useMemo(() => (kind === 'custom' ? null : pathFromShape(shapeOf(kind, fields), horizon)), [kind, fields, horizon]);
   useEffect(() => {
     if (!expected) return;
-    const norm = (p: CarbonPath) => (isNoCarbon(p) ? NO_PATH : p);
-    if (!samePath(norm(expected), norm(path))) setKind(detectKind(path));
-  }, [expected, path]);
+    const norm = (p: CarbonPath) => (!cdr && isNoCarbon(p) ? NO_PATH : p);
+    if (!samePath(norm(expected), norm(path))) setKind(detectKind(path, variant));
+  }, [expected, path, cdr, variant]);
 
   const write = (k: EditorKind, f: Fields) => setCarbonPrice(k === 'custom' ? path : pathFromShape(shapeOf(k, f), horizon));
   const pick = (k: EditorKind) => {
-    const f = k === 'flat' || k === 'linear' || k === 'percent' ? { ...fields, ...FIELD_DEFAULTS(baseYear)[k] } : fields;
+    const defaults = k === 'flat' || k === 'linear' || k === 'percent' ? FIELD_DEFAULTS(baseYear)[k] : {};
+    // The removal price starts from the sample price, not from a carbon-price default
+    const f = { ...fields, ...defaults, ...(cdr && 'price' in defaults ? { price: toUsdPerTonne(sampleSystem.cdrPrice) } : {}) };
     setKind(k);
     setFields(f);
     if (k !== 'custom') write(k, f);
@@ -176,7 +197,7 @@ export function CarbonPriceEditor() {
     <Stack gap={6}>
       <Group gap="xs" align="center" wrap="wrap">
         <Group gap={4} wrap="wrap" role="radiogroup" aria-label={t.shapeLabel}>
-          {SHAPES.map(({ kind: k, color }) => (
+          {shapes.map(({ kind: k, color }) => (
             <Button
               key={k}
               size="compact-xs"
@@ -227,8 +248,8 @@ export function CarbonPriceEditor() {
                 <DraftNumber
                   key={y}
                   label={String(y)}
-                  value={Number(toUsdPerTonne(carbonPriceAt(path, y)).toPrecision(6))}
-                  onValue={(v) => v !== undefined && setCarbonPrice(setAnchorPrice(path, anchors, y, fromUsdPerTonne(v)))}
+                  value={Number(toUsdPerTonne(priceAt(path, y)).toPrecision(6))}
+                  onValue={(v) => v !== undefined && setCarbonPrice(setAnchorPrice(path, anchors, y, fromUsdPerTonne(v), priceAt))}
                   min={0}
                   max={MAX_USD_PER_TONNE}
                   step={5}
@@ -240,7 +261,7 @@ export function CarbonPriceEditor() {
           </>
         )}
       </Stack>
-      <CarbonPricePreview path={path} from={baseYear} to={horizon} />
+      <CarbonPricePreview path={path} from={baseYear} to={horizon} priceAt={priceAt} color={cdr ? 'var(--mantine-color-teal-6)' : 'var(--mantine-color-blue-6)'} />
     </Stack>
   );
 }

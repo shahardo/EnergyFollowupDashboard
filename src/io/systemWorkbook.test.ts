@@ -15,6 +15,27 @@ describe('system workbook', () => {
     expect(read({})).toEqual({});
   });
 
+  it('round-trips the emissions target (0 = net zero) and a removal price path', () => {
+    const o: SystemOverrides = {
+      emissionTarget: 0,
+      cdrPrice: { points: [{ year: 2030, price: 0.2 }, { year: 2050, price: 0.08 }] },
+    };
+    const back = read(o);
+    expect(back.emissionTarget).toBe(0);
+    expect(back.cdrPrice?.points.map((p) => p.year)).toEqual([2030, 2050]);
+    expect(back.cdrPrice?.points[1]!.price).toBeCloseTo(0.08, 12);
+    expect(read({ emissionTarget: 0.2 }).emissionTarget).toBeCloseTo(0.2, 12);
+    // an empty target cell is "no target"
+    const rows = systemRows({ emissionTarget: 0.2 }, 2025, 2050).map((r) => (r[1] === 'emissionTarget' ? [r[0], r[1], r[2], '', r[4]] : r));
+    const parsed = parseSystemRows(rows);
+    expect(parsed.ok && parsed.overrides.emissionTarget).toBeFalsy();
+  });
+
+  it('a removal price above its range, or a target above 100%, makes the file invalid', () => {
+    const rows = systemRows({}, 2025, 2050).map((r) => (r[1] === 'emissionTarget' ? [r[0], r[1], r[2], 150, r[4]] : r));
+    expect(parseSystemRows(rows)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
   it('round-trips every kind of override', () => {
     const gas = sampleSystem.fuels[0]!.commodity;
     const o: SystemOverrides = {

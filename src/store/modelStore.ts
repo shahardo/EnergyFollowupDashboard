@@ -14,7 +14,7 @@ const EPS = 1e-12;
 export const NO_OVERRIDES: SystemOverrides = Object.freeze({}) as SystemOverrides;
 
 /**
- * The model assumptions the user changed (optimisation tab): discount rate, reserve factor, carbon price path, fuel prices, the natural-gas limits (yearly cap, total reserve: no sample value, no limit).
+ * The model assumptions the user changed (optimisation tab): discount rate, reserve factor, carbon price path, fuel prices, the natural-gas limits (yearly cap, total reserve: no sample value, no limit), the emissions target (none by default) and the carbon-removal price path.
  * It holds only the differences from the sample values in `energySystem.json`, so "reset" is `clear()` and a changed
  * sample still reaches anyone who didn't override it. The overrides go in the run request; they are model settings, not
  * scenario content (never in scenario files).
@@ -25,6 +25,10 @@ interface ModelState {
   setReserveMargin: (v: number | undefined) => void;
   /** Sets the carbon price path; a path with no price above 0 is the sample (none) and removes the override. */
   setCarbonPrice: (path: CarbonPath | undefined) => void;
+  /** Sets the emissions target: net CO₂ of the horizon year as a fraction of the base year's (0..1); undefined removes it. */
+  setEmissionTarget: (v: number | undefined) => void;
+  /** Sets the carbon-removal price path ($/kg); a path equal to the sample ($100/t), or undefined, removes the override. */
+  setCdrPrice: (path: CarbonPath | undefined) => void;
   /** Sets one fuel's import price in the base year ($/J); the sample value, or undefined, removes it. */
   setFuelPrice: (commodity: string, price: number | undefined) => void;
   /** Sets one fuel's import price in the horizon year ($/J); equal to its base-year price, or undefined, removes it. */
@@ -53,6 +57,7 @@ export function normalizeOverrides(o: SystemOverrides): SystemOverrides {
   if (out.discountRate !== undefined && same(out.discountRate, sampleSystem.discountRate)) out = withKey(out, 'discountRate', undefined);
   if (out.reserveMargin !== undefined && same(out.reserveMargin, sampleSystem.reserveMargin)) out = withKey(out, 'reserveMargin', undefined);
   if (out.carbonPrice && sampleSystem.emissionPenalty === 0 && isNoCarbon(out.carbonPrice)) out = withKey(out, 'carbonPrice', undefined);
+  if (out.cdrPrice && out.cdrPrice.points.every((p) => same(p.price, sampleSystem.cdrPrice))) out = withKey(out, 'cdrPrice', undefined);
   if (out.fuelPrices) {
     const samples = new Map(sampleSystem.fuels.map((f) => [f.commodity, f.price]));
     const kept = Object.entries(out.fuelPrices).filter(([k, v]) => {
@@ -89,6 +94,8 @@ export const useModelStore = create<ModelState>()(
       setDiscountRate: (v) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'discountRate', v)) })),
       setReserveMargin: (v) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'reserveMargin', v)) })),
       setCarbonPrice: (path) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'carbonPrice', path)) })),
+      setEmissionTarget: (v) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'emissionTarget', v)) })),
+      setCdrPrice: (path) => set((s) => ({ overrides: next(s.overrides, withKey(s.overrides, 'cdrPrice', path)) })),
       setFuelPrice: (commodity, price) =>
         set((s) => {
           const prices = { ...(s.overrides.fuelPrices ?? {}) };

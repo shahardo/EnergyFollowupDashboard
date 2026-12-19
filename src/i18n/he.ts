@@ -58,8 +58,11 @@ export const he = {
   /** The optimisation tab's model-assumptions section: technology table with LCOE, system assumptions. */
   assumptions: {
     title: 'הנחות המודל',
-    summary: (carbon: string, rate: string, off: number) =>
-      `פחמן: ${carbon} · היוון ${rate} · ${off} מקורות כבויים`,
+    summary: (carbon: string, rate: string, off: number, target?: string) =>
+      `פחמן: ${carbon}${target ? ` · יעד פליטות: ${target}` : ''} · היוון ${rate} · ${off} מקורות כבויים`,
+    /** The emissions target in the header: a percent of the base year's emissions in the horizon year ("net zero" for 0). */
+    targetShort: (pct: string, year: number) => `⁦${pct}%⁩ מהבסיס ב-${year}`,
+    targetNetZero: (year: number) => `אפס נטו ב-${year}`,
     intro:
       'כל המקורות של התרחיש הפעיל בטבלה אחת: מה שמוזן כאן הוא אותם שדות של גלגל השיניים בטאב התכנון (עריכה כאן משנה גם שם). ערכי דוגמה.',
     longLead: 'רק מקורות עם שנת התחלה',
@@ -139,6 +142,19 @@ export const he = {
       previewLabel: (from: number, to: number, max: string) => `מסלול המחיר ${from}–${to}, עד ⁦${max}⁩`,
       heldFlat: (year: number) => `אחרי ${year} המחיר נשאר קבוע`,
       anchors: 'מחיר בשנות העוגן',
+      /** The emissions target and carbon removal (CDR). */
+      target: {
+        title: 'יעד פליטות',
+        hint: 'פליטות ה-CO₂ נטו בשנת האופק, באחוז מפליטות שנת הבסיס. המודל מגביל את הפליטות נטו של כל שנה אחרי שנות ההיסטוריה על קו ישר עד היעד, ומה שהמקורות לא מצליחים להוריד מושלם בהסרת פחמן במחיר שמוגדר מימין. ריק = בלי יעד (ואז הסרת הפחמן לא נכנסת למודל).',
+        field: (year: number) => `פליטות נטו ב-${year}, % משנת הבסיס`,
+        none: 'ללא יעד',
+        noTarget: 'אין יעד: המודל לא מוגבל בפליטות.',
+        netZero: 'אפס נטו: כל פליטה שנשארת מקוזזת בהסרת פחמן.',
+        summary: (pct: string, year: number) => `פליטות נטו יורדות בקו ישר ל-⁦${pct}%⁩ מפליטות הבסיס ב-${year}.`,
+        cdr: 'הסרת פחמן (CDR)',
+        cdrHint:
+          'מחיר הסרת טון CO₂ ($/t), בלי הגבלת כמות. ההסרה נספרת רק מול היעד (לא מקבלת זיכוי ממחיר הפחמן) ולכן משמשת רק כשיש יעד. לפני השנה הראשונה במסלול המחיר הוא המחיר הראשון.',
+      },
       discountRate: 'שיעור היוון',
       reserveMargin: 'רזרבה',
       systemParams: 'פרמטרי מערכת',
@@ -256,6 +272,8 @@ export const he = {
         reserveMargin: 'רזרבה (הספק זמין מול שיא)',
         emissionPenalty: 'קנס פליטות ($/t CO₂)',
         carbonPrice: 'מחיר פחמן ($/t CO₂)',
+        emissionTarget: 'יעד פליטות נטו (% משנת הבסיס, בשנת האופק)',
+        cdrPrice: 'מחיר הסרת פחמן ($/t CO₂)',
         gasAnnualMax: 'תקרת גז טבעי שנתית (BCM/y)',
         gasTotalMax: 'גז טבעי: סך הכול זמין (BCM)',
         technologies: 'טכנולוגיות',
@@ -263,6 +281,7 @@ export const he = {
       },
       carbonHead: 'מחיר פחמן ($/t) לפי שנה',
       carbonRow: 'מחיר פחמן',
+      cdrRow: 'מחיר הסרת פחמן',
       demandHead: 'מגזר (ביקוש שימושי, PJ)',
       total: 'סה"כ',
       tech: {
@@ -301,6 +320,16 @@ export const he = {
     compareEmissions: 'פליטות בתרחיש הפעיל',
     emissionsFinalUse: 'דלקים בשימוש סופי',
     emissionsTotal: 'סה"כ פליטות',
+    emissionsCdr: 'הסרת פחמן (CDR)',
+    /** The target line on the emissions chart, and the strip with the carbon price that achieves it. */
+    targetLine: 'יעד פליטות נטו',
+    impliedPrice: {
+      title: 'מחיר הפחמן שמשיג את היעד',
+      atYear: (year: number, price: string) => `⁦$${price}/t⁩ ב-${year}`,
+      path: 'לפי שנה',
+      free: 'היעד מושג בלי מחיר פחמן נוסף',
+      note: 'המחיר השולי של היעד: מה שעולה טון נוסף של הפחתה, כלומר המחיר שהיה גורם למודל לעמוד ביעד בלי הגבלה (בנוסף למחיר פחמן שהוזן). לא עולה על מחיר הסרת הפחמן, כי היא ללא הגבלה.',
+    },
     /** The fuel behind a final-use emissions band (the server's `_finalUse:<fuel>` key). */
     emissionsFuels: {
       OilProducts: 'דלקים פוסיליים',
@@ -309,7 +338,7 @@ export const he = {
       gas: 'גז טבעי',
     } as Record<string, string>,
     emissionsNote:
-      'פליטות המודל לפי מקור (תחנות כוח ושרשרת הדלקים), והדלקים שנשרפים בשימוש סופי כקבוצה אחת (אפשר לפתוח אותה לפי סוג הדלק). הקו המקווקו: פליטות התרחיש הפעיל (חשמל ודלקים).',
+      'פליטות המודל לפי מקור (תחנות כוח ושרשרת הדלקים), והדלקים שנשרפים בשימוש סופי כקבוצה אחת (אפשר לפתוח אותה לפי סוג הדלק). הקו המקווקו: פליטות התרחיש הפעיל (חשמל ודלקים). בהרצה עם יעד פליטות, הסרת הפחמן מופיעה מתחת לאפס, והפליטות נטו הן סכום הפסים.',
     manage: 'ניהול הרצות',
     manageTitle: 'הרצות שמורות',
     runName: 'שם ההרצה',

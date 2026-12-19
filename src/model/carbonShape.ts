@@ -42,9 +42,27 @@ export function anchorYears(baseYear: number, horizonYear: number): number[] {
   return out;
 }
 
-/** The path with the price at one anchor year set; the other anchors keep their current value (read off the path). */
-export function setAnchorPrice(path: CarbonPath, anchors: number[], year: number, price: number): CarbonPath {
-  return { points: anchors.map((y) => ({ year: y, price: y === year ? Math.max(0, price) : carbonPriceAt(path, y) })) };
+/**
+ * The path with the price at one anchor year set; the other anchors keep their current value (read off the path with
+ * `priceAt`: the carbon price by default, `cdrPriceAt` for the removal price).
+ */
+export function setAnchorPrice(
+  path: CarbonPath,
+  anchors: number[],
+  year: number,
+  price: number,
+  priceAt: (path: CarbonPath, year: number) => number = carbonPriceAt,
+): CarbonPath {
+  return { points: anchors.map((y) => ({ year: y, price: y === year ? Math.max(0, price) : priceAt(path, y) })) };
+}
+
+/**
+ * The price of carbon dioxide removal ($/kg) in `year`: the path as for a carbon price, except that before the first
+ * point it is the first price (removal is never free). The server's `cdr_price_at`.
+ */
+export function cdrPriceAt(path: CarbonPath, year: number): number {
+  const first = path.points[0];
+  return first && year < first.year ? first.price : carbonPriceAt(path, year);
 }
 
 /** A path is "none" when it has no point above 0. */

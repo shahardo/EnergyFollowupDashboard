@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { he } from '../../i18n/he';
 import { carbonSummary } from '../../model/carbonShape';
 import { toPct, toUsdPerTonne } from '../../model/units';
+import { useDemandStore } from '../../store/demandStore';
+import { useModelStore } from '../../store/modelStore';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
@@ -42,7 +44,7 @@ function SourceGrid() {
 
 /**
  * "Model assumptions" on the optimisation tab: its own tinted panel. The header row (triangle, title and a summary of the
- * carbon price, discount rate and disabled sources) and the grid of source icons are always shown (a click on an icon
+ * carbon price, emissions target, discount rate and disabled sources) and the grid of source icons are always shown (a click on an icon
  * turns that source on or off in the active supply scenario); the body, closed by default, holds the "system and prices"
  * box (carbon price path, discount rate, reserve factor, fuel prices) and the technology table.
  */
@@ -59,6 +61,14 @@ export function ModelAssumptions() {
         ? t.carbonFlat(fmt(toUsdPerTonne(sum.price), 0))
         : t.carbonRising(fmt(toUsdPerTonne(sum.from), 0), fmt(toUsdPerTonne(sum.to), 0));
   const rate = `${fmt(toPct(system.discountRate), 1)}%`;
+  const horizon = useDemandStore((s) => s.scenario.horizonYear);
+  const emissionTarget = useModelStore((s) => s.overrides.emissionTarget);
+  const target =
+    emissionTarget === undefined
+      ? undefined
+      : emissionTarget === 0
+        ? t.targetNetZero(horizon)
+        : t.targetShort(fmt(toPct(emissionTarget), 0), horizon);
   return (
     <Paper withBorder radius="md" p="sm" className={classes.panel}>
       <DisclosureToggle
@@ -68,7 +78,7 @@ export function ModelAssumptions() {
               {t.title}
             </Text>
             <Text span size="xs" c="dimmed" ms="sm">
-              {t.summary(carbon, rate, off)}
+              {t.summary(carbon, rate, off, target)}
             </Text>
           </>
         }

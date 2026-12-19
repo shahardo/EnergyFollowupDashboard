@@ -34,7 +34,9 @@ Years {first}–{last}, {slices} timeslices. All values are sample data.
 Not exported: the dashboard's runs also limit how fast the electricity import's yearly output may rise (at most one
 year's maximum build, 1 GW/y, at the import's availability). That is a custom constraint that tz-osemosys cannot read
 from YAML, so a solve of this file may switch the import on faster than the dashboard's runs do. The import's capacity
-build rate and its maximum potential are in the file.
+build rate and its maximum potential are in the file. Likewise, a run's emissions target (a cap on the net CO2 of
+each year, with the carbon-removal technology `CDR` filling the gap) is added to the solver's model after it is built,
+so the file holds the `CDR` technology (when the system overrides ask for a target) but not the cap.
 
 Solve it with tz-osemosys:
 

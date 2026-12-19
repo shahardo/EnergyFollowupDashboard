@@ -2,14 +2,18 @@ import type { RunParameters, RunTechnology, Span } from '../../api/client';
 import { he } from '../../i18n/he';
 import type { RowIcon } from './RowLabel';
 
-/** The carbon price of a run in a few words: none, flat, or from one price to another ($/t). Old runs: their single price. */
-function carbonText(s: RunParameters['system']): string {
-  const prices = s.carbonPrice ?? [s.emissionPenalty ?? 0];
+/** A yearly price in a few words: none ("0"), flat, or from the first to the last price ($/t). */
+function pathText(prices: number[]): string {
   const paid = prices.filter((v) => v > 0);
   if (paid.length === 0) return '0';
   const first = paid[0];
   const last = prices[prices.length - 1];
   return prices.every((v) => v === first) || first === last ? `${formatNumber(first!)}` : `${formatNumber(first!)} → ${formatNumber(last!)}`;
+}
+
+/** The carbon price of a run in a few words. Old runs: their single price. */
+function carbonText(s: RunParameters['system']): string {
+  return pathText(s.carbonPrice ?? [s.emissionPenalty ?? 0]);
 }
 
 /** A table cell: a number (formatted for display, raw in the CSV), text, or missing. */
@@ -72,6 +76,9 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
           [k.discountRate, `${+(s.discountRate * 100).toFixed(2)}%`],
           [k.reserveMargin, s.reserveMargin],
           [k.carbonPrice, carbonText(s)],
+          // The emissions target and the removal price are listed only when the run has a target
+          ...(s.emissionTarget != null ? [[k.emissionTarget, `${+(s.emissionTarget * 100).toFixed(1)}%`] as Cell[]] : []),
+          ...(s.cdrPrice ? [[k.cdrPrice, pathText(s.cdrPrice)] as Cell[]] : []),
           // The natural-gas limits are listed only when the run has them
           ...(s.gasAnnualMax != null ? [[k.gasAnnualMax, s.gasAnnualMax] as Cell[]] : []),
           ...(s.gasTotalMax != null ? [[k.gasTotalMax, s.gasTotalMax] as Cell[]] : []),
@@ -86,7 +93,11 @@ export function paramTable(p: RunParameters, section: ParamSection, group: TechG
       if (!p.system.carbonPrice) return { head: [t.key, t.value], rows: [[t.carbonRow, p.system.emissionPenalty ?? 0]] };
       const keep = yearIndices(ys, yearStep);
       const prices = p.system.carbonPrice;
-      return { head: [t.carbonHead, ...keep.map((i) => String(ys[i]))], rows: [[t.carbonRow, ...keep.map((i) => prices[i] ?? null)]] };
+      const cdr = p.system.cdrPrice;
+      return {
+        head: [t.carbonHead, ...keep.map((i) => String(ys[i]))],
+        rows: [[t.carbonRow, ...keep.map((i) => prices[i] ?? null)], ...(cdr ? [[t.cdrRow, ...keep.map((i) => cdr[i] ?? null)]] : [])],
+      };
     }
     case 'demand': {
       const ys = p.system.years;

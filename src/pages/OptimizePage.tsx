@@ -26,6 +26,7 @@ import { describeRun, isRunActive as active, runLabel, statusText } from './opti
 import { useOsemosysSeries } from './optimize/useOsemosysSeries';
 import { sameRun, useRunPolling } from './optimize/useRunPolling';
 import { ChartCard } from '../components/charts/ChartCard';
+import { ImpliedPrice } from '../components/optimize/ImpliedPrice';
 import { ModelAssumptions } from '../components/optimize/ModelAssumptions';
 import { RunPanel } from '../components/optimize/RunPanel';
 import { CARRIER_KEY } from '../components/optimize/resultTables';
@@ -225,6 +226,7 @@ export function OptimizePage() {
     productionBands,
     capacityBands,
     emissionsBands,
+    emissionsTarget,
     endUseBands,
     dashboard,
     dashboardElec,
@@ -491,12 +493,16 @@ export function OptimizePage() {
                 ref={emissionsRef}
                 years={years}
                 stacked={emissionsBands}
-                compare={[{ name: t.compareEmissions, values: dashboardCo2 }]}
+                compare={[
+                  { name: t.compareEmissions, values: dashboardCo2 },
+                  ...(emissionsTarget ? [{ name: t.targetLine, values: emissionsTarget, color: '#087f5b' }] : []),
+                ]}
                 unit={he.topBar.unitLabel.co2}
                 digits={1}
                 targetYear={targetYear}
                 height={360}
               />
+              {result.emissionTarget && <ImpliedPrice target={result.emissionTarget} />}
               <GroupToggles groups={emissionsGroups} />
             </ChartCard>
           </SimpleGrid>

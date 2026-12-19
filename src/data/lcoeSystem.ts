@@ -9,6 +9,7 @@ const es = z
     discountRate: z.number(),
     reserveMargin: z.number(),
     emissionPenalty: z.number().optional(),
+    cdr: z.object({ price: z.number().nonnegative() }),
     fuelImports: z.array(z.object({ commodity: z.string(), source: z.string(), price: z.number() })),
   })
   .parse(energySystem);
@@ -28,6 +29,8 @@ export const sampleSystem = {
   reserveMargin: es.reserveMargin,
   /** The sample flat carbon price ($/kg); the editor's "none" equals it when it is 0. */
   emissionPenalty: es.emissionPenalty ?? 0,
+  /** The sample price of carbon dioxide removal ($/kg removed; 0.1 = $100/t), a flat path. */
+  cdrPrice: es.cdr.price,
   /** The imported fuels, in file order, with the sample price ($/J). */
   fuels: es.fuelImports.map((f) => ({ commodity: f.commodity, price: f.price })),
 };

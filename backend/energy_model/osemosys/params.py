@@ -14,6 +14,8 @@ from .build import (
     UNBOUNDED,
     RunMode,
     build_model_dict,
+    cdr_cost,
+    cdr_wanted,
     effective_system,
     energy_system,
     sector_commodities,
@@ -113,7 +115,7 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
             key = commodity_sector.get(commodity)
             row.update(sector=key, carrier=carrier_of.get(tag), label=sector_label.get(key, commodity))
         else:
-            row["label"] = tid.split("_", 1)[1]
+            row["label"] = tid.split("_", 1)[-1]
         cf = t.get("capacity_factor")
         if isinstance(cf, dict):  # לפי פרק זמן: הממוצע המשוקלל על השנה
             cf = sum(v * split[ts] for ts, v in cf.items())
@@ -174,6 +176,10 @@ def parameters(demand: dict, supply: dict, run_mode: RunMode = "free", system: d
             # The natural-gas limits of the run, in BCM per year / BCM over the model period (None = no limit)
             "gasAnnualMax": None if eff["gasAnnualMax"] is None else eff["gasAnnualMax"] / M3_PER_BCM,
             "gasTotalMax": None if eff["gasTotalMax"] is None else eff["gasTotalMax"] / M3_PER_BCM,
+            # The net CO2 of the horizon year as a fraction of the base year's (None = no target), and the price of
+            # carbon dioxide removal per model year in $/t (None while the model has no CDR technology)
+            "emissionTarget": eff["emissionTarget"],
+            "cdrPrice": [float(v) for v in cdr_cost(eff, years).values()] if cdr_wanted(eff) else None,
             "technologies": len(m["technologies"]),
             "commodities": len(m["commodities"]),
         },
