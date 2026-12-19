@@ -12,8 +12,8 @@
   margin-top: 8px;
 }
 
-/* One source: a square tile with its icon; --c is the source colour. On = a strong wash of the colour, a ring and a raised
-   look; off (below) = flat, gray, faint and dashed, so the two states differ at a glance. */
+/* One source: a square tile with its icon; --c is the source colour. On = a solid light fill of the colour (no outline) and
+   a raised look; off (below) = flat, gray, faint, with a thin outline, so the two states differ at a glance. */
 .tile {
   display: inline-flex;
   align-items: center;
@@ -22,12 +22,9 @@
   height: 40px;
   border-radius: 10px;
   border: 0;
-  border-bottom: 3px solid var(--c);
-  background: color-mix(in srgb, var(--c) 38%, var(--surface));
+  background: color-mix(in srgb, var(--c) 36%, var(--surface));
   color: color-mix(in srgb, var(--c) 55%, var(--ink));
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent),
-    var(--shadow-button);
+  box-shadow: var(--shadow-button);
   transition:
     opacity 120ms ease,
     background 120ms ease,
@@ -44,12 +41,11 @@
   outline-offset: 3px;
 }
 
-/* An inactive source: flat, gray, faint, a dashed outline, no colour edge */
+/* An inactive source: flat, gray, faint, a thin outline */
 .off {
   --c: var(--ink-dimmed);
   opacity: 0.38;
   filter: grayscale(1);
-  border-bottom: 0;
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--grid-line);
 }
