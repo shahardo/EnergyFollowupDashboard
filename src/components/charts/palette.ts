@@ -76,12 +76,12 @@ export const sourceColors: Record<string, string> = {
 };
 
 /** The colour LED of each demand scenario in the scenario selector. */
-export const demandPresetColors: Record<string, string> = { low: '#40c057', medium: '#fab005', high: '#fa5252' };
+export const demandPresetColors: Record<string, string> = { low: '#2f9e44', medium: '#fab005', high: '#e03131' };
 /** The colour LED of each supply policy in the scenario selector. */
 export const supplyPresetColors: Record<string, string> = {
-  reference: '#868e96',
-  declared: '#228be6',
-  tested: '#12b886',
+  reference: '#e8590c',
+  declared: '#1c7ed6',
+  tested: '#2f9e44',
 };
 
 // The demand reductions: two colours far from each other (dark blue / amber), and different from the sectors at the top of the stack.
