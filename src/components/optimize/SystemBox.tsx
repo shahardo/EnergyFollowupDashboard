@@ -113,8 +113,8 @@ function Overridable({ differs, onReset, children }: { differs: boolean; onReset
   );
 }
 
-/** One of the box's panels: a bordered area with its own small title. */
-function Panel({ title, tip, children }: { title: string; tip?: string; children: ReactNode }) {
+/** One of the box's panels: a bordered area with its own small title; `fit` makes it only as wide as its content. */
+function Panel({ title, tip, fit, children }: { title: string; tip?: string; fit?: boolean; children: ReactNode }) {
   const heading = (
     <Text size="sm" fw={600} style={tip ? { cursor: 'help' } : undefined}>
       {title}
@@ -122,7 +122,13 @@ function Panel({ title, tip, children }: { title: string; tip?: string; children
     </Text>
   );
   return (
-    <Paper withBorder p="xs" radius="md" bg="var(--surface-sunken)">
+    <Paper
+      withBorder
+      p="xs"
+      radius="md"
+      bg="var(--surface-sunken)"
+      style={fit ? { width: 'fit-content', maxWidth: '100%' } : undefined}
+    >
       <Stack gap={6}>
         {tip ? (
           <Tooltip label={tip} multiline w={300} withArrow>
@@ -216,7 +222,7 @@ function GasLimits() {
   const total = overrides.gasTotalMax;
   return (
     <Panel title={t.title} tip={t.hint}>
-      <Group gap="md" align="flex-end" wrap="nowrap">
+      <Group gap="xs" align="flex-end" wrap="nowrap">
         <Overridable differs={annual !== undefined} onReset={() => setGasAnnualMax(undefined)}>
           <DraftNumber
             label={`${t.annual} (${t.annualUnit})`}
@@ -251,54 +257,60 @@ function GasLimits() {
 }
 
 /**
- * The emissions target and the price of carbon removal (CDR): the model caps the net CO₂ of every year after the history
- * years on a straight line down to the target at the horizon, and removal (at its price) fills what the sources cannot
- * cut. The target is a percent of the base year's emissions; empty = no target (and then the removal is not in the model).
+ * The emissions target: the model caps the net CO₂ of every year after the history years on a straight line down to the
+ * target at the horizon. The target is a percent of the base year's emissions; empty = no target (and then the removal
+ * is not in the model).
  */
-function EmissionsTarget() {
+function TargetPanel() {
   const t = he.assumptions.system.target;
   const horizon = useDemandStore((s) => s.scenario.horizonYear);
   const overrides = useModelStore((s) => s.overrides);
   const setEmissionTarget = useModelStore((s) => s.setEmissionTarget);
-  const setCdrPrice = useModelStore((s) => s.setCdrPrice);
   const target = overrides.emissionTarget;
   return (
-    <Group gap="sm" align="stretch" wrap="wrap">
-      <Panel title={t.title} tip={t.hint}>
-        <Overridable differs={target !== undefined} onReset={() => setEmissionTarget(undefined)}>
-          <DraftNumber
-            label={t.field(horizon)}
-            value={target === undefined ? undefined : Number(toPct(target).toPrecision(6))}
-            onValue={(v) => setEmissionTarget(v === undefined ? undefined : fromPct(v))}
-            min={0}
-            max={100}
-            step={5}
-            decimals={1}
-            w={150}
-            allowEmpty
-            placeholder={t.none}
-            suffix=" %"
-          />
-        </Overridable>
-        <Text size="xs" c="dimmed">
-          {target === undefined ? t.noTarget : target === 0 ? t.netZero : t.summary(fmt(toPct(target), 0), horizon)}
-        </Text>
-      </Panel>
-      <Panel title={t.cdr} tip={t.cdrHint}>
-        <Group gap={4} align="flex-start" wrap="nowrap">
-          <CarbonPriceEditor value={overrides.cdrPrice} onChange={setCdrPrice} variant="cdr" />
-          <Box w={16} h={30} style={{ display: 'flex', alignItems: 'center' }}>
-            {overrides.cdrPrice !== undefined && (
-              <Tooltip label={`${he.assumptions.system.differs} · ${he.assumptions.system.reset}`}>
-                <ActionIcon size="xs" variant="subtle" color="orange" onClick={() => setCdrPrice(undefined)} aria-label={he.assumptions.system.reset}>
-                  <span style={{ fontSize: 12, lineHeight: 1 }}>●</span>
-                </ActionIcon>
-              </Tooltip>
-            )}
-          </Box>
-        </Group>
-      </Panel>
-    </Group>
+    <Panel title={t.title} tip={t.hint} fit>
+      <Overridable differs={target !== undefined} onReset={() => setEmissionTarget(undefined)}>
+        <DraftNumber
+          label={t.field(horizon)}
+          value={target === undefined ? undefined : Number(toPct(target).toPrecision(6))}
+          onValue={(v) => setEmissionTarget(v === undefined ? undefined : fromPct(v))}
+          min={0}
+          max={100}
+          step={5}
+          decimals={1}
+          w={150}
+          allowEmpty
+          placeholder={t.none}
+          suffix=" %"
+        />
+      </Overridable>
+      <Text size="xs" c="dimmed">
+        {target === undefined ? t.noTarget : target === 0 ? t.netZero : t.summary(fmt(toPct(target), 0), horizon)}
+      </Text>
+    </Panel>
+  );
+}
+
+/** The price of carbon removal (CDR), which fills what the sources cannot cut to reach the target. */
+function CdrPanel() {
+  const t = he.assumptions.system.target;
+  const overrides = useModelStore((s) => s.overrides);
+  const setCdrPrice = useModelStore((s) => s.setCdrPrice);
+  return (
+    <Panel title={t.cdr} tip={t.cdrHint} fit>
+      <Group gap={4} align="flex-start" wrap="nowrap">
+        <CarbonPriceEditor value={overrides.cdrPrice} onChange={setCdrPrice} variant="cdr" />
+        <Box w={16} h={30} style={{ display: 'flex', alignItems: 'center' }}>
+          {overrides.cdrPrice !== undefined && (
+            <Tooltip label={`${he.assumptions.system.differs} · ${he.assumptions.system.reset}`}>
+              <ActionIcon size="xs" variant="subtle" color="orange" onClick={() => setCdrPrice(undefined)} aria-label={he.assumptions.system.reset}>
+                <span style={{ fontSize: 12, lineHeight: 1 }}>●</span>
+              </ActionIcon>
+            </Tooltip>
+          )}
+        </Box>
+      </Group>
+    </Panel>
   );
 }
 
@@ -307,7 +319,7 @@ function EmissionsTarget() {
  * reserve factor and the fuel import prices of an optimisation run. They are the sample values of `energySystem.json`
  * unless changed here; a changed value is marked with a dot (click to reset it). They go in the run request and are saved
  * with the run; the LCOE column follows them. Three panels: on the right the carbon price (entry fields, the chart below
- * them) and, under it, the discount rate and the reserve; on the left the fuel price table.
+ * them) with the emissions target at its left and the fuel price table; below, in one line, the CDR price, the discount rate / reserve and the gas limits.
  */
 export function SystemBox() {
   const t = he.assumptions.system;
@@ -338,49 +350,48 @@ export function SystemBox() {
           </Group>
         </Group>
         <Group gap="sm" align="flex-start" wrap="wrap">
-          <Stack gap="sm" style={{ flex: '1 1 380px', minWidth: 0 }}>
-            <Panel title={t.carbon} tip={t.carbonHint}>
-              <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
-            </Panel>
-            <EmissionsTarget />
-            <Group gap="sm" align="stretch" wrap="wrap">
-              <Panel title={t.systemParams}>
-                <Group gap="md" align="flex-end" wrap="nowrap">
-                  <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
+          <Panel title={t.carbon} tip={t.carbonHint} fit>
+            <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
+          </Panel>
+          <TargetPanel />
+          <FuelPrices />
+        </Group>
+        <Group gap="sm" align="stretch" wrap="wrap">
+          <CdrPanel />
+          <Panel title={t.systemParams} fit>
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
+                <DraftNumber
+                  label={t.discountRate}
+                  value={Number(toPct(rate).toPrecision(6))}
+                  onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  decimals={2}
+                  w={80}
+                  suffix=" %"
+                />
+              </Overridable>
+              <Tooltip label={t.reserveHint} multiline w={260} withArrow>
+                <Box>
+                  <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
                     <DraftNumber
-                      label={t.discountRate}
-                      value={Number(toPct(rate).toPrecision(6))}
-                      onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
-                      min={0}
-                      max={30}
-                      step={0.5}
+                      label={t.reserveMargin}
+                      value={Number(reserve.toPrecision(6))}
+                      onValue={(v) => setReserveMargin(v)}
+                      min={1}
+                      max={3}
+                      step={0.05}
                       decimals={2}
                       w={80}
-                      suffix=" %"
                     />
                   </Overridable>
-                  <Tooltip label={t.reserveHint} multiline w={260} withArrow>
-                    <Box>
-                      <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
-                        <DraftNumber
-                          label={t.reserveMargin}
-                          value={Number(reserve.toPrecision(6))}
-                          onValue={(v) => setReserveMargin(v)}
-                          min={1}
-                          max={3}
-                          step={0.05}
-                          decimals={2}
-                          w={80}
-                        />
-                      </Overridable>
-                    </Box>
-                  </Tooltip>
-                </Group>
-              </Panel>
-              <GasLimits />
+                </Box>
+              </Tooltip>
             </Group>
-          </Stack>
-          <FuelPrices />
+          </Panel>
+          <GasLimits />
         </Group>
       </Stack>
     </Paper>
