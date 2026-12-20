@@ -222,7 +222,7 @@ function GasLimits() {
   const total = overrides.gasTotalMax;
   return (
     <Panel title={t.title} tip={t.hint}>
-      <Group gap="xs" align="flex-end" wrap="nowrap">
+      <Stack gap={6}>
         <Overridable differs={annual !== undefined} onReset={() => setGasAnnualMax(undefined)}>
           <DraftNumber
             label={`${t.annual} (${t.annualUnit})`}
@@ -251,7 +251,7 @@ function GasLimits() {
             placeholder={t.none}
           />
         </Overridable>
-      </Group>
+      </Stack>
     </Panel>
   );
 }
@@ -349,49 +349,53 @@ export function SystemBox() {
             </Button>
           </Group>
         </Group>
-        <Group gap="sm" align="flex-start" wrap="wrap">
-          <Panel title={t.carbon} tip={t.carbonHint} fit>
-            <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
-          </Panel>
-          <TargetPanel />
-          <FuelPrices />
-        </Group>
         <Group gap="sm" align="stretch" wrap="wrap">
-          <CdrPanel />
-          <Panel title={t.systemParams} fit>
-            <Group gap="xs" align="flex-end" wrap="nowrap">
-              <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
-                <DraftNumber
-                  label={t.discountRate}
-                  value={Number(toPct(rate).toPrecision(6))}
-                  onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
-                  min={0}
-                  max={30}
-                  step={0.5}
-                  decimals={2}
-                  w={80}
-                  suffix=" %"
-                />
-              </Overridable>
-              <Tooltip label={t.reserveHint} multiline w={260} withArrow>
-                <Box>
-                  <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
+          <Stack gap="sm" style={{ flex: '1 1 600px', minWidth: 0 }}>
+            <Group gap="sm" align="stretch" wrap="wrap">
+              <Panel title={t.carbon} tip={t.carbonHint} fit>
+                <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
+              </Panel>
+              <TargetPanel />
+            </Group>
+            <Group gap="sm" align="stretch" wrap="wrap">
+              <CdrPanel />
+              <Panel title={t.systemParams} fit>
+                <Stack gap={6}>
+                  <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
                     <DraftNumber
-                      label={t.reserveMargin}
-                      value={Number(reserve.toPrecision(6))}
-                      onValue={(v) => setReserveMargin(v)}
-                      min={1}
-                      max={3}
-                      step={0.05}
+                      label={t.discountRate}
+                      value={Number(toPct(rate).toPrecision(6))}
+                      onValue={(v) => setDiscountRate(v === undefined ? undefined : fromPct(v))}
+                      min={0}
+                      max={30}
+                      step={0.5}
                       decimals={2}
                       w={80}
+                      suffix=" %"
                     />
                   </Overridable>
-                </Box>
-              </Tooltip>
+                  <Tooltip label={t.reserveHint} multiline w={260} withArrow>
+                    <Box>
+                      <Overridable differs={overrides.reserveMargin !== undefined} onReset={() => setReserveMargin(undefined)}>
+                        <DraftNumber
+                          label={t.reserveMargin}
+                          value={Number(reserve.toPrecision(6))}
+                          onValue={(v) => setReserveMargin(v)}
+                          min={1}
+                          max={3}
+                          step={0.05}
+                          decimals={2}
+                          w={80}
+                        />
+                      </Overridable>
+                    </Box>
+                  </Tooltip>
+                </Stack>
+              </Panel>
+              <GasLimits />
             </Group>
-          </Panel>
-          <GasLimits />
+          </Stack>
+          <FuelPrices />
         </Group>
       </Stack>
     </Paper>
