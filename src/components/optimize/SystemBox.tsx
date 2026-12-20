@@ -113,8 +113,8 @@ function Overridable({ differs, onReset, children }: { differs: boolean; onReset
   );
 }
 
-/** One of the box's panels: a bordered area with its own small title; `fit` makes it only as wide as its content. */
-function Panel({ title, tip, fit, children }: { title: string; tip?: string; fit?: boolean; children: ReactNode }) {
+/** One of the box's panels: a bordered area with its own small title; `grow` lets it take its share of the free width of its row. */
+function Panel({ title, tip, grow, children }: { title: string; tip?: string; grow?: boolean; children: ReactNode }) {
   const heading = (
     <Text size="sm" fw={600} style={tip ? { cursor: 'help' } : undefined}>
       {title}
@@ -127,7 +127,7 @@ function Panel({ title, tip, fit, children }: { title: string; tip?: string; fit
       p="xs"
       radius="md"
       bg="var(--surface-sunken)"
-      style={fit ? { width: 'fit-content', maxWidth: '100%' } : undefined}
+      style={grow ? { flex: '1 1 auto' } : undefined}
     >
       <Stack gap={6}>
         {tip ? (
@@ -221,7 +221,7 @@ function GasLimits() {
   const annual = overrides.gasAnnualMax;
   const total = overrides.gasTotalMax;
   return (
-    <Panel title={t.title} tip={t.hint}>
+    <Panel title={t.title} tip={t.hint} grow>
       <Stack gap={6}>
         <Overridable differs={annual !== undefined} onReset={() => setGasAnnualMax(undefined)}>
           <DraftNumber
@@ -268,7 +268,7 @@ function TargetPanel() {
   const setEmissionTarget = useModelStore((s) => s.setEmissionTarget);
   const target = overrides.emissionTarget;
   return (
-    <Panel title={t.title} tip={t.hint} fit>
+    <Panel title={t.title} tip={t.hint} grow>
       <Overridable differs={target !== undefined} onReset={() => setEmissionTarget(undefined)}>
         <DraftNumber
           label={t.field(horizon)}
@@ -297,7 +297,7 @@ function CdrPanel() {
   const overrides = useModelStore((s) => s.overrides);
   const setCdrPrice = useModelStore((s) => s.setCdrPrice);
   return (
-    <Panel title={t.cdr} tip={t.cdrHint} fit>
+    <Panel title={t.cdr} tip={t.cdrHint} grow>
       <Group gap={4} align="flex-start" wrap="nowrap">
         <CarbonPriceEditor value={overrides.cdrPrice} onChange={setCdrPrice} variant="cdr" />
         <Box w={16} h={30} style={{ display: 'flex', alignItems: 'center' }}>
@@ -352,14 +352,14 @@ export function SystemBox() {
         <Group gap="sm" align="stretch" wrap="wrap">
           <Stack gap="sm" style={{ flex: '1 1 600px', minWidth: 0 }}>
             <Group gap="sm" align="stretch" wrap="wrap">
-              <Panel title={t.carbon} tip={t.carbonHint} fit>
+              <Panel title={t.carbon} tip={t.carbonHint} grow>
                 <CarbonPriceEditor value={overrides.carbonPrice} onChange={setCarbonPrice} />
               </Panel>
               <TargetPanel />
             </Group>
             <Group gap="sm" align="stretch" wrap="wrap">
               <CdrPanel />
-              <Panel title={t.systemParams} fit>
+              <Panel title={t.systemParams} grow>
                 <Stack gap={6}>
                   <Overridable differs={overrides.discountRate !== undefined} onReset={() => setDiscountRate(undefined)}>
                     <DraftNumber
