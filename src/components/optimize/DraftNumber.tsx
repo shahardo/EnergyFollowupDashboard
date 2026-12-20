@@ -36,7 +36,7 @@ export function DraftNumber({ label, ariaLabel, value, onValue, min, max, step =
     <NumberInput
       size="xs"
       w={w}
-      label={label}
+      label={label === undefined ? undefined : <span dir="rtl">{label}</span>}
       description={description}
       aria-label={ariaLabel ?? label}
       hideControls
