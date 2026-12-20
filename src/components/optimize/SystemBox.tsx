@@ -14,7 +14,7 @@ import { fromBCM, fromPct, toBCM, toPct } from '../../model/units';
 import { useDemandStore } from '../../store/demandStore';
 import { useModelStore } from '../../store/modelStore';
 import { useSupplyStore } from '../../store/supplyStore';
-import { fmt } from '../../utils/format';
+import { fmt, ltr } from '../../utils/format';
 import { notifyError } from '../../utils/notify';
 import { ExcelExportIcon, ExcelImportIcon } from '../layout/icons';
 import { CarbonPriceEditor } from './CarbonPriceEditor';
@@ -225,21 +225,21 @@ function GasLimits() {
       <Stack gap={6}>
         <Overridable differs={annual !== undefined} onReset={() => setGasAnnualMax(undefined)}>
           <DraftNumber
-            label={`${t.annual} (${t.annualUnit})`}
+            label={`${t.annual} ${ltr(`(${t.annualUnit})`)}`}
             value={annual === undefined ? undefined : Number(toBCM(annual).toPrecision(6))}
             onValue={(v) => setGasAnnualMax(v === undefined ? undefined : fromBCM(v))}
             min={0}
             max={1000}
             step={1}
             decimals={2}
-            w={110}
+            w={130}
             allowEmpty
             placeholder={t.none}
           />
         </Overridable>
         <Overridable differs={total !== undefined} onReset={() => setGasTotalMax(undefined)}>
           <DraftNumber
-            label={`${t.total(baseYear)} (${t.totalUnit})`}
+            label={`${t.total(baseYear)} ${ltr(`(${t.totalUnit})`)}`}
             value={total === undefined ? undefined : Number(toBCM(total).toPrecision(6))}
             onValue={(v) => setGasTotalMax(v === undefined ? undefined : fromBCM(v))}
             min={0}
