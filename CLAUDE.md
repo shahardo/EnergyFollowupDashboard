@@ -121,7 +121,7 @@ src/
                          lcoeTable (one row per source: LCOE, parts, running cost, break-even, or `unavailable` for storage / green hydrogen),
                          carbonPriceAt (a path of $/kg points: 0 before the first, linear, flat after the last), fuelPriceAt (a fuel's price in a year: its optional `fuelPaths` entry, else the flat base-year price; the fuel part of an LCOE is the discounted average over the plant's life). Python twin `energy_model/lcoe.py`;
                          in the goldens at three carbon paths (none, $50/t, rising). A screening estimate: the solver decides by marginal system cost
-    carbonShape.ts       The carbon-price editor's helpers (UI only, no Python twin): `pathFromShape` (none / flat / a straight ramp between two years (`ramp`) / rise per year (`linear`) / yearly-% rise with an
+    carbonShape.ts       The carbon-price editor's helpers (UI only, no Python twin): `pathFromShape` (none / flat / a straight ramp between two years (`ramp`, the start price also holds from the base year up to the start year) / rise per year (`linear`) / yearly-% rise with an
                          optional cap → yearly points), `anchorYears` / `setAnchorPrice` (the custom-points row), `carbonSummary`, `samePath`
     landUse.ts           landFootprint, computeLandUse (land per source and year, m²; improving footprint), landTotalAt (total + PV part)
     projects.ts          PROJECT_STATUSES, parseDate/formatDate, expectedProgress, projectStatus, projectedEnd, assignLanes, channelProgress, tasksDueBy, channelTargets

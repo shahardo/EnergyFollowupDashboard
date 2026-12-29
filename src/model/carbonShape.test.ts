@@ -16,6 +16,14 @@ describe('pathFromShape', () => {
     expect(carbonPriceAt(p, 2020)).toBe(0);
   });
 
+  it('a ramp with a from-year holds the start price from there up to the start year', () => {
+    const p = pathFromShape({ kind: 'ramp', startYear: 2030, price: 0.025, endYear: 2050, endPrice: 0.125, fromYear: 2025 }, 2050);
+    expect(p.points).toEqual([{ year: 2025, price: 0.025 }, { year: 2030, price: 0.025 }, { year: 2050, price: 0.125 }]);
+    expect(carbonPriceAt(p, 2027)).toBe(0.025);
+    // no extra point when the ramp starts at or before the from-year
+    expect(pathFromShape({ kind: 'ramp', startYear: 2025, price: 0.025, endYear: 2050, endPrice: 0.125, fromYear: 2025 }, 2050).points).toHaveLength(2);
+  });
+
   it('a ramp whose end year is not after its start is just the start point', () => {
     expect(pathFromShape({ kind: 'ramp', startYear: 2030, price: 0.05, endYear: 2030, endPrice: 0.1 }, 2050).points).toEqual([{ year: 2030, price: 0.05 }]);
   });

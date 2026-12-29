@@ -55,14 +55,14 @@ const FIELD_DEFAULTS = (baseYear: number, horizon: number): Record<'flat' | 'ram
 });
 
 /** The shape the fields describe (SI). `custom` and `none` have no fields. */
-function shapeOf(kind: EditorKind, f: Fields): CarbonShape {
+function shapeOf(kind: EditorKind, f: Fields, baseYear: number): CarbonShape {
   const price = fromUsdPerTonne(f.price);
   const cap = f.cap === undefined ? undefined : fromUsdPerTonne(f.cap);
   switch (kind) {
     case 'flat':
       return { kind, startYear: f.startYear, price };
     case 'ramp':
-      return { kind, startYear: f.startYear, price, endYear: f.endYear, endPrice: fromUsdPerTonne(f.endPrice) };
+      return { kind, startYear: f.startYear, price, endYear: f.endYear, endPrice: fromUsdPerTonne(f.endPrice), fromYear: baseYear };
     case 'linear':
       return { kind, startYear: f.startYear, price, perYear: fromUsdPerTonne(f.perYear), cap };
     case 'percent':
@@ -163,14 +163,14 @@ export function CarbonPriceEditor({
   });
 
   /** The path the current shape and fields would write; the editor follows the store when it differs (a reset). */
-  const expected = useMemo(() => (kind === 'custom' ? null : pathFromShape(shapeOf(kind, fields), horizon)), [kind, fields, horizon]);
+  const expected = useMemo(() => (kind === 'custom' ? null : pathFromShape(shapeOf(kind, fields, baseYear), horizon)), [kind, fields, horizon, baseYear]);
   useEffect(() => {
     if (!expected) return;
     const norm = (p: CarbonPath) => (!cdr && isNoCarbon(p) ? NO_PATH : p);
     if (!samePath(norm(expected), norm(path))) setKind(detectKind(path, variant));
   }, [expected, path, cdr, variant]);
 
-  const write = (k: EditorKind, f: Fields) => setCarbonPrice(k === 'custom' ? path : pathFromShape(shapeOf(k, f), horizon));
+  const write = (k: EditorKind, f: Fields) => setCarbonPrice(k === 'custom' ? path : pathFromShape(shapeOf(k, f, baseYear), horizon));
   const pick = (k: EditorKind) => {
     const defaults = k === 'flat' || k === 'ramp' || k === 'linear' || k === 'percent' ? FIELD_DEFAULTS(baseYear, horizon)[k] : {};
     // The removal price starts from the sample price (a ramp ends at twice it), not from a carbon-price default
