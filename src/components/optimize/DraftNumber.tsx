@@ -48,7 +48,7 @@ export function DraftNumber({ label, ariaLabel, value, onValue, min, max, step =
       suffix={suffix}
       placeholder={placeholder}
       error={out}
-      styles={{ label: { display: 'block', textAlign: 'right', whiteSpace: 'pre-line' } }}
+      styles={{ label: { display: 'block', textAlign: 'right', whiteSpace: 'pre-line' }, input: { textAlign: 'right' } }}
       style={{ direction: 'ltr' }}
       value={draft}
       onChange={(x) => {
