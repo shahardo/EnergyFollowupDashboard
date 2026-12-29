@@ -9,6 +9,7 @@ import { carbonPriceAt, type CarbonPath } from './lcoe';
 export type CarbonShape =
   | { kind: 'none' }
   | { kind: 'flat'; startYear: number; price: number }
+  | { kind: 'ramp'; startYear: number; price: number; endYear: number; endPrice: number }
   | { kind: 'linear'; startYear: number; price: number; perYear: number; cap?: number }
   | { kind: 'percent'; startYear: number; price: number; rate: number; cap?: number };
 
@@ -22,6 +23,11 @@ export type CarbonShapeKind = CarbonShape['kind'];
 export function pathFromShape(shape: CarbonShape, endYear: number): CarbonPath {
   if (shape.kind === 'none') return { points: [] };
   if (shape.kind === 'flat') return { points: [{ year: shape.startYear, price: shape.price }] };
+  if (shape.kind === 'ramp') {
+    // A straight line between two points (the path interpolates linearly), flat after the end year
+    const start = { year: shape.startYear, price: Math.max(0, shape.price) };
+    return { points: shape.endYear > shape.startYear ? [start, { year: shape.endYear, price: Math.max(0, shape.endPrice) }] : [start] };
+  }
   const points: CarbonPath['points'] = [];
   for (let y = shape.startYear; y <= Math.max(endYear, shape.startYear); y++) {
     const n = y - shape.startYear;

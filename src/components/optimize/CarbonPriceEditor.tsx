@@ -30,6 +30,7 @@ type EditorKind = CarbonShapeKind | 'custom';
 const SHAPES: { kind: EditorKind; color: string }[] = [
   { kind: 'none', color: 'gray' },
   { kind: 'flat', color: 'blue' },
+  { kind: 'ramp', color: 'cyan' },
   { kind: 'linear', color: 'teal' },
   { kind: 'percent', color: 'grape' },
   { kind: 'custom', color: 'orange' },
@@ -41,11 +42,14 @@ interface Fields {
   price: number;
   perYear: number;
   rate: number;
+  endYear: number;
+  endPrice: number;
   cap: number | undefined;
 }
 
-const FIELD_DEFAULTS = (baseYear: number): Record<'flat' | 'linear' | 'percent', Partial<Fields>> => ({
+const FIELD_DEFAULTS = (baseYear: number, horizon: number): Record<'flat' | 'ramp' | 'linear' | 'percent', Partial<Fields>> => ({
   flat: { startYear: baseYear, price: 50 },
+  ramp: { startYear: 2030, price: 25, endYear: horizon, endPrice: 150 },
   linear: { startYear: 2030, price: 25, perYear: 6.25 },
   percent: { startYear: 2030, price: 25, rate: 8 },
 });
@@ -57,6 +61,8 @@ function shapeOf(kind: EditorKind, f: Fields): CarbonShape {
   switch (kind) {
     case 'flat':
       return { kind, startYear: f.startYear, price };
+    case 'ramp':
+      return { kind, startYear: f.startYear, price, endYear: f.endYear, endPrice: fromUsdPerTonne(f.endPrice) };
     case 'linear':
       return { kind, startYear: f.startYear, price, perYear: fromUsdPerTonne(f.perYear), cap };
     case 'percent':
@@ -118,7 +124,7 @@ function CarbonPricePreview({ path, from, to, priceAt, color }: { path: CarbonPa
 }
 
 /**
- * A price path as an editable path (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 4.2): a shape (none, flat, linear or yearly-% rise
+ * A price path as an editable path (docs/OPTIMISE-ASSUMPTIONS-PLAN.md, 4.2): a shape (none, flat, a ramp between two years, a yearly rise or yearly-% rise
  * with an optional cap, or custom anchor points) that generates the points the store keeps, a preview of the path and the
  * sample presets. The points are what is saved and sent; the shape fields are only a way to write them. Used for the
  * carbon price (`variant` "carbon") and for the price of carbon removal ("cdr": no "none" shape, shown as the sample
@@ -149,9 +155,11 @@ export function CarbonPriceEditor({
     price: 25,
     perYear: 6.25,
     rate: 8,
+    endYear: horizon,
+    endPrice: 150,
     cap: undefined,
-    ...FIELD_DEFAULTS(baseYear).flat,
-    ...(cdr ? { price: toUsdPerTonne(sampleSystem.cdrPrice) } : {}),
+    ...FIELD_DEFAULTS(baseYear, horizon).flat,
+    ...(cdr ? { price: toUsdPerTonne(sampleSystem.cdrPrice), endPrice: 2 * toUsdPerTonne(sampleSystem.cdrPrice) } : {}),
   });
 
   /** The path the current shape and fields would write; the editor follows the store when it differs (a reset). */
@@ -164,20 +172,28 @@ export function CarbonPriceEditor({
 
   const write = (k: EditorKind, f: Fields) => setCarbonPrice(k === 'custom' ? path : pathFromShape(shapeOf(k, f), horizon));
   const pick = (k: EditorKind) => {
-    const defaults = k === 'flat' || k === 'linear' || k === 'percent' ? FIELD_DEFAULTS(baseYear)[k] : {};
-    // The removal price starts from the sample price, not from a carbon-price default
-    const f = { ...fields, ...defaults, ...(cdr && 'price' in defaults ? { price: toUsdPerTonne(sampleSystem.cdrPrice) } : {}) };
+    const defaults = k === 'flat' || k === 'ramp' || k === 'linear' || k === 'percent' ? FIELD_DEFAULTS(baseYear, horizon)[k] : {};
+    // The removal price starts from the sample price (a ramp ends at twice it), not from a carbon-price default
+    const sample = toUsdPerTonne(sampleSystem.cdrPrice);
+    const f = {
+      ...fields,
+      ...defaults,
+      ...(cdr && 'price' in defaults ? { price: sample } : {}),
+      ...(cdr && 'endPrice' in defaults ? { endPrice: 2 * sample } : {}),
+    };
     setKind(k);
     setFields(f);
     if (k !== 'custom') write(k, f);
   };
   const edit = (patch: Partial<Fields>) => {
     const f = { ...fields, ...patch };
+    // A ramp's end year stays after its start year
+    if (patch.startYear !== undefined && f.endYear <= f.startYear) f.endYear = f.startYear + 1;
     setFields(f);
     write(kind, f);
   };
   const anchors = useMemo(() => anchorYears(baseYear, horizon), [baseYear, horizon]);
-  const usd = (name: string, value: number | undefined, key: 'price' | 'perYear' | 'cap', opts?: { allowEmpty?: boolean; placeholder?: string }) => (
+  const usd = (name: string, value: number | undefined, key: 'price' | 'endPrice' | 'perYear' | 'cap', opts?: { allowEmpty?: boolean; placeholder?: string }) => (
     <DraftNumber
       label={name}
       value={value}
@@ -231,11 +247,23 @@ export function CarbonPriceEditor({
               w={64}
             />
             {usd(t.price, fields.price, 'price')}
+            {kind === 'ramp' && (
+              <DraftNumber
+                label={t.endYear}
+                value={fields.endYear}
+                onValue={(v) => v !== undefined && edit({ endYear: Math.round(v) })}
+                min={fields.startYear + 1}
+                max={2100}
+                decimals={0}
+                w={64}
+              />
+            )}
+            {kind === 'ramp' && usd(t.endPrice, fields.endPrice, 'endPrice')}
             {kind === 'linear' && usd(t.perYear, fields.perYear, 'perYear')}
             {kind === 'percent' && (
               <DraftNumber label={t.rate} value={fields.rate} onValue={(v) => v !== undefined && edit({ rate: v })} min={0} max={50} step={1} w={72} suffix=" %" />
             )}
-            {kind !== 'flat' && usd(t.cap, fields.cap, 'cap', { allowEmpty: true, placeholder: t.capHint })}
+            {kind !== 'flat' && kind !== 'ramp' && usd(t.cap, fields.cap, 'cap', { allowEmpty: true, placeholder: t.capHint })}
           </Group>
         )}
         {kind === 'custom' && (

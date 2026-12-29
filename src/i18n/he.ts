@@ -129,10 +129,12 @@ export const he = {
       carbon: 'מחיר פחמן',
       carbonHint:
         'המחיר ($ לטון CO₂) חל על כל פליטה במודל: תחנות כוח וגם דלקים שנשרפים בשימוש סופי, ולכן הוא דוחף גם חשמול של חימום ותחבורה.',
-      shapes: { none: 'ללא', flat: 'קבוע', linear: 'עלייה קווית', percent: 'עלייה באחוזים', custom: 'נקודות' },
+      shapes: { none: 'ללא', flat: 'קבוע', ramp: 'עלייה קווית', linear: 'עלייה במחיר', percent: 'עלייה באחוזים', custom: 'נקודות' },
       shapeLabel: 'צורת המסלול',
       startYear: 'משנה',
       price: 'מחיר בהתחלה',
+      endYear: 'עד שנה',
+      endPrice: 'מחיר בסוף',
       perYear: 'עלייה בשנה',
       rate: 'עלייה בשנה',
       cap: 'תקרה',
