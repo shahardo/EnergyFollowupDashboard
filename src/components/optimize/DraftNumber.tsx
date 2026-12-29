@@ -38,7 +38,7 @@ export function DraftNumber({ label, ariaLabel, value, onValue, min, max, step =
       w={w}
       label={label === undefined ? undefined : <span dir="rtl">{label}</span>}
       description={description}
-      aria-label={ariaLabel ?? label}
+      aria-label={ariaLabel ?? label?.replace(/\s*\n\s*/g, ' ')}
       hideControls
       min={min}
       max={max}
@@ -48,6 +48,7 @@ export function DraftNumber({ label, ariaLabel, value, onValue, min, max, step =
       suffix={suffix}
       placeholder={placeholder}
       error={out}
+      styles={{ label: { display: 'block', textAlign: 'right', whiteSpace: 'pre-line' }, input: { textAlign: 'right' } }}
       style={{ direction: 'ltr' }}
       value={draft}
       onChange={(x) => {

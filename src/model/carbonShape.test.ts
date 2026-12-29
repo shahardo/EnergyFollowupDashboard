@@ -8,6 +8,26 @@ describe('pathFromShape', () => {
     expect(pathFromShape({ kind: 'flat', startYear: 2025, price: 0.05 }, 2050).points).toEqual([{ year: 2025, price: 0.05 }]);
   });
 
+  it('ramp is a straight line between two points, flat after the end', () => {
+    const p = pathFromShape({ kind: 'ramp', startYear: 2030, price: 0.025, endYear: 2050, endPrice: 0.125 }, 2050);
+    expect(p.points).toEqual([{ year: 2030, price: 0.025 }, { year: 2050, price: 0.125 }]);
+    expect(carbonPriceAt(p, 2040)).toBeCloseTo(0.075, 12);
+    expect(carbonPriceAt(p, 2060)).toBe(0.125);
+    expect(carbonPriceAt(p, 2020)).toBe(0);
+  });
+
+  it('a ramp with a from-year holds the start price from there up to the start year', () => {
+    const p = pathFromShape({ kind: 'ramp', startYear: 2030, price: 0.025, endYear: 2050, endPrice: 0.125, fromYear: 2025 }, 2050);
+    expect(p.points).toEqual([{ year: 2025, price: 0.025 }, { year: 2030, price: 0.025 }, { year: 2050, price: 0.125 }]);
+    expect(carbonPriceAt(p, 2027)).toBe(0.025);
+    // no extra point when the ramp starts at or before the from-year
+    expect(pathFromShape({ kind: 'ramp', startYear: 2025, price: 0.025, endYear: 2050, endPrice: 0.125, fromYear: 2025 }, 2050).points).toHaveLength(2);
+  });
+
+  it('a ramp whose end year is not after its start is just the start point', () => {
+    expect(pathFromShape({ kind: 'ramp', startYear: 2030, price: 0.05, endYear: 2030, endPrice: 0.1 }, 2050).points).toEqual([{ year: 2030, price: 0.05 }]);
+  });
+
   it('linear rise gives one point per year and reaches the horizon value', () => {
     const p = pathFromShape({ kind: 'linear', startYear: 2030, price: 0.025, perYear: 0.00625 }, 2050);
     expect(p.points).toHaveLength(21);

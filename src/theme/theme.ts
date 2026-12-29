@@ -4,6 +4,7 @@ import {
   createTheme,
   Menu,
   Modal,
+  NumberInput,
   Paper,
   Popover,
   Select,
@@ -65,6 +66,7 @@ const flatTheme = createTheme({
   black: '#1f2a33',
   components: {
     Slider: Slider.extend({ classNames: sliderClasses }),
+    NumberInput: NumberInput.extend({ styles: { input: { textAlign: 'right' } } }),
     Paper: Paper.extend({
       styles: { root: { backgroundColor: 'var(--surface)', borderColor: 'var(--hairline)' } },
     }),
@@ -93,6 +95,7 @@ const violetTheme = createTheme({
   black: '#2b2754',
   components: {
     Slider: Slider.extend({ classNames: sliderClasses }),
+    NumberInput: NumberInput.extend({ styles: { input: { textAlign: 'right' } } }),
     Paper: Paper.extend({
       styles: {
         root: { backgroundColor: 'var(--surface)', borderColor: 'var(--hairline)', boxShadow: 'var(--shadow-card)' },
