@@ -25,6 +25,10 @@ const tableCategory = (key: string): string => {
   return FOLDED_INTO_OTHER.has(cat) ? 'other' : cat;
 };
 
+/** The narrow columns' width (px): the start year (a 4-digit field) and the two cost columns whose headings wrap to three lines. */
+const START_W = 62;
+const NARROW_W = 56;
+
 /** The LCOE cell: a bar scaled to the table's range, the number, and a tooltip with the parts and the break-even price. */
 function LcoeCell({ row, max }: { row: LcoeRow; max: number }) {
   const t = he.assumptions;
@@ -144,8 +148,12 @@ export function TechnologyTable() {
     );
   };
 
-  const head = (k: keyof typeof t.columns) => (
-    <Table.Th key={k} style={{ whiteSpace: 'nowrap', fontSize: 11, textAlign: 'center' }}>
+  /** A column heading: the name may wrap (up to three lines, so a column can be narrow), the unit sits on its own line below. */
+  const head = (k: keyof typeof t.columns, width?: number) => (
+    <Table.Th
+      key={k}
+      style={{ fontSize: 11, textAlign: 'center', verticalAlign: 'bottom', lineHeight: 1.25, width, minWidth: width }}
+    >
       {t.columns[k]}
       {t.columnUnits[k] && (
         <>
@@ -164,7 +172,7 @@ export function TechnologyTable() {
         {t.longLead}
       </Chip>
       <Box style={{ overflow: 'auto', maxHeight: 520 }}>
-        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ minWidth: 1110 }}>
+        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ width: 'max-content' }}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th style={{ position: 'sticky', right: 0, zIndex: 2, background: 'var(--mantine-color-body)', fontSize: 11 }}>
@@ -172,7 +180,7 @@ export function TechnologyTable() {
               </Table.Th>
               {head('enabled')}
               {head('initialPower')}
-              {head('earliestYear')}
+              {head('earliestYear', START_W)}
               {head('capitalCost')}
               {head('fixedCost')}
               {head('variableCost')}
@@ -182,8 +190,8 @@ export function TechnologyTable() {
               {head('maxPower')}
               {head('maxBuildRate')}
               {head('lcoe')}
-              {head('running')}
-              {head('breakEven')}
+              {head('running', NARROW_W)}
+              {head('breakEven', NARROW_W)}
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -244,7 +252,7 @@ export function TechnologyTable() {
                         }}
                       />
                     </Table.Td>
-                    <Table.Td>{cell(s, 'earliestYear', 62)}</Table.Td>
+                    <Table.Td>{cell(s, 'earliestYear', START_W - 8)}</Table.Td>
                     <Table.Td>{cell(s, 'capitalCost')}</Table.Td>
                     <Table.Td>{cell(s, 'fixedCost', 58)}</Table.Td>
                     <Table.Td>{cell(s, 'variableCost', 58)}</Table.Td>
