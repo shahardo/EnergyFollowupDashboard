@@ -59,7 +59,7 @@ export const he = {
   assumptions: {
     title: 'הנחות המודל',
     summary: (carbon: string, rate: string, off: number, target?: string) =>
-      `פחמן: ${carbon}${target ? ` · יעד פליטות: ${target}` : ''} · היוון ${rate} · ${off} מקורות כבויים`,
+      `מס פחמן: ${carbon}${target ? ` · יעד פליטות: ${target}` : ''} · היוון ${rate} · ${off} מקורות כבויים`,
     /** The emissions target in the header: a percent of the base year's emissions in the horizon year ("net zero" for 0). */
     targetShort: (pct: string, year: number) => `⁦${pct}%⁩ מהבסיס ב-${year}`,
     targetNetZero: (year: number) => `אפס נטו ב-${year}`,
