@@ -377,9 +377,9 @@ export const he = {
     compareEndUse: 'אנרגיה סופית בתרחיש הפעיל',
     endUseNote: (history: number) =>
       `בחימום ובתחבורה המודל בוחר את הנשא (משאבת חום מול דוד, רכב חשמלי מול רכב דלק). חשמל נותן אותו שירות בפחות אנרגיה סופית (פי 2.5–3), ולכן כשהמודל מחשמל יותר מהתרחיש, האנרגיה הסופית שלו יורדת מתחת לזו של התרחיש. בשאר המגזרים כל נשא נשאר כמו בתרחיש. השנים עד ⁦${history}⁩ הן היסטוריה: התמהיל וההספק בהן הם של התרחיש, ואחריהן המעבר בין נשאים והבנייה בכל שנה מוגבלים.`,
-    cost: 'עלות מהוונת כוללת',
+    cost: 'עלות מהוונת מצטברת',
     /** The cost KPI when a carbon price is on: the cost is reported without the carbon charge. */
-    costExclCarbon: 'עלות מהוונת (בלי מחיר הפחמן)',
+    costExclCarbon: 'עלות מהוונת מצטברת (בלי מחיר הפחמן)',
     /** The discounted cost of a single year (shown for the target year and the horizon). */
     yearCost: 'עלות מהוונת בשנה',
     /** Share of the fuels (clean-fuel and hydrogen imports out of all fuel imports). */
@@ -387,6 +387,10 @@ export const he = {
     /** Share of the supplied energy that is imported (fuels, hydrogen and electricity). */
     imported: 'אנרגיה מיובאת מההיצע',
     costUnit: 'מיליארד $',
+    /** The natural gas the model uses (power, direct use, blue hydrogen), cumulative from the first year. */
+    gasUse: 'סך צריכת גז טבעי',
+    gasUnit: 'BCM',
+    gasUseFrom: (year: number) => `מ-${year}, כולל שימוש ישיר`,
     co2: 'פליטות CO₂ (Mt)',
     renewable: 'מתחדשות מייצור החשמל',
     noResult: 'עוד אין תוצאה. בחרו מצב ולחצו "הרצה".',

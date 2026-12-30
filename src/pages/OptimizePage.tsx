@@ -21,7 +21,7 @@ import { api, ApiError, isAbortError, RUN_NAME_MAX, type Run, type RunMode, type
 import { notifyError } from '../utils/notify';
 import { isDemoActive, useApiStore } from '../store/apiStore';
 import { latestOnly } from './optimize/latestOnly';
-import { cleanFuelShare, importedShare, yearCost } from './optimize/runKpis';
+import { cleanFuelShare, cumulativeCost, cumulativeGasBcm, importedShare, yearCost } from './optimize/runKpis';
 import { describeRun, isRunActive as active, runLabel, statusText } from './optimize/runText';
 import { useOsemosysSeries } from './optimize/useOsemosysSeries';
 import { sameRun, useRunPolling } from './optimize/useRunPolling';
@@ -248,8 +248,6 @@ export function OptimizePage() {
 
   // ── The metrics ──
   const shownYears = kpiYears(targetYear, demand.horizonYear, years);
-  /** The model's last year (a result with no years shows no cost cards). */
-  const lastYear = result?.years.at(-1);
   const renewable = new Set(supply.sources.filter((s) => s.renewable).map((s) => s.key));
   const renewableShare = (y: number) => {
     const rows = result?.production.filter((p) => p.year === y) ?? [];
@@ -391,12 +389,10 @@ export function OptimizePage() {
               label={`${t.yearCost} (${t.costUnit})`}
               values={shownYears.map((y) => ({ year: y, value: fmt(yearCost(result, y) / 1e9, 1) }))}
             />
-            {lastYear !== undefined && (
-              <KpiCard
-                label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
-                values={[{ year: lastYear, value: fmt(result.objective / 1e9, 1) }]}
-              />
-            )}
+            <KpiCard
+              label={`${result.carbonCharge ? t.costExclCarbon : t.cost} (${t.costUnit})`}
+              values={shownYears.map((y) => ({ year: y, value: fmt(cumulativeCost(result, y) / 1e9, 1) }))}
+            />
             <KpiCard
               label={t.co2}
               values={shownYears.map((y) => ({ year: y, value: fmt(toMt(result.emissions.find((e) => e.year === y)?.co2 ?? 0), 1) }))}
@@ -409,6 +405,17 @@ export function OptimizePage() {
             <KpiCard
               label={t.imported}
               values={shownYears.map((y) => ({ year: y, value: fmtPct(toPct(importedShare(result, supply.sources, y))) }))}
+            />
+          </SimpleGrid>
+          {/* a second row of KPIs: the natural gas the model uses, cumulative from the base year */}
+          <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 6 }} spacing="sm">
+            <KpiCard
+              label={`${t.gasUse} (${t.gasUnit})`}
+              values={shownYears.map((y, i) => ({
+                year: y,
+                value: fmt(cumulativeGasBcm(result, y), 1),
+                hint: i === 0 && result.years[0] !== undefined ? t.gasUseFrom(result.years[0]) : undefined,
+              }))}
             />
           </SimpleGrid>
           {/* RTL: the first cell is the top right one. Total energy, electricity, capacity, emissions. */}

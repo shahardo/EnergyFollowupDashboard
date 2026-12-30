@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cleanFuelShare, importedShare, yearCost } from './runKpis';
+import { J_PER_M3_GAS } from '../../model/units';
+import { cleanFuelShare, cumulativeCost, cumulativeGasBcm, importedShare, yearCost } from './runKpis';
 
 const row = (source: string, electricity: number, fuelImport: number, year = 2035) => ({
   year,
@@ -47,5 +48,25 @@ describe('run KPIs', () => {
   it('gives 0 for a year with nothing supplied', () => {
     expect(importedShare({ production: [] }, sources, 2035)).toBe(0);
     expect(cleanFuelShare({ production: [] }, 2035)).toBe(0);
+  });
+
+  it('sums the cost through a year, inclusive', () => {
+    const cost = [{ year: 2025, discountedCost: 1 }, { year: 2035, discountedCost: 4 }, { year: 2050, discountedCost: 7 }];
+    expect(cumulativeCost({ cost }, 2035)).toBe(5);
+    expect(cumulativeCost({ cost }, 2050)).toBe(12);
+    expect(cumulativeCost({ cost }, 2020)).toBe(0);
+  });
+
+  it('sums the gas and LNG imports through a year in BCM, other sources left out', () => {
+    const oneBcm = J_PER_M3_GAS * 1e9;
+    const production = [
+      row('gas', 0, 2 * oneBcm, 2025),
+      row('lng', 0, oneBcm, 2035),
+      row('coal', 0, 5 * oneBcm, 2035),
+      row('gas', 0, 4 * oneBcm, 2050),
+    ];
+    expect(cumulativeGasBcm({ production }, 2035)).toBeCloseTo(3);
+    expect(cumulativeGasBcm({ production }, 2050)).toBeCloseTo(7);
+    expect(cumulativeGasBcm({ production }, 2020)).toBe(0);
   });
 });
