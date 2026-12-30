@@ -25,9 +25,16 @@ const tableCategory = (key: string): string => {
   return FOLDED_INTO_OTHER.has(cat) ? 'other' : cat;
 };
 
-/** The narrow columns' width (px): the start year (a 4-digit field) and the two cost columns whose headings wrap to three lines. */
-const START_W = 62;
+/** The narrow columns' width (px): the two cost columns whose headings wrap to three lines. */
 const NARROW_W = 56;
+/** Input widths (px) of the compact numeric columns; their headings are `HEAD_PAD` wider (the cell's side padding). */
+const INITIAL_W = 52;
+const START_W = 46;
+const CAPEX_W = 52;
+const OPEX_W = 46;
+const HEAD_PAD = 8;
+/** Mantine input styles with less side padding, so a 4-digit value still fits a narrow field. */
+const COMPACT_INPUT = { input: { paddingInline: 6 } };
 
 /** The LCOE cell: a bar scaled to the table's range, the number, and a tooltip with the parts and the break-even price. */
 function LcoeCell({ row, max }: { row: LcoeRow; max: number }) {
@@ -120,13 +127,14 @@ export function TechnologyTable() {
       .filter((g) => g.sources.length > 0);
   }, [supply.sources, longLead]);
 
-  const cell = (s: SupplySource, field: NumField, w = 66): ReactNode => {
+  const cell = (s: SupplySource, field: NumField, w = 66, compact = false): ReactNode => {
     const f = TECH_FIELDS[field];
     const v = s[field];
     return (
       <NumberInput
         size="xs"
         w={w}
+        styles={compact ? COMPACT_INPUT : undefined}
         hideControls
         min={0}
         max={f.max}
@@ -179,11 +187,11 @@ export function TechnologyTable() {
                 {t.columns.source}
               </Table.Th>
               {head('enabled')}
-              {head('initialPower')}
-              {head('earliestYear', START_W)}
-              {head('capitalCost')}
-              {head('fixedCost')}
-              {head('variableCost')}
+              {head('initialPower', INITIAL_W + HEAD_PAD)}
+              {head('earliestYear', START_W + HEAD_PAD)}
+              {head('capitalCost', CAPEX_W + HEAD_PAD)}
+              {head('fixedCost', OPEX_W + HEAD_PAD)}
+              {head('variableCost', OPEX_W + HEAD_PAD)}
               {head('operatingLife')}
               {head('capacityFactor')}
               {head('capacityCredit')}
@@ -238,7 +246,8 @@ export function TechnologyTable() {
                     <Table.Td>
                       <NumberInput
                         size="xs"
-                        w={62}
+                        w={INITIAL_W}
+                        styles={COMPACT_INPUT}
                         hideControls
                         min={0}
                         step={0.1}
@@ -252,10 +261,10 @@ export function TechnologyTable() {
                         }}
                       />
                     </Table.Td>
-                    <Table.Td>{cell(s, 'earliestYear', START_W - 8)}</Table.Td>
-                    <Table.Td>{cell(s, 'capitalCost')}</Table.Td>
-                    <Table.Td>{cell(s, 'fixedCost', 58)}</Table.Td>
-                    <Table.Td>{cell(s, 'variableCost', 58)}</Table.Td>
+                    <Table.Td>{cell(s, 'earliestYear', START_W, true)}</Table.Td>
+                    <Table.Td>{cell(s, 'capitalCost', CAPEX_W, true)}</Table.Td>
+                    <Table.Td>{cell(s, 'fixedCost', OPEX_W, true)}</Table.Td>
+                    <Table.Td>{cell(s, 'variableCost', OPEX_W, true)}</Table.Td>
                     <Table.Td>{cell(s, 'operatingLife', 48)}</Table.Td>
                     <Table.Td>{cell(s, 'capacityFactor', 52)}</Table.Td>
                     <Table.Td>{cell(s, 'capacityCredit', 52)}</Table.Td>
