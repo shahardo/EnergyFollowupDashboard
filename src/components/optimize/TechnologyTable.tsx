@@ -194,7 +194,7 @@ export function TechnologyTable() {
               {head('variableCost', OPEX_W + HEAD_PAD)}
               {head('operatingLife')}
               {head('capacityFactor')}
-              {head('capacityCredit')}
+              {head('capacityCredit', 60)}
               {head('maxPower')}
               {head('maxBuildRate')}
               {head('lcoe')}
