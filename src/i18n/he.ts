@@ -75,6 +75,8 @@ export const he = {
     columns: {
       source: 'מקור',
       enabled: 'פעיל',
+      /** The fleet installed in the base year (read-only: edited in the plan tab's source gear). */
+      initialPower: 'הספק התחלתי',
       earliestYear: 'שנת התחלה',
       capitalCost: 'CAPEX',
       fixedCost: 'OPEX F',
@@ -89,6 +91,7 @@ export const he = {
       breakEven: 'פעיל ממחיר פחמן',
     },
     columnUnits: {
+      initialPower: 'GW',
       capitalCost: '$/kW',
       fixedCost: '$/kW/y',
       variableCost: '$/MWh',

@@ -5,7 +5,8 @@ import { categoryOf, sourceCategories } from '../../data/catalog';
 import { TECH_FIELDS, type TechField as NumField } from '../../data/technologyFields';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
-import { toUsdPerTonne } from '../../model/units';
+import { interpolateCapacity } from '../../model/supply';
+import { toGW, toUsdPerTonne } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
 import { useLcoe } from '../../store/useLcoe';
@@ -161,13 +162,14 @@ export function TechnologyTable() {
         {t.longLead}
       </Chip>
       <Box style={{ overflow: 'auto', maxHeight: 520 }}>
-        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ minWidth: 1050 }}>
+        <Table withRowBorders verticalSpacing={2} horizontalSpacing={6} stickyHeader style={{ minWidth: 1110 }}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th style={{ position: 'sticky', right: 0, zIndex: 2, background: 'var(--mantine-color-body)', fontSize: 11 }}>
                 {t.columns.source}
               </Table.Th>
               {head('enabled')}
+              {head('initialPower')}
               {head('earliestYear')}
               {head('capitalCost')}
               {head('fixedCost')}
@@ -186,7 +188,7 @@ export function TechnologyTable() {
           <Table.Tbody>
             {groups.map((g) => [
               <Table.Tr key={`cat-${g.cat}`}>
-                <Table.Td colSpan={15} style={{ background: 'var(--surface-sunken)' }}>
+                <Table.Td colSpan={16} style={{ background: 'var(--surface-sunken)' }}>
                   <Text size="xs" fw={600} c="dimmed">
                     {he.groups.categories[g.cat] ?? g.cat}
                   </Text>
@@ -194,6 +196,8 @@ export function TechnologyTable() {
               </Table.Tr>,
               ...g.sources.map((s) => {
                 const row = byKey.get(s.key)!;
+                /** The fleet in the base year (W), whether or not the source is on. */
+                const initial = interpolateCapacity(s.capacity, baseYear);
                 return (
                   <Table.Tr key={s.key} style={{ opacity: s.enabled ? 1 : 0.6 }}>
                     <Table.Td style={{ position: 'sticky', right: 0, zIndex: 1, background: 'var(--mantine-color-body)', whiteSpace: 'nowrap' }}>
@@ -220,6 +224,11 @@ export function TechnologyTable() {
                         aria-label={`${s.label} ${t.columns.enabled}`}
                         onChange={(e) => updateSource(s.key, { enabled: e.currentTarget.checked })}
                       />
+                    </Table.Td>
+                    <Table.Td>
+                      <Text size="xs" ta="center" style={{ direction: 'ltr' }} c={initial === 0 ? 'dimmed' : undefined}>
+                        {initial === 0 ? '—' : fmt(toGW(initial), 2)}
+                      </Text>
                     </Table.Td>
                     <Table.Td>{cell(s, 'earliestYear', 62)}</Table.Td>
                     <Table.Td>{cell(s, 'capitalCost')}</Table.Td>
