@@ -75,7 +75,7 @@ export const he = {
     columns: {
       source: 'מקור',
       enabled: 'פעיל',
-      /** The fleet installed in the base year (read-only: edited in the plan tab's source gear). */
+      /** The fleet installed in the base year (editable; also a column of the technology sheet). */
       initialPower: 'הספק התחלתי',
       earliestYear: 'שנת התחלה',
       capitalCost: 'CAPEX',

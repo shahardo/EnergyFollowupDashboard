@@ -77,6 +77,23 @@ export function setAnchorSmooth(
   return next.sort((a, b) => a.year - b.year);
 }
 
+/** The spacing (years) of the stored anchor years the source panels show (2025, 2030, … to the horizon). */
+export const ANCHOR_STEP_YEARS = 5;
+
+/** The anchor years the panels show: every `ANCHOR_STEP_YEARS` from `minYear` to `maxYear`. */
+export function anchorYearsOf(minYear: number, maxYear: number): number[] {
+  return Array.from({ length: Math.floor((Math.max(maxYear, minYear) - minYear) / ANCHOR_STEP_YEARS) + 1 }, (_, i) => minYear + i * ANCHOR_STEP_YEARS);
+}
+
+/**
+ * A source's capacity points with its initial power (W, the fleet in the base year) set: the same edit as the first row of
+ * the source gear's power tab (`setAnchorSmooth` over the panel's anchor years), so a rule curve's yearly points between
+ * the visible years follow smoothly. UI editing helper.
+ */
+export function setInitialPower(points: CapacityPoint[], baseYear: number, horizonYear: number, power: number): CapacityPoint[] {
+  return setAnchorSmooth(points, anchorYearsOf(baseYear, horizonYear), baseYear, power);
+}
+
 /** Changes a source slider's value from this year on. */
 export const SCALE_FROM_YEAR = 2030;
 

@@ -5,10 +5,11 @@ import { categoryOf, sourceCategories } from '../../data/catalog';
 import { TECH_FIELDS, type TechField as NumField } from '../../data/technologyFields';
 import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
-import { interpolateCapacity } from '../../model/supply';
-import { toGW, toUsdPerTonne } from '../../model/units';
+import { interpolateCapacity, setInitialPower } from '../../model/supply';
+import { fromGW, toGW, toUsdPerTonne } from '../../model/units';
 import type { SupplySource } from '../../schema';
 import { useSupplyStore } from '../../store/supplyStore';
+import { useDemandStore } from '../../store/demandStore';
 import { useLcoe } from '../../store/useLcoe';
 import { fmt } from '../../utils/format';
 import { SourceIcon } from './SourceIcon';
@@ -103,6 +104,7 @@ export function TechnologyTable() {
   const supply = useSupplyStore((s) => s.scenario);
   const updateSource = useSupplyStore((s) => s.updateSource);
   const { byKey, rows, baseYear } = useLcoe();
+  const horizonYear = useDemandStore((s) => s.scenario.horizonYear);
   const [longLead, setLongLead] = useState(false);
   const max = Math.max(1, ...rows.map((r) => r.lcoe ?? 0));
 
@@ -226,9 +228,21 @@ export function TechnologyTable() {
                       />
                     </Table.Td>
                     <Table.Td>
-                      <Text size="xs" ta="center" style={{ direction: 'ltr' }} c={initial === 0 ? 'dimmed' : undefined}>
-                        {initial === 0 ? '—' : fmt(toGW(initial), 2)}
-                      </Text>
+                      <NumberInput
+                        size="xs"
+                        w={62}
+                        hideControls
+                        min={0}
+                        step={0.1}
+                        decimalScale={3}
+                        aria-label={`${s.label} ${t.columns.initialPower}`}
+                        style={{ direction: 'ltr' }}
+                        value={Number(toGW(initial).toPrecision(6))}
+                        onChange={(x) => {
+                          if (typeof x !== 'number') return;
+                          updateSource(s.key, { capacity: setInitialPower(s.capacity, baseYear, horizonYear, fromGW(Math.max(0, x))) });
+                        }}
+                      />
                     </Table.Td>
                     <Table.Td>{cell(s, 'earliestYear', 62)}</Table.Td>
                     <Table.Td>{cell(s, 'capitalCost')}</Table.Td>

@@ -38,7 +38,7 @@ function SystemFileButtons() {
   const exportExcel = async () => {
     try {
       const system = systemRows(overrides, baseYear, horizon);
-      const techs = technologyRows(sources);
+      const techs = technologyRows(sources, baseYear);
       const sheets = [
         { name: t.sheet, rows: system },
         { name: t.techSheet, rows: techs },
@@ -55,7 +55,7 @@ function SystemFileButtons() {
       assertFileSize(file.size);
       const sheets = await readSheets(await file.arrayBuffer());
       const system = sheets.map(parseSystemRows);
-      const techs = sheets.map((rows) => parseTechnologyRows(rows, sources));
+      const techs = sheets.map((rows) => parseTechnologyRows(rows, sources, baseYear, horizon));
       const sys = system.find((r) => r.ok);
       const tech = techs.find((r) => r.ok);
       if (sys?.ok) {

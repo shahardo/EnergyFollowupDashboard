@@ -3,7 +3,7 @@ import { he } from '../../i18n/he';
 import { clamp } from '../../model/math';
 import { computeLandUse, landTotalAt } from '../../model/landUse';
 import { isFuelRuleKey } from '../../model/rules';
-import { interpolateCapacity, setAnchorSmooth } from '../../model/supply';
+import { anchorYearsOf, interpolateCapacity, setAnchorSmooth } from '../../model/supply';
 import {
   fromDunamPerMW,
   fromGW,
@@ -40,9 +40,6 @@ const MAX_GW = 60;
 
 /** Display conversions of the economic data: $/W ↔ $/kW, $/J ↔ $/MWh, kg/J ↔ g/kWh. */
 
-/** The anchor-point years the panel offers: the base year and every 5 years up to the horizon (2025, 30, … 50). */
-const ANCHOR_STEP_YEARS = 5;
-
 /** The trilemma axes in the order of the priority table's columns. */
 const SCORE_AXES = ['sustainability', 'affordability', 'security'] as const;
 
@@ -69,10 +66,7 @@ export function SourceDetails({ source, color, minYear, maxYear, onChange }: Pro
     computeLandUse({ id: '', name: '', fillPriority: [], sources: [source] }, [minYear, horizon]),
     horizon,
   ).total;
-  const anchorYears = Array.from(
-    { length: Math.floor((maxYear - minYear) / ANCHOR_STEP_YEARS) + 1 },
-    (_, i) => minYear + i * ANCHOR_STEP_YEARS,
-  );
+  const anchorYears = anchorYearsOf(minYear, maxYear);
 
   /** An economic field: shown in the display unit (SI value × scale) and stored in SI. Empty = not set. */
   const econ = (
