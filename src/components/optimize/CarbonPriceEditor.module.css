@@ -1,0 +1,19 @@
+/*
+ * The shape pills keep the colour of their shape in every look. The violet look styles `filled` (mint gradient) and
+ * `light` (violet tint) buttons globally (`theme/button.module.css`); these rules take Mantine's own per-colour
+ * variables back, as the flat look draws them.
+ */
+.shape[data-variant='filled'],
+.shape[data-variant='light'] {
+  background: var(--button-bg);
+  color: var(--button-color);
+  box-shadow: none;
+  filter: none;
+}
+
+.shape[data-variant='filled']:hover:not(:disabled):not([data-disabled]),
+.shape[data-variant='light']:hover:not(:disabled):not([data-disabled]) {
+  background: var(--button-hover);
+  filter: none;
+  box-shadow: none;
+}

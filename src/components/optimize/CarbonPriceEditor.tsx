@@ -18,6 +18,7 @@ import { useDemandStore } from '../../store/demandStore';
 import { sampleSystem } from '../../data/lcoeSystem';
 import { fmt } from '../../utils/format';
 import { DraftNumber } from './DraftNumber';
+import classes from './CarbonPriceEditor.module.css';
 
 const NO_PATH: CarbonPath = { points: [] };
 /** The most a carbon price field takes ($/t): the break-even search stops at $1000/t. */
@@ -219,6 +220,7 @@ export function CarbonPriceEditor({
               size="compact-xs"
               radius="xl"
               color={color}
+              className={classes.shape}
               variant={kind === k ? 'filled' : 'light'}
               role="radio"
               aria-checked={kind === k}
