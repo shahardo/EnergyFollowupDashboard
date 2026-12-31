@@ -27,7 +27,7 @@
     "@mantine/core": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
     "@mantine/notifications": "^9.9.0",
-    "browser-fs-access": "^0.39.0",
+    "browser-fs-access": "^0.40.0",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.1.0",
     "exceljs": "^4.4.0",
@@ -35,7 +35,7 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
